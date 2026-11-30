@@ -1,0 +1,165 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { palavrasDaTranscricao } from '../lib/transcricao.js';
+import { resolverQuando, resolverFrase } from '../lib/ancoras.js';
+import { validarFolha } from '../lib/folha.js';
+import { montarPlano, paginasDeLegenda } from '../lib/plano.js';
+import { compilarSaida } from '../lib/compilar.js';
+
+const ler = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
+const words = palavrasDaTranscricao(ler('./fixtures/oracao.transcricao.json'));
+const perfil = ler('../perfis/diadia-v1.json');
+const folhaBase = () => ({
+  folhaMestre: '0.1', perfil: 'diadia-v1', fonte: { video: 'avatar.mp4', transcricao: 't.json' },
+  assets: { poco: { arquivo: 'assets/poco.png' } },
+  saidas: [{ id: 'completo', formato: '16:9' }, { id: 'short', formato: '9:16', de: 'Ele disse assim,', ate: 'Rebeca apareceu' }],
+  eventos: [
+    { id: 'b1', tipo: 'broll', de: 'Eu estou aqui junto ao poço,', ate: 'buscar água.', asset: 'poco', movimento: 'zoom_in_lento' },
+    { id: 'r1', tipo: 'referencia', de: 'aqui em Gênesis', ate: 'escolheu para Isaac.', ref: 'Gn 24:12-14' },
+  ],
+});
+
+test('âncora de trecho: começa na 1ª palavra de "de" e termina na última de "ate"', () => {
+  const r = resolverQuando(words, { de: 'Eu estou aqui junto ao poço,', ate: 'buscar água.' });
+  assert.equal(r.inicio, 40.04);
+  assert.equal(r.fim, words.find(w => w.text === 'água.' && w.start === 44.34).end);
+});
+
+test('âncora ignora acento, maiúscula e pontuação', () => {
+  assert.equal(resolverQuando(words, { em: 'genesis CAPITULO 24' }).inicio, 32.8);
+});
+
+test('frase repetida sem "ocorrencia" é erro; com "ocorrencia" escolhe a certa', () => {
+  assert.match(resolverFrase(words, 'Senhor').erro, /aparece 3 vezes/);
+  assert.equal(resolverFrase(words, 'Senhor', { ocorrencia: 2 }).i, words.findIndex(w => w.start === 36.92));
+  assert.match(resolverFrase(words, 'Senhor', { ocorrencia: 9 }).erro, /só há 3/);
+});
+
+test('frase inexistente vira erro com sugestão', () => {
+  assert.match(resolverQuando(words, { em: 'junto ao rio' }).erro, /não encontrada.*mais parecido: "junto ao poço,"/);
+});
+
+test('"ate" é procurado depois do "de"', () => {
+  const r = resolverQuando(words, { de: 'Ele pediu', ate: 'serva' });
+  assert.ok(r.fim > r.inicio && r.inicio === 62.32);
+});
+
+test('validação aponta erros pelo id do evento e não trava em campo desconhecido', () => {
+  const f = folhaBase();
+  f.eventos.push({ id: 'x1', tipo: 'broll', de: 'a', ate: 'b', asset: 'nada', movimento: 'girar' }, { id: 'c1', tipo: 'camera', em: 'Repara,', movimento: 'aproximar' });
+  f.extra = 1;
+  const v = validarFolha(f, { existe: (p) => p !== 'assets/poco.png' || true });
+  assert.ok(v.erros.some(e => e.includes('x1') && e.includes('"nada"')));
+  assert.ok(v.erros.some(e => e.includes('x1') && e.includes('girar')));
+  assert.ok(v.erros.some(e => e.includes('c1') && e.includes('trecho')));
+  assert.ok(v.avisos.some(a => a.includes('"extra"')));
+});
+
+test('validação: arquivo ausente e versão não suportada', () => {
+  const f = folhaBase(); f.folhaMestre = '1.0';
+  const v = validarFolha(f, { existe: (p) => p !== 'assets/poco.png' });
+  assert.ok(v.erros.some(e => e.includes('1.0')));
+  assert.ok(v.erros.some(e => e.includes('poco') && e.includes('não encontrado')));
+});
+
+test('plano: short recomeça do zero, legenda ligada só no 9:16 e some durante o painel', () => {
+  const { plano, erros } = montarPlano(folhaBase(), words, perfil, { duracaoVideo: 69.5 });
+  assert.deepEqual(erros, []);
+  const [c, s] = plano.saidas;
+  assert.equal(c.legendaAtiva, false); assert.equal(c.legenda.length, 0);
+  assert.equal(s.legendaAtiva, true);
+  assert.equal(s.origem.inicio, +(31.22 - perfil.duracoes.margemCorteAntes).toFixed(3));
+  assert.equal(s.avatar.inicioNoArquivo, s.origem.inicio);
+  const r1 = s.paineis[0];
+  for (const pg of s.legenda) for (const w of pg.palavras) assert.ok(!(w.inicio >= r1.inicio && w.inicio < r1.fim), `palavra ${w.text} dentro do painel`);
+  assert.ok(s.legenda.every(pg => pg.fim <= r1.inicio + 1e-9 || pg.inicio >= r1.fim));
+});
+
+test('plano: dois b-rolls sobrepostos é erro; legenda pode ser forçada por saída', () => {
+  const f = folhaBase();
+  f.eventos.push({ id: 'b2', tipo: 'broll', de: 'e as moças', ate: 'vindo buscar', asset: 'poco' });
+  assert.ok(montarPlano(f, words, perfil).erros.some(e => e.includes('b1') && e.includes('b2')));
+  const g = folhaBase(); g.saidas[0].legenda = true;
+  assert.equal(montarPlano(g, words, perfil).plano.saidas[0].legendaAtiva, true);
+  const h = folhaBase(); h.legenda = { ativa: false };
+  assert.equal(montarPlano(h, words, perfil).plano.saidas[1].legendaAtiva, false);
+});
+
+test('páginas de legenda respeitam o limite de palavras e quebram na pontuação', () => {
+  const pal = words.slice(0, 20).map(w => ({ text: w.text, inicio: w.start, fim: w.end }));
+  const pgs = paginasDeLegenda(pal, [], 3, perfil.duracoes);
+  assert.ok(pgs.every(p => p.palavras.length <= 3));
+  assert.ok(pgs.find(p => p.palavras.at(-1).text === 'estrangeiro.'));
+  for (let k = 1; k < pgs.length; k++) assert.ok(pgs[k].inicio >= pgs[k - 1].fim - 1e-9);
+});
+
+test('compilação: composição HyperFrames com raiz, clips, mídia com áudio e timeline registrada', () => {
+  const { plano } = montarPlano(folhaBase(), words, perfil, { duracaoVideo: 69.5 });
+  const html = compilarSaida(plano.saidas[1], perfil);
+  assert.match(html, /data-composition-id="bloco" data-start="0" data-duration="[\d.]+" data-width="1080" data-height="1920"/);
+  assert.match(html, /<video id="avatar"[^>]*data-media-start="31\.07"[^>]*data-has-audio="true"/);
+  assert.match(html, /window\.__timelines\["bloco"\] = tl/);
+  assert.doesNotMatch(html, /await document\.fonts/, 'a timeline precisa ser registrada de forma síncrona (o preview procura logo ao carregar)');
+  assert.match(html, /id="b1" class="clip broll"/);
+  assert.match(html, /Gn 24:12-14/);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
+  for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+});
+
+test('transcrição mais longa que o vídeo: erro claro, nada é gerado', () => {
+  const r = montarPlano(folhaBase(), words, perfil, { duracaoVideo: 38.2 });
+  assert.equal(r.plano, null);
+  assert.match(r.erros[0], /não é deste vídeo/);
+});
+
+// Referência com leitura (selo no "em" + painel com karaokê durante a leitura).
+const folhaLeitura = () => {
+  const f = folhaBase();
+  f.eventos = f.eventos.filter(e => e.id !== 'r1');
+  f.eventos.push({ id: 'r1', tipo: 'referencia', em: 'aqui em Gênesis', leitura: { de: 'Senhor, Deus do meu Senhor Abraão,', ate: 'escolheu para Isaac.' }, ref: 'Gn 24:12-14', texto: 'A oração do servo' });
+  return f;
+};
+
+test('validação da leitura: precisa de "em" e de { de, ate }', () => {
+  const f = folhaLeitura(); assert.deepEqual(validarFolha(f).erros, []);
+  const g = folhaLeitura(); const r = g.eventos.at(-1); delete r.em; r.de = 'aqui em Gênesis'; r.ate = 'Isaac.';
+  assert.ok(validarFolha(g).erros.some(e => e.includes('r1') && e.includes('"em"')));
+  const h = folhaLeitura(); h.eventos.at(-1).leitura = { de: 'Senhor' };
+  assert.ok(validarFolha(h).erros.some(e => e.includes('r1') && e.includes('leitura')));
+});
+
+test('plano da leitura: selo do "em" ao fim da leitura; legenda só some na leitura; karaokê no painel sem buracos', () => {
+  const { plano, erros } = montarPlano(folhaLeitura(), words, perfil, { duracaoVideo: 69.5 });
+  assert.deepEqual(erros, []);
+  const s = plano.saidas[1], r1 = s.paineis.find(p => p.id === 'r1'), L = r1.leitura;
+  assert.ok(r1.inicio < L.inicio && L.fim === r1.fim);
+  assert.equal(L.paginas[0].inicio, L.inicio);
+  for (let k = 1; k < L.paginas.length; k++) assert.equal(L.paginas[k].inicio, L.paginas[k - 1].fim);
+  assert.equal(L.paginas.at(-1).fim, L.fim);
+  assert.ok(L.paginas.every(pg => pg.palavras.length <= perfil.formatos['9:16'].painel.palavrasLeitura));
+  const lidas = L.paginas.flatMap(pg => pg.palavras.map(w => w.text)).join(' ');
+  assert.match(lidas, /^Senhor, Deus do meu Senhor Abraão,.*escolheu para Isaac\.$/);
+  // antes da leitura ("aqui em Gênesis capítulo 24,") a legenda continua; durante a leitura, não
+  const leg = s.legenda.flatMap(pg => pg.palavras);
+  assert.ok(leg.some(w => w.text === 'Gênesis'));
+  assert.ok(!leg.some(w => w.inicio >= L.inicio && w.inicio < L.fim));
+});
+
+test('leitura antes do "em" é erro claro', () => {
+  const f = folhaLeitura(); f.eventos.at(-1).em = 'escolheu para Isaac.';
+  assert.ok(montarPlano(f, words, perfil, { duracaoVideo: 69.5 }).erros.some(e => e.includes('r1') && e.includes('antes do "em"')));
+});
+
+test('compilação da leitura: selo no canto + painel com páginas de karaokê', () => {
+  const { plano } = montarPlano(folhaLeitura(), words, perfil, { duracaoVideo: 69.5 });
+  const html = compilarSaida(plano.saidas[1], perfil);
+  assert.match(html, /id="r1" class="clip selo-cl"/);
+  assert.match(html, /id="r1-lp" class="clip painel"/);
+  assert.match(html, /tl\.fromTo\('#r1-sg', \{ x: 540, y: 960, xPercent: -50, yPercent: -50, scale: 1 \}, \{ x: 54, y: 96, xPercent: 0, yPercent: 0, scale: 0\.5/);
+  assert.match(html, /id="r1-p0w0" class="w">Senhor,/);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
+  for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+});

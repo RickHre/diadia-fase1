@@ -1,0 +1,60 @@
+# Fase 1 — DiaDia V1: Folha Mestre → HyperFrames
+
+Caminho novo, **paralelo** ao Blueprint. Nada em `blueprint/` foi alterado: esta pasta só lê o JSON que o Blueprint exporta.
+Para desfazer a Fase 1, basta apagar a pasta `fase1/`.
+
+## 1. Preparar o PC (uma vez)
+1. Dê dois cliques em `verificar-ambiente.cmd` → cria `ambiente.txt` com as versões de Node, FFmpeg, Chrome etc.
+2. Dê dois cliques em `instalar-requisitos.cmd` → instala pelo winget o que faltar (Node LTS, FFmpeg) e roda `hyperframes doctor`.
+   Se ele instalar algo, feche a janela e rode de novo.
+
+## 2. Teste de fumaça (sem material seu)
+`projetos/teste-sintetico` tem um vídeo e imagens de teste gerados por ffmpeg, com a transcrição real do vídeo da oração.
+Dê dois cliques em `projeto.cmd` → projeto `teste-sintetico` → `1` (gerar) → `2` (preview) da saída `short-oracao`.
+
+## 3. Um bloco real
+1. No Blueprint: carregue o bloco do HeyGen, transcreva (Groq + integridade), revise e use **Baixar JSON**.
+2. Crie `projetos/<nome-do-bloco>/` com:
+   - `avatar.mp4` — o mesmo vídeo do bloco transcrito;
+   - `transcricao.json` — o JSON baixado do Blueprint (o campo `fala` é usado);
+   - `assets/` — suas imagens (de preferência 1:1) e vídeos de b-roll;
+   - `folha-mestre.json` — a folha do bloco (modelo em `projetos/exemplo-oracao`).
+3. `projeto.cmd` → gerar → leia `relatorio.txt` → preview → aprovar → render.
+   O MP4 sai em `projetos/<nome>/renders/<saida>.mp4`.
+
+`projetos/exemplo-oracao` já tem a folha e a transcrição do vídeo da oração; faltam `avatar.mp4` (o vídeo desse bloco) e as imagens `assets/servo.png`, `assets/viagem.png`, `assets/poco.png`.
+
+## 4. Render no GitHub (opcional, deixa o PC livre)
+Uma vez: `instalar-requisitos.cmd` (instala o GitHub CLI) → `gh auth login` → o repositório desta pasta no GitHub.
+Depois: `projeto.cmd` → `6` (final) ou `7` (rascunho) numa saída **aprovada**. O comando:
+1. empacota só a saída aprovada (`index.html`, `aprovado.sha256`, `assets/`) e sobe como **release rascunho** (invisível ao público);
+2. dispara o workflow `render` (Linux) e acompanha;
+3. baixa o MP4 para `projetos/<nome>/renders/`;
+4. apaga o release, a execução e o artifact. Se o render falhar, o release é apagado e o log fica para diagnóstico
+   (apague a execução na aba Actions depois).
+Nada de `projetos/` vai para o repositório (`.gitignore`).
+
+## Regras importantes
+- **Uma Folha Mestre por bloco** importado no Blueprint.
+- **Shorts** são saídas `9:16` com `de`/`ate` (frases da fala). O corte recomeça do zero e as imagens daquele trecho são recortadas para 9:16.
+- **Legenda**: por padrão ligada no 9:16 e desligada no 16:9 (perfil). Vale forçar por folha (`"legenda": { "ativa": false }`) ou por saída (`"legenda": true`). **Sempre some enquanto um painel (destaque ou referência) está na tela.**
+- **Preview obrigatório**: o render só aceita uma saída aprovada; se a composição mudar depois da aprovação, é preciso aprovar de novo.
+- Erros e avisos aparecem em `relatorio.txt`, sempre pelo `id` do evento.
+
+## Folha Mestre v0.1 (resumo)
+| Tipo | Âncora | Campos |
+|---|---|---|
+| `broll` | `de` + `ate` | `asset`, `movimento` (`nenhum`, `zoom_in_lento`, `zoom_out_lento`, `pan_esquerda`, `pan_direita`), `entrada`/`saida` (`corte`, `fade`), `foco` [x, y] |
+| `referencia` | `em` + `leitura: { de, ate }` (recomendado) · ou `de` + `ate` · ou `em` | `ref` ("Gn 24:12-14"), `texto` (opcional). Com `leitura`: a Bíblia abre no centro no `em`, vai para o canto superior esquerdo e fica até o fim da leitura; o painel sobe na leitura com o texto em karaokê (`texto` vira o título) |
+| `destaque` | `de` + `ate` ou `em` | `texto` — painel com o texto e barra de destaque |
+| `camera` | `de` + `ate` | `movimento` (`aproximar`, `afastar`, `deriva`) |
+
+Âncoras ignoram acentos, maiúsculas e pontuação. Frase repetida exige `"ocorrencia": n`. `antes`/`depois` deslocam em segundos.
+
+## Estrutura
+```
+fase1/
+  orquestrador/   cli.js · lib/ (folha, ancoras, plano, compilar) · perfis/diadia-v1.json · test/ (npm test)
+  projetos/       um diretório por bloco: folha-mestre.json, transcricao.json, avatar.mp4, assets/
+                  gerados: relatorio.txt, plano.json, saida/<id>/index.html (composição HyperFrames), renders/
+```

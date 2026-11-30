@@ -1,0 +1,16 @@
+# Nada de mídia, transcrição ou projeto no repositório (ele é público).
+projetos/
+renders/
+*.mp4
+*.mov
+*.webm
+*.tar
+*.wav
+*.mp3
+ambiente.txt
+teste-fumaca.txt
+.hyperframes/
+.transcode-cache/
+.thumbnails/
+.waveform-cache/
+node_modules/

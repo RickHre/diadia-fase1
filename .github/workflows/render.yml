@@ -1,0 +1,79 @@
+# Render remoto da Fase 1 (Linux, GitHub Actions).
+# Entrada: um release RASCUNHO com o pacote da saída aprovada (<saida>.tar = index.html + aprovado.sha256 + assets/).
+#          Rascunho só é visível para quem tem acesso de escrita, mesmo em repositório público.
+# Saída:   o MP4 como artifact que expira em 1 dia.
+# Quem dispara, baixa e apaga tudo é o comando local:  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]
+name: render
+run-name: render ${{ inputs.saida }} (${{ inputs.release }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Tag do release rascunho com o pacote da saída
+        required: true
+        type: string
+      saida:
+        description: Id da saída (ex. short-oracao)
+        required: true
+        type: string
+      qualidade:
+        description: final ou rascunho
+        required: true
+        default: final
+        type: choice
+        options: [final, rascunho]
+
+permissions:
+  contents: write          # necessário para enxergar releases em rascunho
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release }}
+      SAIDA: ${{ inputs.saida }}
+      QUALIDADE: ${{ inputs.qualidade }}
+      HYPERFRAMES_VERSION: 0.10.1      # a mesma versão do preview local
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Conferir entradas
+        run: |
+          [[ "$SAIDA" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || { echo "::error::saida inválida: $SAIDA"; exit 1; }
+          [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::release inválido: $TAG"; exit 1; }
+
+      - name: FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Baixar o pacote do release rascunho
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+                 --jq '.[] | select(.tag_name == $ENV.TAG) | .assets[] | select(.name | endswith(".tar")) | .id' | head -n1)
+          [ -n "$id" ] || { echo "::error::pacote .tar não encontrado no release $TAG"; exit 1; }
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > pacote.tar
+          mkdir -p "job/saida/$SAIDA"
+          tar -xf pacote.tar -C "job/saida/$SAIDA"
+          ls -la "job/saida/$SAIDA" "job/saida/$SAIDA/assets"
+
+      - name: Navegador de render
+        run: npx --yes "hyperframes@$HYPERFRAMES_VERSION" browser ensure
+
+      - name: Render (só aceita saída aprovada)
+        run: |
+          extra=""; [ "$QUALIDADE" = "rascunho" ] && extra="--rascunho"
+          node orquestrador/cli.js render job "$SAIDA" $extra
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render-${{ inputs.saida }}
+          path: job/renders/*.mp4
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error

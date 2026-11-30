@@ -1,0 +1,47 @@
+# Contexto para continuar no Claude Code (sessão local)
+
+Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "BlueprintOrquestrador" no claude.ai
+(`parecer-arquitetural-hyperframes.md` e o documento "Fase 1 — DiaDia V1: Folha Mestre → HyperFrames").
+
+## Regras do projeto
+- Pasta `blueprint/` é o app atual (navegador, Live Server). **Não remover nem quebrar nada nele.** Mudanças só reversíveis e coexistindo.
+- A Fase 1 vive em `fase1/` e só **lê** o JSON que o Blueprint exporta (campo `fala` = palavras com tempo da Groq).
+- Folha Mestre é externa: o Blueprint/orquestrador lê, valida, resolve e executa; não decide editorial.
+- HyperFrames é o executor visual (motion, zoom, transições, composição, render). Não recriar o que ele já faz.
+- Preview obrigatório: o render só aceita saída aprovada (hash do index.html).
+
+## Estado em 30/11/2026
+- Ambiente: Windows 10, Node 26.13.1, FFmpeg 9.0.2 (winget), HyperFrames 0.10.0 via npx, Chrome Headless Shell instalado pelo HyperFrames.
+  PC fraco: i5-4210U, 2 núcleos, 7,9 GB RAM (doctor alerta memória baixa).
+- Orquestrador (`fase1/orquestrador`, Node puro, `npm test` = 12 testes passando):
+  `lib/folha.js` (validação v0.1) · `lib/ancoras.js` (frases → tempos) · `lib/plano.js` (regras do perfil, shorts, legenda) ·
+  `lib/compilar.js` (plano → index.html HyperFrames) · `perfis/diadia-v1.json` · `cli.js` (gerar, preview, aprovar, render).
+- Teste sintético validado de ponta a ponta: lint/check do HyperFrames sem erros de runtime; render rascunho do short 9:16 de 38,3 s
+  levou 3 min 11 s (~5× tempo real) com imagem, som e eventos nos tempos certos.
+
+## Pendências (em ordem)
+1. ~~**Preview sem vídeo/som do avatar**~~ — **RESOLVIDO (30/11)**. Causa: o `index.html` registrava a timeline dentro de
+   `async` depois de `await document.fonts.ready`; o Studio procura `window.__timelines["bloco"]` logo ao carregar e avisava
+   "Root timeline not bound" (com a fonte do Google lenta no PC fraco, o player ficava sem controlar a mídia). Correção em
+   `lib/compilar.js`: registro síncrono (o runtime do HyperFrames já espera as fontes antes de capturar) + teste no `npm test`.
+   Conferido no Studio: aviso sumiu, avatar toca com som e em sincronia, painéis e timeline aparecem. Na 1ª abertura o Studio
+   também cria um proxy leve do vídeo em `.transcode-cache` — se o preview ficar preto, aguarde terminar e recarregue.
+   **A saída `short-oracao` foi recompilada → precisa aprovar de novo antes do render.**
+2. **Teste com vídeo real** — **gerar OK (30/11)**. `transcricao.json` agora é a do trecho real (94 palavras, fala até 37,58 s).
+   Folha reescrita para o texto real (a antiga ficou em `folha-mestre.v69s.json`): o trecho começa em "disse assim," (sem "Ele"),
+   não tem as falas do servo/viagem; a Groq transcreveu "água. buscar" (ordem trocada) — a âncora de b3 usa isso.
+   Eventos: r1 1,00→25,02 · b1 servo 3,96→8,72 · b3 poço 8,72→12,94 · b2 viagem 13,94→21,38 · c1 25,02→30,16 · d1 32,00→34,50.
+   Preview conferido no Studio com o vídeo real (sem aviso de timeline). **Falta: o usuário ver o preview, aprovar e renderizar.**
+3. **Efeito da referência bíblica com leitura** — **FEITO (30/11)**. Folha: `referencia` com `em` (a Bíblia abre no centro, a 50% da
+   altura, com a referência; após ~1,4 s vai para o canto superior esquerdo, escala 0,5, e fica até o fim da leitura) + `leitura: { de, ate }`
+   (o painel sobe no início da leitura com título = `texto` e o trecho lido em **karaokê**, páginas de 8 palavras no 9:16 / 10 no 16:9, sem buracos).
+   A legenda de baixo só some durante a leitura. Parâmetros no perfil: `seloCanto`, `duracoes.seloCentro/seloMove`, `painel.fonteLeitura/palavrasLeitura`.
+   Formato antigo (`de`/`ate` ou `em` sem leitura) continua igual. `npm test` = 16 testes. Conferido com `hyperframes snapshot`.
+   **O usuário testou o trecho real (antes deste efeito): vídeo, legenda karaokê, imagens e Bíblia OK.** Falta ele ver o efeito novo no preview.
+4. **Render remoto** (nuvem HeyGen descartada por créditos): GitHub Actions com Linux. **Decidido: repo público** (minutos ilimitados),
+   **Montado (30/11)**: `.github/workflows/render.yml` (repo = pasta `fase1/`, nunca o `blueprint/`) + `cli.js render-remoto`
+   (opções 6/7 do `projeto.cmd`). Entrada por **release rascunho** (só quem tem escrita vê), saída como artifact de 1 dia;
+   no fim o comando apaga release, execução e artifact. HyperFrames fixado em 0.10.1 no runner (`HYPERFRAMES_VERSION`).
+   **Falta**: instalar gh + `gh auth login` (usuário), criar o repo público e fazer o 1º push, e o 1º teste real
+   (confirmar que o GITHUB_TOKEN com `contents: write` baixa asset de release rascunho).
+5. Efeitos sonoros (pop, click, swish, whoosh) e selo/identidade do canal: depois.

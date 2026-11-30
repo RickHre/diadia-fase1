@@ -1,0 +1,36 @@
+@echo off
+chcp 65001 >nul
+cd /d "%~dp0"
+echo Projetos disponiveis:
+dir /b /ad projetos
+echo.
+set /p PROJ=Nome do projeto (pasta em projetos): 
+echo.
+echo  1 = gerar (valida a folha, resolve ancoras, gera as composicoes)
+echo  2 = preview de uma saida
+echo  3 = aprovar uma saida (depois de conferir o preview)
+echo  4 = render final de uma saida aprovada
+echo  5 = render rascunho (rapido, qualidade menor)
+echo  6 = render final no GitHub (remoto; o PC fica livre)
+echo  7 = render rascunho no GitHub
+set /p ACAO=Acao: 
+if "%ACAO%"=="1" (
+  node orquestrador\cli.js gerar "projetos\%PROJ%"
+  if errorlevel 1 (
+    echo.
+    echo *** NADA FOI GERADO. O preview continua mostrando a versao anterior. Corrija os erros acima. ***
+  )
+  pause
+  goto :eof
+)
+echo.
+echo Saidas geradas para %PROJ%:
+dir /b /ad "projetos\%PROJ%\saida" 2>nul
+set /p SAIDA=Digite o nome da saida exatamente como aparece acima (ex.: short-oracao): 
+if "%ACAO%"=="2" node orquestrador\cli.js preview "projetos\%PROJ%" "%SAIDA%"
+if "%ACAO%"=="3" node orquestrador\cli.js aprovar "projetos\%PROJ%" "%SAIDA%"
+if "%ACAO%"=="4" node orquestrador\cli.js render "projetos\%PROJ%" "%SAIDA%"
+if "%ACAO%"=="5" node orquestrador\cli.js render "projetos\%PROJ%" "%SAIDA%" --rascunho
+if "%ACAO%"=="6" node orquestrador\cli.js render-remoto "projetos\%PROJ%" "%SAIDA%"
+if "%ACAO%"=="7" node orquestrador\cli.js render-remoto "projetos\%PROJ%" "%SAIDA%" --rascunho
+pause

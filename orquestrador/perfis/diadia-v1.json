@@ -1,0 +1,89 @@
+{
+  "id": "diadia-v1",
+  "descricao": "DiaDia V1: avatar + legenda karaokê (shorts) + b-roll + painel de destaque/referência bíblica + câmera leve",
+  "fps": 30,
+  "fonte": {
+    "familia": "Archivo",
+    "url": "https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&display=block"
+  },
+  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js",
+  "cores": {
+    "texto": "#FFFFFF",
+    "acento": "#FFD700",
+    "painelFundo16x9": "linear-gradient(90deg, rgba(5,8,12,.97), rgba(5,8,12,.9) 78%, rgba(5,8,12,0))",
+    "painelFundo9x16": "linear-gradient(180deg, rgba(5,8,12,0), rgba(5,8,12,.92) 16%, rgba(5,8,12,.97))"
+  },
+  "formatos": {
+    "16:9": {
+      "w": 1920,
+      "h": 1080,
+      "avatarPosicao": "50% 50%",
+      "legenda": false,
+      "palavrasPorPagina": 6,
+      "legendaFonte": 64,
+      "legendaBase": 0.08,
+      "painel": {
+        "lado": "esquerda",
+        "tamanho": 0.42,
+        "fonteRef": 76,
+        "fonteTexto": 44,
+        "selo": 240,
+        "fonteLeitura": 52,
+        "palavrasLeitura": 10
+      }
+    },
+    "9:16": {
+      "w": 1080,
+      "h": 1920,
+      "avatarPosicao": "50% 50%",
+      "legenda": true,
+      "palavrasPorPagina": 3,
+      "legendaFonte": 82,
+      "legendaBase": 0.24,
+      "painel": {
+        "lado": "baixo",
+        "tamanho": 0.42,
+        "fonteRef": 88,
+        "fonteTexto": 50,
+        "selo": 260,
+        "fonteLeitura": 66,
+        "palavrasLeitura": 8
+      }
+    }
+  },
+  "karaoke": {
+    "escala": 1.15,
+    "opacidadeFutura": 0.35,
+    "cor": "#FFD700"
+  },
+  "duracoes": {
+    "destaque": 2.5,
+    "referencia": 4.0,
+    "fade": 0.35,
+    "painelEntrada": 0.6,
+    "painelSaida": 0.45,
+    "pausaQuebraPagina": 0.6,
+    "sobraPagina": 0.25,
+    "margemCorteAntes": 0.15,
+    "margemCorteDepois": 0.35,
+    "seloCentro": 1.4,
+    "seloMove": 0.8
+  },
+  "seloCanto": {
+    "escala": 0.5,
+    "margemX": 0.05,
+    "margemY": 0.05,
+    "alturaCentro": 0.5
+  },
+  "movimento": {
+    "zoom": 0.12,
+    "pan": 0.06,
+    "camera": {
+      "aproximar": 0.08,
+      "afastar": 0.08,
+      "deriva": 0.04,
+      "retorno": 0.6,
+      "origem": "50% 35%"
+    }
+  }
+}
