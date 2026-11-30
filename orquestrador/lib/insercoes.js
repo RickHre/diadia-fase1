@@ -39,7 +39,9 @@ function ancoraAte(words, i, j) {
 // Acha o arquivo de imagem: nome exato ou igual ignorando maiúsculas, acentos e sufixos de cópia " (1)".
 export function acharArquivo(nome, candidatos) {
   const limpo = (s) => norm(String(s).replace(/\s*\(\d+\)(?=\.[^.]+$)/, '')).replace(/\s+/g, '');
-  return candidatos.find(c => c.nome === nome) ?? candidatos.find(c => limpo(c.nome) === limpo(nome)) ?? null;
+  const semExt = (s) => limpo(String(s).replace(/\.[^.]+$/, ''));                     // .jpg no insercao.json, .png na pasta: mesma imagem
+  return candidatos.find(c => c.nome === nome) ?? candidatos.find(c => limpo(c.nome) === limpo(nome))
+    ?? candidatos.find(c => semExt(c.nome) === semExt(nome)) ?? null;
 }
 
 // insercao: o JSON; words: a fala; candidatos: [{ nome, rel }] (rel = caminho relativo à pasta da cena).

@@ -114,7 +114,7 @@ export function compilarElementos(s, perfil) {
         if (linhas[k].temOuro) {
           const ids = linhas[k].nOuro.map((o, i) => o ? `#${e.id}-l${k}w${i}` : null).filter(Boolean).join(',');
           const tOuro = n(tk + 0.35 + 0.07 * linhas[k].nOuro.indexOf(true));
-          tw.push(`tl.fromTo('${ids}', { scale: 1 }, { scale: 1.1, duration: 0.22, ease: 'power2.out', yoyo: true, repeat: 1, transformOrigin: '50% 80%' }, ${tOuro});`,
+          tw.push(`tl.fromTo('#${e.id}-l${k}', { scale: 1 }, { scale: 1.06, duration: 0.22, ease: 'power2.out', yoyo: true, repeat: 1, transformOrigin: '${vertical ? '50%' : '0%'} 80%' }, ${tOuro});`,   // pulso na linha inteira: palavras não se encostam
             `tl.fromTo('${ids}', { backgroundPosition: '120% 0%' }, { backgroundPosition: '-60% 0%', duration: 1.3, ease: 'power1.inOut' }, ${n(tOuro + 0.2)});`,
             `tl.fromTo('#${e.id}-u${k}', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power3.out' }, ${n(tOuro + 0.1)});`);
         }

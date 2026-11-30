@@ -297,3 +297,12 @@ test('v2: inscrição — cartão com cursor, cliques com som "clique", sem like
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   for (const m of html.matchAll(/'#([a-z][\w-]*)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
 });
+
+test('transcrição: item com várias palavras (correção no Blueprint) vira palavras separadas; imagem .png casa com .jpg', () => {
+  const w = palavrasDaTranscricao({ words: [{ text: 'estava', start: 1, end: 1.4 }, { text: 'cem por cento', start: 1.5, end: 2.7 }, { text: 'nas', start: 2.8, end: 3 }] });
+  assert.deepEqual(w.map(x => x.text), ['estava', 'cem', 'por', 'cento', 'nas']);
+  assert.equal(w[1].start, 1.5); assert.equal(w[3].end, 2.7);
+  assert.ok(w[2].start > w[1].start && w[3].start > w[2].start);
+  assert.ok(!resolverQuando(w, { em: 'cem por cento' }).erro);
+  assert.equal(acharArquivo('16-terra-seca.jpg', [{ nome: '16-terra-seca.png' }])?.nome, '16-terra-seca.png');
+});
