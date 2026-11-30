@@ -1,4 +1,4 @@
-import { resolverQuando } from './ancoras.js';
+import { resolverQuando, ocorrencias } from './ancoras.js';
 import { tipoDoArquivo } from './folha.js';
 import { seg, fmt } from './texto.js';
 
@@ -29,20 +29,43 @@ export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
       leitura = { inicio: seg(l.inicio), fim: seg(Math.min(total, l.fim)) };
       fim = l.fim;
     }
-    const painel = ev.tipo === 'destaque' || ev.tipo === 'referencia';
-    if (painel && !leitura && ev.duracao == null && fim - ini < D[ev.tipo]) fim = ini + D[ev.tipo];    // painel curto demais para ler: estende até o mínimo do perfil
+    let itens = null;
+    if (ev.tipo === 'palavras' || ev.tipo === 'contador') {                     // cada item entra quando é falado, dentro do trecho do evento
+      if (r.i == null) { const m = 'itens precisam de âncora em texto ("de" + "ate")'; erros.push(`Evento ${ev.id}: ${m}.`); eventos.push({ id: ev.id, tipo: ev.tipo, erro: m }); continue; }
+      itens = []; let cursor = r.i, falhou = null;
+      for (const it of ev.itens) {
+        const texto = typeof it === 'string' ? it : it.texto, frase = typeof it === 'string' ? it : (it.em ?? it.texto);
+        const a = ocorrencias(words, frase, cursor).find(o => o.i <= r.j);
+        if (!a) { falhou = `item "${texto}": "${frase}" não foi falado entre "${ev.de}" e "${ev.ate}"`; break; }
+        itens.push({ texto, t: seg(words[a.i].start) }); cursor = a.i + 1;
+      }
+      if (falhou) { erros.push(`Evento ${ev.id}: ${falhou}.`); eventos.push({ id: ev.id, tipo: ev.tipo, erro: falhou }); continue; }
+    }
+    if (ev.tipo === 'encerramento') fim = total;                                 // o encerramento vai até o fim do vídeo
+    const painel = ev.tipo === 'destaque' || ev.tipo === 'referencia' || ev.tipo === 'palavra';
+    if (painel && !leitura && ev.duracao == null && D[ev.tipo] && fim - ini < D[ev.tipo]) fim = ini + D[ev.tipo];    // painel curto demais para ler: estende até o mínimo do perfil
+    if (!painel && r.pontual && ev.duracao == null && D[ev.tipo] == null && ev.tipo !== 'encerramento') fim = ini + 3.5;
     ini = Math.max(0, ini); fim = Math.min(total, fim);
     if (fim - ini < 0.2) { erros.push(`Evento ${ev.id}: trecho curto demais (${fmt(fim - ini)}).`); continue; }
-    eventos.push({ ...ev, inicio: seg(ini), fim: seg(fim), leitura, ancora: r.absoluto ? 'segundos' : 'texto' });
+    eventos.push({ ...ev, inicio: seg(ini), fim: seg(fim), leitura, itens, ancora: r.absoluto ? 'segundos' : 'texto' });
   }
   const ok = eventos.filter(e => !e.erro);
 
   // 2. Regras do perfil (sobre o tempo absoluto).
   const sobrepoe = (a, b) => a.inicio < b.fim && b.inicio < a.fim;
   const pares = (lista, msg) => { for (let x = 0; x < lista.length; x++) for (let y = x + 1; y < lista.length; y++) if (sobrepoe(lista[x], lista[y])) erros.push(msg(lista[x], lista[y])); };
-  const brolls = ok.filter(e => e.tipo === 'broll'), paineis = ok.filter(e => e.tipo === 'destaque' || e.tipo === 'referencia'), cams = ok.filter(e => e.tipo === 'camera');
+  const brolls = ok.filter(e => e.tipo === 'broll'), cams = ok.filter(e => e.tipo === 'camera');
   pares(brolls, (a, b) => `Eventos ${a.id} e ${b.id}: dois b-rolls ao mesmo tempo (${fmt(Math.max(a.inicio, b.inicio))}).`);
-  pares(paineis, (a, b) => `Eventos ${a.id} e ${b.id}: dois painéis ao mesmo tempo (${fmt(Math.max(a.inicio, b.inicio))}).`);
+  // Zonas de tela: duas coisas na mesma zona ao mesmo tempo é erro; o centro (gancho, citação, encerramento) cobre todas as outras.
+  const zonas = ok.flatMap(zonasDoEvento);
+  const NOME = { painel: 'dois painéis', canto: 'duas Bíblias no canto', centro: 'duas telas centrais', inferior: 'dois textos no terço inferior', lateral: 'dois números na lateral' };
+  for (let x = 0; x < zonas.length; x++) for (let y = x + 1; y < zonas.length; y++) {
+    const a = zonas[x], b = zonas[y];
+    if (a.id === b.id || !sobrepoe(a, b)) continue;
+    const quando = fmt(Math.max(a.inicio, b.inicio));
+    if (a.zona === b.zona) erros.push(`Eventos ${a.id} e ${b.id}: ${NOME[a.zona]} ao mesmo tempo (${quando}).`);
+    else if ((a.zona === 'centro') !== (b.zona === 'centro') && a.zona !== 'canto' && b.zona !== 'canto') erros.push(`Eventos ${a.id} e ${b.id}: ${a.zona === 'centro' ? a.id : b.id} ocupa o centro da tela e cobriria o outro (${quando}).`);
+  }
   pares(cams, (a, b) => `Eventos ${a.id} e ${b.id}: dois movimentos de câmera ao mesmo tempo.`);
   for (const c of cams) if (brolls.some(b => b.inicio <= c.inicio && b.fim >= c.fim)) avisos.push(`Evento ${c.id}: a câmera fica toda sob um b-roll (o avatar não aparece; sem efeito).`);
 
@@ -60,12 +83,34 @@ export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
     const dentro = ok.filter(e => e.inicio < fim && e.fim > ini);
     for (const e of dentro) if (e.inicio < ini || e.fim > fim) avisos.push(`Evento ${e.id}: cortado pela borda da saída ${s.id}.`);
     const rb = (t) => seg(Math.min(fim, Math.max(ini, t)) - ini);       // rebase + recorte
-    const ev = dentro.map(e => ({ ...e, inicio: rb(e.inicio), fim: rb(e.fim), leitura: e.leitura && { inicio: rb(e.leitura.inicio), fim: rb(e.leitura.fim) } }))
+    const ev = dentro.map(e => ({ ...e, inicio: rb(e.inicio), fim: rb(e.fim), leitura: e.leitura && { inicio: rb(e.leitura.inicio), fim: rb(e.leitura.fim) },
+        itens: e.itens && e.itens.filter(it => it.t >= ini && it.t < fim).map(it => ({ ...it, t: rb(it.t) })) }))
       .filter(e => e.fim - e.inicio >= 0.2);
     const pal = words.filter(w => w.start >= ini && w.start < fim).map(w => ({ text: w.text, inicio: seg(w.start - ini), fim: seg(Math.min(w.end, fim) - ini) }));
     // A legenda some enquanto um painel está na tela; na referência com leitura, o painel só existe durante a leitura (antes disso, só o selo no canto).
-    const painelTrechos = ev.filter(e => e.tipo === 'destaque' || e.tipo === 'referencia')
-      .map(e => e.leitura ? [e.leitura.inicio, e.leitura.fim] : [e.inicio, e.fim]).filter(([a, b]) => b - a > 0);
+    const zs = ev.flatMap(zonasDoEvento);
+    const painelTrechos = zs.filter(z => z.zona === 'painel' || z.zona === 'centro').map(z => [z.inicio, z.fim]).filter(([a, b]) => b - a > 0);
+    const T = perfil.transicao ?? {}, corte = s.de != null;
+    const transicao = { entrada: !corte && (folha.transicao?.entrada ?? T.entrada ?? false), saida: !corte && (folha.transicao?.saida ?? T.saida ?? false) };
+    const paineis = ev.filter(e => e.tipo === 'destaque' || e.tipo === 'referencia').map(e => {
+      const p = { id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, texto: e.texto ?? '', ref: e.ref ?? '', posicao: e.posicao ?? 'centro', som: e.som };
+      if (e.leitura) p.leitura = { ...e.leitura, paginas: paginasDeLeitura(pal, e.leitura, F.painel.palavrasLeitura ?? 8, D) };
+      if (e.tipo === 'referencia' && e.painel === false) p.soSelo = true;
+      if (p.leitura || p.soSelo) p.tMove = momentoDoSelo(p, D);
+      return p;
+    });
+    const elementos = ev.filter(e => ELEMENTOS.includes(e.tipo)).map(e => {
+      const x = { id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, som: e.som };
+      for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado']) if (e[k] != null) x[k] = e[k];
+      if (e.itens) x.itens = e.itens;
+      if (e.tipo === 'citacao' && e.texto == null) x.palavras = pal.filter(w => w.inicio >= e.inicio - 1e-9 && w.inicio < e.fim);
+      return x;
+    });
+    const camera = ev.filter(e => e.tipo === 'camera').map(e => ({ id: e.id, inicio: e.inicio, fim: e.fim, movimento: e.movimento }));
+    const vertical = s.formato === '9:16';
+    const deslocar = !vertical && perfil.painel16x9 === 'deslocar' ? zs.filter(z => z.zona === 'painel').map(z => ({ inicio: z.inicio, fim: z.fim })) : [];
+    const brollSaida = ev.filter(e => e.tipo === 'broll');
+    const cameraAuto = perfil.cameraAuto ? camerasAutomaticas(zs, camera, deslocar, brollSaida, perfil.cameraAuto) : [];
     saidas.push({
       id: s.id, formato: s.formato, w: F.w, h: F.h, fps: perfil.fps,
       origem: { inicio: seg(ini), fim: seg(fim) }, duracao: seg(fim - ini),
@@ -78,9 +123,10 @@ export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
           foco: e.foco ?? a.foco ?? [0.5, 0.5], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
           inicioNoArquivo: e.inicioNoArquivo ?? 0 };
       }),
-      paineis: ev.filter(e => e.tipo === 'destaque' || e.tipo === 'referencia').map(e => ({ id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, texto: e.texto ?? '', ref: e.ref ?? '', posicao: e.posicao ?? 'centro',
-        ...(e.leitura ? { leitura: { ...e.leitura, paginas: paginasDeLeitura(pal, e.leitura, F.painel.palavrasLeitura ?? 8, D) } } : {}) })),
-      camera: ev.filter(e => e.tipo === 'camera').map(e => ({ id: e.id, inicio: e.inicio, fim: e.fim, movimento: e.movimento })),
+      paineis, elementos, camera, cameraAuto, deslocar, transicao,
+      deriva: perfil.movimento?.derivaContinua ?? 0,
+      sons: perfil.sons ? sinaisSonoros(paineis, elementos, transicao, seg(fim - ini), D) : [],
+      trilha: trilhaDaSaida(folha, perfil, pal, elementos, seg(fim - ini), ini),
     });
   }
   for (const e of ok) {
@@ -116,4 +162,83 @@ export function paginasDeLeitura(pal, leitura, maxPalavras, D) {
   const ws = pal.filter(w => w.inicio >= leitura.inicio - 1e-9 && w.inicio < leitura.fim);
   const pgs = paginasDeLegenda(ws, [], maxPalavras, D);
   return pgs.map((pg, k) => ({ inicio: k === 0 ? leitura.inicio : pg.inicio, fim: pgs[k + 1]?.inicio ?? leitura.fim, palavras: pg.palavras }));
+}
+
+// ---------- Layout padrão do canal (perfil diadia-v2) ----------
+export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento'];
+const ZONA = { destaque: 'painel', palavra: 'painel', gancho: 'centro', citacao: 'centro', encerramento: 'centro', palavras: 'inferior', topico: 'inferior', numero: 'lateral', contador: 'lateral' };
+
+// Em que parte da tela (e quando) cada evento aparece. A referência com leitura ocupa o canto (selo) e, na leitura, o painel.
+export function zonasDoEvento(e) {
+  if (e.erro) return [];
+  const z = (zona, inicio, fim) => ({ id: e.id, zona, inicio, fim });
+  if (e.tipo === 'referencia') {
+    if (e.leitura) return [z('canto', e.inicio, e.fim), z('painel', e.leitura.inicio, e.leitura.fim)];
+    if (e.painel === false) return [z('canto', e.inicio, e.fim)];
+    return [z('painel', e.inicio, e.fim)];
+  }
+  return ZONA[e.tipo] ? [z(ZONA[e.tipo], e.inicio, e.fim)] : [];
+}
+
+// Quando a Bíblia sai do centro para o canto: depois da entrada e de um tempo no centro, antes da leitura começar.
+export function momentoDoSelo(p, D) {
+  const t0 = p.inicio + 0.1, move = Math.min(D.seloMove, Math.max(0.3, (p.fim - p.inicio) / 4));
+  const alvo = p.leitura ? p.leitura.inicio - move : p.inicio + D.seloCentro;
+  return seg(Math.min(p.fim - D.painelSaida - move, Math.max(t0 + 0.9, Math.min(p.inicio + D.seloCentro, alvo))));
+}
+
+// Câmera automática: aproxima de leve quando entra uma palavra-chave, número, contador ou tópico (sem b-roll por cima,
+// sem câmera manual e sem o avatar deslocado pelo painel). Trechos próximos viram um só.
+export function camerasAutomaticas(zs, manuais, deslocar, brolls, cfg) {
+  const livre = (a, b) => ![...manuais, ...deslocar, ...brolls].some(x => a < x.fim && x.inicio < b);
+  const alvos = zs.filter(z => z.zona === 'inferior' || z.zona === 'lateral').filter(z => livre(z.inicio, z.fim)).sort((a, b) => a.inicio - b.inicio);
+  const out = [];
+  for (const z of alvos) {
+    const u = out.at(-1);
+    if (u && z.inicio - u.fim < (cfg.juntar ?? 1)) u.fim = Math.max(u.fim, z.fim); else out.push({ inicio: z.inicio, fim: z.fim });
+  }
+  return out.filter(c => livre(c.inicio, c.fim));
+}
+
+// Sons: cada momento vira uma "deixa" com a categoria (pasta em canal/sons). O CLI escolhe o arquivo.
+export function sinaisSonoros(paineis, elementos, transicao, duracao, D) {
+  const out = [], add = (cat, t, id) => { if (cat && t >= 0 && t < duracao) out.push({ cat, t: seg(t), id }); };
+  for (const p of paineis) {
+    if (p.som === false) continue;
+    if (p.leitura || p.soSelo) {
+      add(p.som ?? 'biblia-aparece', p.inicio, p.id);
+      add('biblia-move', p.tMove, p.id);
+      if (p.leitura) { add('painel-sobe', p.leitura.inicio, p.id); add('painel-desce', p.leitura.fim - D.painelSaida, p.id); }
+    } else {
+      add(p.som ?? (p.tipo === 'referencia' ? 'biblia-aparece' : 'painel-sobe'), p.inicio, p.id);
+      add('painel-desce', p.fim - D.painelSaida, p.id);
+    }
+  }
+  const PADRAO = { gancho: 'impacto', topico: 'impacto', numero: 'pop', palavra: 'painel-sobe', citacao: 'painel-sobe' };
+  for (const e of elementos) {
+    if (e.som === false) continue;
+    if (e.itens) for (const it of e.itens) add(e.som ?? 'pop', it.t, e.id);
+    else add(e.som ?? PADRAO[e.tipo], e.inicio, e.id);
+    if (e.tipo === 'palavra') add('painel-desce', e.fim - D.painelSaida, e.id);
+  }
+  if (transicao.saida) add('transicao', Math.max(0, duracao - (D.transicaoSom ?? 1.2)), 'cena');
+  return out.sort((a, b) => a.t - b.t);
+}
+
+// Trilha de fundo: abaixa enquanto há fala (trechos com pausas curtas viram um só) e sobe no encerramento.
+export function trilhaDaSaida(folha, perfil, pal, elementos, duracao, inicioDaSaida) {
+  const cfg = perfil.trilha;
+  if (!cfg || folha.trilha === false || (!cfg.ativa && !folha.trilha)) return null;
+  const pausa = cfg.pausaSobe ?? 1.2, rampa = cfg.rampa ?? 0.35, baixo = cfg.abaixar ?? 0.35;
+  const falas = [];
+  for (const w of pal) { const u = falas.at(-1); if (u && w.inicio - u[1] < pausa) u[1] = w.fim; else falas.push([w.inicio, w.fim]); }
+  const enc = elementos.find(e => e.tipo === 'encerramento');
+  const pts = [{ t: 0, v: 1 }];
+  for (const [a, b] of falas) {
+    if (enc && a >= enc.inicio) break;
+    pts.push({ t: seg(Math.max(0, a - rampa)), v: 1 }, { t: seg(a), v: baixo }, { t: seg(b), v: baixo }, { t: seg(Math.min(duracao, b + rampa)), v: 1 });
+  }
+  const limpos = pts.filter((p, k) => k === 0 || p.t >= pts[k - 1].t).slice(0, 510);
+  return { arquivo: folha.trilha?.arquivo ?? null, volume: folha.trilha?.volume ?? cfg.volume ?? 0.18,
+    inicioNoArquivo: seg((folha.trilha?.inicio ?? 0) + inicioDaSaida), fadeIn: cfg.fadeIn ?? 1.5, fadeOut: cfg.fadeOut ?? 2.5, pontos: limpos };
 }

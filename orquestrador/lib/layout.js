@@ -1,0 +1,172 @@
+import { esc } from './texto.js';
+
+// Elementos do layout padrão do canal (perfil diadia-v2): gancho, palavras-chave, contador, número, tópico, citação,
+// cartão de palavra do original e encerramento. Cada função devolve HTML + linhas de timeline; o CSS sai de cssLayout().
+// Zonas: centro (gancho, citação, encerramento) · inferior (palavras, tópico) · lateral (número, contador) · painel (palavra).
+
+const n = (x) => Number(Number(x).toFixed(3));
+const J = JSON.stringify;
+
+export function compilarElementos(s, perfil) {
+  const html = [], tw = [], vertical = s.formato === '9:16', C = perfil.cores, K = perfil.karaoke, D = perfil.duracoes;
+  const sai = (e) => n(Math.max(e.inicio + 0.3, e.fim - 0.4));
+  const fora = vertical ? '{ yPercent: 100 }' : '{ xPercent: -100 }';
+  const clip = (e, classe, dentro, faixa = 5) =>
+    html.push(`<div id="${e.id}" class="clip ${classe}" data-start="${e.inicio}" data-duration="${n(e.fim - e.inicio)}" data-track-index="${faixa}">${dentro}</div>`);
+  const palavrasSoltas = (id, texto) => String(texto).split(/\s+/).filter(Boolean).map((w, i) => `<span class="dw" id="${id}-d${i}">${esc(w)}</span>`).join(' ');
+
+  for (const e of s.elementos ?? []) {
+    if (e.tipo === 'gancho') {
+      clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="gancho" id="${e.id}-g">${palavrasSoltas(e.id, e.texto)}</div><div class="barra-c" id="${e.id}-b"></div>`, 6);
+      tw.push(`tl.from('#${e.id}-veu', { opacity: 0, duration: 0.35, ease: 'none' }, ${e.inicio});`,
+        `tl.from('#${e.id}-g .dw', { y: 50, opacity: 0, duration: 0.5, stagger: 0.07, ease: 'power3.out' }, ${n(e.inicio + 0.1)});`,
+        `tl.from('#${e.id}-b', { scaleX: 0, duration: 0.6, ease: 'power3.out' }, ${n(e.inicio + 0.45)});`,
+        `tl.to('#${e.id}', { opacity: 0, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
+    }
+
+    if (e.tipo === 'palavras') {
+      const chips = e.itens.map((it, k) => `<span class="chip" id="${e.id}-c${k}">${esc(it.texto)}</span>`).join('');
+      clip(e, 'inferior', `<div class="chips" id="${e.id}-cs">${chips}</div>`);
+      e.itens.forEach((it, k) => tw.push(`tl.fromTo('#${e.id}-c${k}', { opacity: 0, y: 30, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: 'back.out(1.8)' }, ${it.t});`));
+      tw.push(`tl.to('#${e.id}-cs', { opacity: 0, y: 20, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
+    }
+
+    if (e.tipo === 'contador') {
+      const itens = e.itens.map((it, k) => `<div class="cont-i" id="${e.id}-i${k}">${esc(it.texto)}</div>`).join('');
+      clip({ ...e, inicio: e.itens[0]?.t ?? e.inicio }, 'lateral', `<div class="cartao cont" id="${e.id}-cx"><div class="cont-g">${itens}</div></div>`);
+      const t0 = e.itens[0]?.t ?? e.inicio;
+      tw.push(`tl.from('#${e.id}-cx', { opacity: 0, x: 60, duration: 0.45, ease: 'power3.out' }, ${t0});`);
+      e.itens.forEach((it, k) => {
+        tw.push(`tl.fromTo('#${e.id}-i${k}', { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.4, ease: 'power3.out' }, ${it.t});`);
+        const prox = e.itens[k + 1];
+        if (prox) tw.push(`tl.to('#${e.id}-i${k}', { opacity: 0, y: -40, duration: 0.3, ease: 'power2.in' }, ${n(Math.max(it.t + 0.4, prox.t - 0.3))});`);
+      });
+      tw.push(`tl.to('#${e.id}-cx', { opacity: 0, x: 60, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
+    }
+
+    if (e.tipo === 'numero') {
+      const contavel = typeof e.valor === 'number';
+      clip(e, 'lateral', `<div class="cartao num" id="${e.id}-cx"><div class="num-v"><span id="${e.id}-v">${esc(contavel ? 0 : e.valor)}</span>${e.unidade ? `<span class="num-u">${esc(e.unidade)}</span>` : ''}</div>${e.rotulo ? `<div class="num-r" id="${e.id}-r">${esc(e.rotulo)}</div>` : ''}</div>`);
+      tw.push(`tl.from('#${e.id}-cx', { opacity: 0, x: 60, duration: 0.45, ease: 'power3.out' }, ${e.inicio});`);
+      if (contavel) tw.push(`tl.fromTo('#${e.id}-v', { textContent: 0 }, { textContent: ${e.valor}, snap: { textContent: 1 }, duration: 0.9, ease: 'power2.out' }, ${n(e.inicio + 0.15)});`);
+      if (e.rotulo) tw.push(`tl.from('#${e.id}-r', { opacity: 0, y: 14, duration: 0.4, ease: 'power2.out' }, ${n(e.inicio + 0.5)});`);
+      tw.push(`tl.to('#${e.id}-cx', { opacity: 0, x: 60, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
+    }
+
+    if (e.tipo === 'topico') {
+      clip(e, 'inferior', `<div class="topico" id="${e.id}-cx">${e.numero != null ? `<span class="top-n" id="${e.id}-n">${esc(e.numero)}</span>` : ''}<span class="top-t" id="${e.id}-t">${esc(e.texto)}</span></div>`);
+      tw.push(`tl.from('#${e.id}-cx', { opacity: 0, x: -80, duration: 0.5, ease: 'power3.out' }, ${e.inicio});`);
+      if (e.numero != null) tw.push(`tl.from('#${e.id}-n', { scale: 0, rotation: -30, duration: 0.5, ease: 'back.out(2)' }, ${n(e.inicio + 0.1)});`);
+      tw.push(`tl.to('#${e.id}-cx', { opacity: 0, x: -60, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
+    }
+
+    if (e.tipo === 'citacao') {
+      const corpo = e.palavras?.length
+        ? e.palavras.map((w, i) => `<span id="${e.id}-w${i}" class="w">${esc(w.text)}</span>`).join('')
+        : palavrasSoltas(e.id, e.texto ?? '');
+      clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="cit" id="${e.id}-cx"><div class="aspas" id="${e.id}-a">“</div><div class="cit-t">${corpo}</div></div>`, 6);
+      tw.push(`tl.from('#${e.id}-veu', { opacity: 0, duration: 0.4, ease: 'none' }, ${e.inicio});`,
+        `tl.from('#${e.id}-a', { opacity: 0, scale: 0.6, duration: 0.5, ease: 'back.out(1.6)' }, ${n(e.inicio + 0.05)});`);
+      if (e.palavras?.length) e.palavras.forEach((w, i) => {
+        tw.push(`tl.set('#${e.id}-w${i}', { opacity: 1, color: ${J(K.cor)} }, ${w.inicio});`);
+        const prox = e.palavras[i + 1];
+        if (prox) tw.push(`tl.set('#${e.id}-w${i}', { color: ${J(C.texto)} }, ${prox.inicio});`);
+      });
+      else tw.push(`tl.from('#${e.id}-cx .dw', { opacity: 0, y: 20, duration: 0.4, stagger: 0.05, ease: 'power2.out' }, ${n(e.inicio + 0.15)});`);
+      tw.push(`tl.to('#${e.id}', { opacity: 0, duration: 0.45, ease: 'power2.in' }, ${sai(e)});`);
+    }
+
+    if (e.tipo === 'palavra') {
+      clip(e, 'painel', `<div class="caixa" id="${e.id}-cx" data-layout-allow-overflow><div class="pal-l">Palavra original</div><div class="pal-t" id="${e.id}-t">${esc(e.termo)}</div>${e.original ? `<div class="pal-o" id="${e.id}-o">${esc(e.original)}</div>` : ''}${e.significado ? `<div class="pal-s" id="${e.id}-s">${esc(e.significado)}</div>` : ''}<div class="barra" id="${e.id}-b"></div></div>`, 3);
+      const ent = Math.min(D.painelEntrada, (e.fim - e.inicio) / 3), saiP = Math.min(D.painelSaida, (e.fim - e.inicio) / 3);
+      tw.push(`tl.from('#${e.id}-cx', { ...${fora}, duration: ${n(ent)}, ease: 'expo.out' }, ${e.inicio});`,
+        `tl.from('#${e.id}-t', { y: 40, opacity: 0, duration: 0.5, ease: 'power3.out' }, ${n(e.inicio + 0.2)});`);
+      if (e.original) tw.push(`tl.from('#${e.id}-o', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out' }, ${n(e.inicio + 0.55)});`);
+      if (e.significado) tw.push(`tl.from('#${e.id}-s', { opacity: 0, y: 20, duration: 0.5, ease: 'power2.out' }, ${n(e.inicio + 0.85)});`);
+      tw.push(`tl.from('#${e.id}-b', { scaleX: 0, transformOrigin: '${vertical ? '50%' : '0%'} 50%', duration: 0.5, ease: 'power3.out' }, ${n(e.inicio + 0.4)});`,
+        `tl.to('#${e.id}-cx', { ...${fora}, duration: ${n(saiP)}, ease: 'power2.in' }, ${n(e.fim - saiP)});`);
+    }
+
+    if (e.tipo === 'encerramento') {
+      const logo = s.identidade ? `<img class="enc-logo" id="${e.id}-l" src="${esc(s.identidade.src)}" alt="">` : '';
+      clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="enc" id="${e.id}-cx">${logo}<div class="enc-t" id="${e.id}-t">${esc(e.texto ?? perfil.encerramento?.texto ?? '')}</div><div class="barra-c" id="${e.id}-b"></div></div>`, 6);
+      tw.push(`tl.fromTo('#${e.id}-veu', { opacity: 0 }, { opacity: 0.55, duration: 1.2, ease: 'sine.inOut' }, ${e.inicio});`);
+      if (logo) tw.push(`tl.from('#${e.id}-l', { opacity: 0, scale: 0.85, duration: 0.8, ease: 'power2.out' }, ${n(e.inicio + 0.3)});`);
+      tw.push(`tl.from('#${e.id}-t', { opacity: 0, y: 24, duration: 0.7, ease: 'power2.out' }, ${n(e.inicio + 0.6)});`,
+        `tl.from('#${e.id}-b', { scaleX: 0, duration: 0.7, ease: 'power3.out' }, ${n(e.inicio + 0.9)});`);
+    }
+  }
+  return { html, tw };
+}
+
+export function cssLayout(s, perfil) {
+  const v = s.formato === '9:16', W = s.w, H = s.h, C = perfil.cores, F = perfil.formatos[s.formato], P = F.painel;
+  const serif = perfil.fonteBiblia?.familia ? `'${perfil.fonteBiblia.familia}',Georgia,serif` : 'Georgia,serif';
+  const px = (x) => `${Math.round(x)}px`;
+  const fundo = C.fundo ?? '#0E1626', cartao = C.cartao ?? 'rgba(14,22,38,.86)', veu = C.veu ?? 'rgba(8,12,22,.78)';
+  const sombra = 'text-shadow:0 3px 12px rgba(0,0,0,.85)';
+  return `
+.centro{z-index:40;display:flex;align-items:center;justify-content:center}
+.veu{position:absolute;inset:0;background:${veu}}
+.gancho{position:relative;max-width:${v ? '86%' : '72%'};text-align:center;font-weight:800;font-size:${px(v ? 96 : 92)};line-height:1.12;${sombra}}
+.barra-c{position:absolute;left:50%;margin-left:-${px(W * 0.06)};width:${px(W * 0.12)};height:${px(v ? 12 : 10)};top:${v ? '62%' : '70%'};background:${C.acento};border-radius:99px}
+.inferior{z-index:25;pointer-events:none}
+.chips{position:absolute;left:0;right:0;${v ? `top:${px(H * 0.58)}` : `bottom:${px(H * 0.1)}`};display:flex;flex-wrap:wrap;justify-content:center;gap:${px(v ? 18 : 22)}}
+.chip{display:inline-block;padding:${v ? '14px 30px' : '12px 30px'};border-radius:99px;background:${cartao};border:3px solid ${C.acento};font-weight:800;font-size:${px(v ? 58 : 54)};line-height:1.1;box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0}
+.lateral{z-index:25;pointer-events:none}
+.cartao{position:absolute;box-sizing:border-box;background:${cartao};border-radius:${px(v ? 32 : 28)};border-left:${px(v ? 10 : 8)} solid ${C.acento};box-shadow:0 12px 40px rgba(0,0,0,.5);padding:${v ? '28px 40px' : '26px 40px'}}
+.num,.cont{${v ? `left:50%;transform:translateX(-50%);top:${px(H * 0.17)}` : `right:${px(W * 0.06)};top:${px(H * 0.24)}`};min-width:${px(v ? 520 : 420)};text-align:center}
+.num-v{display:flex;align-items:baseline;justify-content:center;gap:12px;font-weight:800;font-size:${px(v ? 170 : 150)};line-height:1;color:${C.acento}}
+.num-u{font-size:.45em;color:${C.texto}}
+.num-r{margin-top:10px;font-weight:500;font-size:${px(v ? 42 : 38)};line-height:1.2;max-width:${px(v ? 760 : 520)}}
+.cont-g{display:grid}
+.cont{min-width:0;max-width:${px(v ? 760 : 440)}}
+.cont-i{grid-area:1/1;white-space:nowrap;font-weight:800;font-size:${px(v ? 60 : 50)};line-height:1.15;opacity:0}
+.topico{position:absolute;${v ? `left:50%;transform:translateX(-50%);top:${px(H * 0.58)}` : `left:${px(W * 0.05)};bottom:${px(H * 0.12)}`};display:flex;align-items:center;gap:${px(22)};background:${cartao};border-radius:99px;padding:${v ? '14px 40px 14px 14px' : '12px 40px 12px 12px'};box-shadow:0 8px 28px rgba(0,0,0,.5);white-space:nowrap}
+.top-n{display:inline-flex;align-items:center;justify-content:center;width:${px(v ? 92 : 84)};height:${px(v ? 92 : 84)};border-radius:50%;background:${C.acento};color:${fundo};font-weight:800;font-size:${px(v ? 56 : 50)}}
+.top-t{font-weight:800;font-size:${px(v ? 52 : 48)}}
+.cit{position:relative;max-width:${v ? '84%' : '70%'};text-align:center}
+.aspas{font-family:${serif};font-size:${px(v ? 220 : 200)};line-height:.6;color:${C.acento};height:${px(v ? 110 : 100)}}
+.cit-t{display:flex;flex-wrap:wrap;justify-content:center;column-gap:.32em;font-family:${serif};font-style:italic;font-weight:500;font-size:${px(v ? 70 : 72)};line-height:1.25;${sombra}}
+.cit-t .w{font-family:inherit}
+.pal-l{font-weight:500;font-size:${px(P.fonteTexto * 0.7)};letter-spacing:.14em;text-transform:uppercase;color:${C.acento}}
+.pal-t{font-weight:800;font-size:${px(P.fonteRef * 1.05)};line-height:1.05}
+.pal-o{font-family:${serif};font-style:italic;font-size:${px(P.fonteTexto * 1.15)};color:${C.acento}}
+.pal-s{font-weight:500;font-size:${px(P.fonteTexto * 0.9)};line-height:1.3}
+.enc{position:relative;display:flex;flex-direction:column;align-items:center;gap:${px(28)}}
+.enc .barra-c{position:static;margin:0}
+.enc-logo{width:${px(W * (v ? 0.32 : 0.16))};height:auto}
+.enc-t{font-weight:800;font-size:${px(v ? 60 : 64)};text-align:center;${sombra}}
+.marca{position:absolute;z-index:45;top:${px(H * (perfil.identidade?.margem ?? 0.035))};right:${px(W * (perfil.identidade?.margem ?? 0.035))};width:${px(W * (perfil.identidade?.largura ?? 0.07) * (v ? 1.6 : 1))};height:auto;opacity:${perfil.identidade?.opacidade ?? 0.6}}
+#preto{position:absolute;inset:0;z-index:99;background:#000;opacity:0;pointer-events:none}
+`;
+}
+
+// Áudio: efeitos sonoros (cada um numa faixa própria, para não colidirem) e a trilha com a curva de volume que abaixa na fala.
+export function audiosDaSaida(s, perfil) {
+  const html = [], vols = perfil.sons?.volumes ?? {};
+  (s.sons ?? []).filter(x => x.src).forEach((x, k) => {
+    const d = n(Math.min(x.duracao ?? 2, s.duracao - x.t));
+    if (d > 0.05) html.push(`<audio id="som${k}" src="${esc(x.src)}" data-start="${x.t}" data-duration="${d}" data-volume="${vols[x.cat] ?? 0.4}" data-track-index="${20 + (k % 4)}"></audio>`);
+  });
+  for (const [k, c] of (s.trilha?.clips ?? []).entries()) {
+    const lane = { version: 1, lanes: [{ target: 'volume', points: c.pontos }] };
+    const fadeIn = k === 0 ? ` data-fade-in="${s.trilha.fadeIn}"` : '', fadeOut = k === s.trilha.clips.length - 1 ? ` data-fade-out="${s.trilha.fadeOut}"` : '';
+    html.push(`<audio id="trilha${k}" src="${esc(c.src)}" data-start="${c.inicio}" data-duration="${c.duracao}" data-media-start="${c.inicioNoArquivo}" data-volume="${s.trilha.volume}"${fadeIn}${fadeOut} data-automation='${JSON.stringify(lane)}' data-track-index="${30 + (k % 2)}"></audio>`);
+  }
+  return html;
+}
+
+// Divide a trilha em clips quando o arquivo é mais curto que a saída (repete a música), com a curva de volume de cada pedaço.
+export function clipsDaTrilha(trilha, duracaoSaida, duracaoArquivo, src) {
+  const clips = []; let t = 0, offset = trilha.inicioNoArquivo % Math.max(1, duracaoArquivo);
+  while (t < duracaoSaida - 0.05 && clips.length < 20) {
+    const d = Math.min(duracaoSaida - t, duracaoArquivo - offset);
+    const pts = trilha.pontos.filter(p => p.t >= t && p.t <= t + d).map(p => ({ t: n(p.t - t), v: p.v }));
+    const antes = trilha.pontos.filter(p => p.t < t).at(-1);
+    if (antes && (!pts.length || pts[0].t > 0)) pts.unshift({ t: 0, v: antes.v });
+    clips.push({ src, inicio: n(t), duracao: n(d), inicioNoArquivo: n(offset), pontos: pts.length ? pts : [{ t: 0, v: 1 }] });
+    t += d; offset = 0;
+  }
+  return clips;
+}

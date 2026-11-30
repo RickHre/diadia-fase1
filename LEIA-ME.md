@@ -49,6 +49,27 @@ Nada de `projetos/` vai para o repositório (`.gitignore`).
 | `destaque` | `de` + `ate` ou `em` | `texto` — painel com o texto e barra de destaque |
 | `camera` | `de` + `ate` | `movimento` (`aproximar`, `afastar`, `deriva`) |
 
+### Layout padrão do canal (`"perfil": "diadia-v2"`)
+Paleta dourado suave + azul-noite, texto bíblico em serifada (Lora), avatar desliza para a direita quando um painel abre no 16:9,
+zoom contínuo bem lento, aproximação automática quando entra palavra/número/tópico, trilha que abaixa na fala, sons em cada efeito
+(biblioteca em `canal/`, veja `canal/LEIA-ME.md`), fade do preto no começo e para o preto no fim de cada cena.
+
+| Tipo | Âncora | Campos | Onde aparece |
+|---|---|---|---|
+| `gancho` | `de` + `ate` ou `em` | `texto` | centro, véu escuro (abertura) |
+| `palavras` | `de` + `ate` | `itens`: `["Sem", "Cam"]` ou `[{ "texto": "40 dias de chuva", "em": "a chuva caindo" }]` | terço inferior; cada item entra quando é falado |
+| `contador` | `de` + `ate` | `itens` (mesmo formato) | cartão na lateral que troca a cada item ("Ano 1 → Ano 5 → Ano 20") |
+| `numero` | `em` (ou trecho) | `valor` (número conta de 0 até ele; texto aparece pronto), `unidade`, `rotulo` | cartão na lateral |
+| `topico` | `em` | `numero`, `texto` | faixa no terço inferior ("1 · O betume") |
+| `citacao` | `de` + `ate` | `texto` (opcional; sem ele, mostra o que foi falado em karaokê) | centro, serifada itálica |
+| `palavra` | `em` | `termo`, `original`, `significado` | painel ("Palavra original") |
+| `encerramento` | `em` | `texto` (opcional) | centro até o fim, com o selo do canal |
+| `referencia` + `"painel": false` | `de` + `ate` | `ref` | só a Bíblia: abre no centro, vai para o canto e fica enquanto a passagem é comentada |
+
+Todo evento aceita `"som": "pasta"` (trocar o som) ou `"som": false` (sem som). Na raiz: `"trilha": false` ou `{ "arquivo", "inicio", "volume" }`,
+e `"transicao": { "entrada": true, "saida": true }`. Zonas da tela não podem ter duas coisas ao mesmo tempo (o relatório aponta).
+Vídeo em cenas: uma pasta por bloco (`projetos/<video>/cena1`, `cena2`...) e `projeto.cmd` → `8` junta os renders.
+
 Âncoras ignoram acentos, maiúsculas e pontuação. Frase repetida exige `"ocorrencia": n`. `antes`/`depois` deslocam em segundos.
 
 ## Estrutura

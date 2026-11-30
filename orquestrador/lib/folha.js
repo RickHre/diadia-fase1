@@ -12,11 +12,21 @@ export const VOCAB = {
 const TIPOS = {
   broll:      { trecho: true,  pontualOk: false, obrig: ['asset'], campos: ['asset', 'movimento', 'entrada', 'saida', 'foco', 'inicioNoArquivo'] },
   destaque:   { trecho: true,  pontualOk: true,  obrig: ['texto'], campos: ['texto', 'duracao', 'posicao'] },
-  referencia: { trecho: true,  pontualOk: true,  obrig: ['ref'],   campos: ['ref', 'texto', 'duracao', 'leitura'] },
+  referencia: { trecho: true,  pontualOk: true,  obrig: ['ref'],   campos: ['ref', 'texto', 'duracao', 'leitura', 'painel'] },
   camera:     { trecho: true,  pontualOk: false, obrig: ['movimento'], campos: ['movimento'] },
+  // Layout padrão do canal (perfil diadia-v2):
+  gancho:      { trecho: true,  pontualOk: true,  obrig: ['texto'],  campos: ['texto', 'duracao'] },
+  palavras:    { trecho: true,  pontualOk: false, obrig: ['itens'],  campos: ['itens'] },
+  contador:    { trecho: true,  pontualOk: false, obrig: ['itens'],  campos: ['itens'] },
+  numero:      { trecho: true,  pontualOk: true,  obrig: ['valor'],  campos: ['valor', 'unidade', 'rotulo', 'duracao'] },
+  topico:      { trecho: true,  pontualOk: true,  obrig: ['texto'],  campos: ['numero', 'texto', 'duracao'] },
+  citacao:     { trecho: true,  pontualOk: false, obrig: [],         campos: ['texto'] },
+  palavra:     { trecho: true,  pontualOk: true,  obrig: ['termo'],  campos: ['termo', 'original', 'significado', 'duracao'] },
+  encerramento:{ trecho: false, pontualOk: true,  obrig: [],         campos: ['texto'] },
 };
-const COMUNS = ['id', 'tipo', 'em', 'de', 'ate', 'ocorrencia', 't', 'ate_t', 'antes', 'depois', 'nota'];
-const RAIZ = ['folhaMestre', 'projeto', 'perfil', 'fonte', 'legenda', 'assets', 'saidas', 'eventos', 'nota'];
+export const TIPOS_VALIDOS = Object.keys(TIPOS);
+const COMUNS = ['id', 'tipo', 'em', 'de', 'ate', 'ocorrencia', 't', 'ate_t', 'antes', 'depois', 'nota', 'som'];
+const RAIZ = ['folhaMestre', 'projeto', 'perfil', 'fonte', 'legenda', 'assets', 'saidas', 'eventos', 'nota', 'trilha', 'transicao'];
 const EXT_IMG = /\.(png|jpe?g|webp|gif|svg)$/i, EXT_VID = /\.(mp4|webm|mov)$/i, EXT_AUD = /\.(wav|mp3|m4a|ogg)$/i;
 
 export const tipoDoArquivo = (arq) => EXT_IMG.test(arq) ? 'imagem' : EXT_VID.test(arq) ? 'video' : EXT_AUD.test(arq) ? 'audio' : null;
@@ -39,6 +49,13 @@ export function validarFolha(f, { existe = () => true } = {}) {
   else if (!existe(f.fonte.video)) E(`Arquivo do avatar não encontrado: ${f.fonte.video}`);
   if (!f.fonte?.transcricao) E('"fonte.transcricao" é obrigatório (o JSON exportado pelo Blueprint).');
   else if (!existe(f.fonte.transcricao)) E(`Arquivo da transcrição não encontrado: ${f.fonte.transcricao}`);
+
+  // trilha e transição de cena
+  if (f.trilha != null && f.trilha !== false && (typeof f.trilha !== 'object' || (f.trilha.arquivo != null && typeof f.trilha.arquivo !== 'string')))
+    E('"trilha" deve ser false ou { "arquivo": "...", "inicio": segundos, "volume": 0..1 }.');
+  if (f.trilha?.arquivo && !existe(f.trilha.arquivo)) E(`Trilha não encontrada: ${f.trilha.arquivo}`);
+  if (f.transicao != null && (typeof f.transicao !== 'object' || Object.values(f.transicao).some(v => typeof v !== 'boolean')))
+    E('"transicao" deve ser { "entrada": true|false, "saida": true|false }.');
 
   // legenda
   if (f.legenda != null && typeof f.legenda !== 'object') E('"legenda" deve ser um objeto, ex.: { "ativa": true }.');
@@ -109,6 +126,20 @@ export function validarFolha(f, { existe = () => true } = {}) {
       if (ev.em == null) E(`${nome}: com "leitura", a âncora do selo é "em" (a frase em que a Bíblia aparece), não "de"/"ate".`);
       if (ev.duracao != null) A(`${nome}: "duracao" é ignorada com "leitura" (o selo fica até o fim da leitura).`);
     }
+    if (ev.tipo === 'encerramento' && (ev.de != null || ev.ate != null)) E(`${nome}: "encerramento" usa só "em" (vai até o fim do vídeo).`);
+    if (ev.tipo === 'referencia' && ev.painel != null && typeof ev.painel !== 'boolean') E(`${nome}: "painel" deve ser true ou false.`);
+    if (ev.tipo === 'referencia' && ev.painel === false && (ev.de == null || ev.leitura != null))
+      E(`${nome}: "painel": false (só o selo) precisa de "de" + "ate" (enquanto a passagem é comentada) e não usa "leitura".`);
+    if (ev.tipo === 'palavras' || ev.tipo === 'contador') {
+      // itens: ["Sem", "Cam"] ou [{ "texto": "Ano 1", "em": "No primeiro ano" }] — cada um entra quando a frase "em" (ou o próprio texto) é falada dentro do trecho
+      if (!Array.isArray(ev.itens) || !ev.itens.length) E(`${nome}: "itens" deve ser uma lista não vazia.`);
+      else ev.itens.forEach((it, k) => {
+        const ok = typeof it === 'string' ? it.trim() : (it && typeof it.texto === 'string' && it.texto.trim() && (it.em == null || typeof it.em === 'string'));
+        if (!ok) E(`${nome}: item ${k + 1} deve ser um texto ou { "texto": "...", "em": "frase falada" }.`);
+      });
+    }
+    if (ev.tipo === 'numero' && !['number', 'string'].includes(typeof ev.valor)) E(`${nome}: "valor" deve ser número (anima a contagem) ou texto.`);
+    if (ev.som != null && ev.som !== false && typeof ev.som !== 'string') E(`${nome}: "som" deve ser o nome de uma pasta de canal/sons ou false.`);
     if (ev.tipo === 'referencia' && ev.ref && !/^[1-3]?\s?[A-Za-zÀ-ú]{1,12}\.?\s+\d+(:\d+([-–,]\d+)*)?$/.test(String(ev.ref).trim()))
       A(`${nome}: referência "${ev.ref}" fora do padrão esperado (ex.: "Gn 24:12-14").`);
   }

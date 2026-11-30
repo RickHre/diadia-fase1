@@ -163,3 +163,72 @@ test('compilação da leitura: selo no canto + painel com páginas de karaokê',
   assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
   for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
 });
+
+// ---------- Layout padrão do canal (diadia-v2) ----------
+const perfil2 = ler('../perfis/diadia-v2.json');
+const folhaV2 = (eventos) => ({ folhaMestre: '0.1', perfil: 'diadia-v2', fonte: { video: 'avatar.mp4', transcricao: 't.json' }, assets: {},
+  saidas: [{ id: 'completo', formato: '16:9' }], eventos });
+
+test('v2: palavras entram quando cada item é falado; item não falado é erro claro', () => {
+  const f = folhaV2([{ id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['moça', { texto: 'Coração', em: 'coração' }, 'serva'] }]);
+  assert.deepEqual(validarFolha(f).erros, []);
+  const { plano, erros } = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(erros, []);
+  const it = plano.saidas[0].elementos[0].itens;
+  assert.deepEqual(it.map(x => x.texto), ['moça', 'Coração', 'serva']);
+  assert.ok(it[0].t < it[1].t && it[1].t < it[2].t && it[0].t >= 62.32);
+  const g = folhaV2([{ id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['camelo'] }]);
+  assert.ok(montarPlano(g, words, perfil2, { duracaoVideo: 69.5 }).erros.some(e => e.includes('p1') && e.includes('camelo')));
+});
+
+test('v2: zonas — dois números juntos e citação cobrindo palavras são erro; Bíblia no canto convive com palavras', () => {
+  const ruim = folhaV2([
+    { id: 'n1', tipo: 'numero', em: 'Repara,', valor: 1 }, { id: 'n2', tipo: 'numero', em: 'Repara,', valor: 2 },
+    { id: 'c1', tipo: 'citacao', de: 'Ele pediu', ate: 'serva' }, { id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['moça'] },
+  ]);
+  const { erros } = montarPlano(ruim, words, perfil2, { duracaoVideo: 69.5 });
+  assert.ok(erros.some(e => e.includes('n1') && e.includes('n2') && e.includes('números')));
+  assert.ok(erros.some(e => e.includes('c1') && e.includes('p1') && e.includes('centro')));
+  const bom = folhaV2([
+    { id: 'r1', tipo: 'referencia', painel: false, de: 'aqui em Gênesis', ate: 'escolheu para Isaac.', ref: 'Gn 24:12-14' },
+    { id: 'p1', tipo: 'palavras', de: 'Eu estou aqui junto ao poço,', ate: 'buscar água.', itens: ['poço'] },
+  ]);
+  const r = montarPlano(bom, words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(r.erros, []);
+  assert.equal(r.plano.saidas[0].paineis[0].soSelo, true);
+});
+
+test('v2: sons na ordem da Bíblia (aparece, vai para o canto, painel sobe, painel desce) e trilha abaixa na fala', () => {
+  const f = folhaV2([{ id: 'r1', tipo: 'referencia', em: 'aqui em Gênesis', leitura: { de: 'Senhor, Deus do meu Senhor Abraão,', ate: 'escolheu para Isaac.' }, ref: 'Gn 24:12-14' }]);
+  const s = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 }).plano.saidas[0];
+  assert.deepEqual(s.sons.filter(x => x.id === 'r1').map(x => x.cat), ['biblia-aparece', 'biblia-move', 'painel-sobe', 'painel-desce']);
+  assert.equal(s.sons.at(-1).cat, 'transicao');
+  assert.deepEqual(s.trilha.pontos[0], { t: 0, v: 1 });
+  assert.ok(s.trilha.pontos.some(p => p.v === perfil2.trilha.abaixar));
+  for (let k = 1; k < s.trilha.pontos.length; k++) assert.ok(s.trilha.pontos[k].t >= s.trilha.pontos[k - 1].t);
+  assert.equal(s.deslocar.length, 1, 'no 16:9 o avatar desliza enquanto o painel da leitura está aberto');
+});
+
+test('v2: compilação com todos os elementos — sem seletor órfão, áudio e marca quando há arquivo', () => {
+  const f = folhaV2([
+    { id: 'g1', tipo: 'gancho', de: 'Antes de entender', ate: 'Rebeca', texto: 'Uma oração respondida' },
+    { id: 'r1', tipo: 'referencia', em: 'aqui em Gênesis', leitura: { de: 'Senhor, Deus do meu Senhor Abraão,', ate: 'escolheu para Isaac.' }, ref: 'Gn 24:12-14' },
+    { id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['moça', 'coração', 'serva'] },
+    { id: 'n1', tipo: 'numero', em: 'Repara,', valor: 3, rotulo: 'pedidos' },
+    { id: 'w1', tipo: 'palavra', em: 'Repara,', termo: 'Poço', original: 'be’er', significado: 'fonte' },
+    { id: 'e1', tipo: 'encerramento', em: 'Rebeca apareceu' },
+  ]);
+  const r = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(r.erros, []);
+  const s = r.plano.saidas[0];
+  s.sons.forEach(x => { x.src = `assets/sons/${x.cat}/a.mp3`; x.duracao = 0.5; });
+  s.identidade = { src: 'assets/canal/selo.png' };
+  const html = compilarSaida(s, perfil2);
+  assert.match(html, /<audio id="som0"/);
+  assert.match(html, /class="marca"/);
+  assert.match(html, /tl\.to\('#palco', \{ x: 326/);
+  assert.match(html, /family=Lora/);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
+  for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+});

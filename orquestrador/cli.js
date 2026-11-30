@@ -7,6 +7,7 @@
 //   node orquestrador/cli.js aprovar <pasta-do-projeto> <saida>
 //   node orquestrador/cli.js render  <pasta-do-projeto> <saida> [--rascunho]
 //   node orquestrador/cli.js render-remoto <pasta-do-projeto> <saida> [--rascunho]   (GitHub Actions; precisa do gh com login)
+//   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -16,9 +17,13 @@ import { validarFolha } from './lib/folha.js';
 import { palavrasDaTranscricao } from './lib/transcricao.js';
 import { montarPlano } from './lib/plano.js';
 import { compilarSaida, nomeAsset } from './lib/compilar.js';
+import { clipsDaTrilha } from './lib/layout.js';
 import { fmt } from './lib/texto.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const CANAL = process.env.FASE1_CANAL ? path.resolve(process.env.FASE1_CANAL) : path.join(AQUI, '..', 'canal');       // sons, trilhas e identidade do canal (iguais para todos os vídeos)
+const AUDIO = /\.(mp3|wav|ogg|m4a)$/i;
+const listar = (dir, re) => { try { return fs.readdirSync(dir).filter(f => re.test(f)).sort(); } catch { return []; } };
 const lerJson = (p, o) => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { throw new Error(`Não consegui ler ${o} (${p}): ${e.message}`); } };
 const hash = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 
@@ -71,14 +76,41 @@ export function gerar(projeto, { log = console.log } = {}) {
     fs.mkdirSync(path.join(dir, 'assets'), { recursive: true });
     ligarOuCopiar(path.join(base, s.avatar.arquivo), path.join(dir, nomeAsset(s.avatar.arquivo)));
     for (const b of s.broll) ligarOuCopiar(path.join(base, b.arquivo), path.join(dir, nomeAsset(b.arquivo)));
+    prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos);
     fs.writeFileSync(path.join(dir, 'index.html'), compilarSaida(s, perfil), 'utf8');
     const h = hash(path.join(dir, 'index.html'));
     const aprov = path.join(dir, 'aprovado.sha256'), aprovado = fs.existsSync(aprov) && fs.readFileSync(aprov, 'utf8').trim() === h;
-    linhas.push(`  ${s.id} (${s.formato}, ${s.w}×${s.h}): ${fmt(s.origem.inicio)} → ${fmt(s.origem.fim)} · ${fmt(s.duracao)} · legenda ${s.legendaAtiva ? `ligada (${s.legenda.length} páginas)` : 'desligada'} · ${s.broll.length} b-roll · ${s.paineis.length} painel · ${s.camera.length} câmera · ${aprovado ? 'APROVADO' : 'aguardando preview'}`);
+    linhas.push(`  ${s.id} (${s.formato}, ${s.w}×${s.h}): ${fmt(s.origem.inicio)} → ${fmt(s.origem.fim)} · ${fmt(s.duracao)} · legenda ${s.legendaAtiva ? `ligada (${s.legenda.length} páginas)` : 'desligada'} · ${s.broll.length} b-roll · ${s.paineis.length} painel · ${s.camera.length} câmera${s.elementos?.length ? ` · ${s.elementos.length} elemento(s) de layout` : ''} · ${(s.sons ?? []).filter(x => x.src).length} som · trilha ${s.trilha?.clips?.length ? 'sim' : 'não'} · ${aprovado ? 'APROVADO' : 'aguardando preview'}`);
   }
   linhas.push('');
   fim('OK', [], avisos);
   return { ok: true, plano: r.plano };
+}
+
+// Sons, trilha e marca do canal: escolhe os arquivos (variações em rodízio), copia para assets/ da saída e mede a duração.
+function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
+  const duracoes = new Map(), dur = (f) => { if (!duracoes.has(f)) duracoes.set(f, duracaoPorFfprobe(f)); return duracoes.get(f); };
+  const copiar = (origem, sub) => { const rel = `assets/${sub}/${path.basename(origem)}`; ligarOuCopiar(origem, path.join(dir, rel)); return rel; };
+  if (s.sons?.length) {
+    const pasta = path.join(CANAL, perfil.sons?.pasta ?? 'sons'), uso = {}, faltam = new Set();
+    for (const x of s.sons) {
+      const arqs = listar(path.join(pasta, x.cat), AUDIO);
+      if (!arqs.length) { faltam.add(x.cat); continue; }
+      const origem = path.join(pasta, x.cat, arqs[(uso[x.cat] = (uso[x.cat] ?? -1) + 1) % arqs.length]);
+      x.src = copiar(origem, `sons/${x.cat}`); x.duracao = dur(origem) ?? 2;
+    }
+    if (faltam.size) avisos.push(`Saída ${s.id}: sem arquivo de som em canal/sons/${[...faltam].join(', canal/sons/')} (o vídeo sai sem esses efeitos).`);
+  }
+  if (s.trilha) {
+    const pastaT = path.join(CANAL, perfil.trilha?.pasta ?? 'trilhas');
+    const origem = s.trilha.arquivo ? path.join(base, s.trilha.arquivo) : (listar(pastaT, AUDIO)[0] && path.join(pastaT, listar(pastaT, AUDIO)[0]));
+    const d = origem && fs.existsSync(origem) ? dur(origem) : null;
+    if (!origem || !d) avisos.push(`Saída ${s.id}: sem trilha (coloque uma música em canal/trilhas ou use "trilha": { "arquivo": ... } na folha).`);
+    else s.trilha.clips = clipsDaTrilha(s.trilha, s.duracao, d, copiar(origem, 'trilha'));
+  }
+  const marca = perfil.identidade?.arquivo && path.join(CANAL, perfil.identidade.arquivo);
+  if (marca && fs.existsSync(marca)) s.identidade = { src: copiar(marca, 'canal') };
+  else if (marca && (s.elementos ?? []).some(e => e.tipo === 'encerramento')) avisos.push(`Saída ${s.id}: sem selo do canal (canal/${perfil.identidade.arquivo}); o encerramento sai só com o texto.`);
 }
 
 function pastaSaida(projeto, saida) {
@@ -150,6 +182,24 @@ async function renderRemoto(projeto, saida, rascunho) {
   }
 }
 
+// Junta os renders das cenas (cena1, cena2, ...) de um vídeo num MP4 só, na ordem, sem recodificar.
+function juntarCenas(pasta, saida, rascunho) {
+  const base = path.resolve(pasta ?? '');
+  const cenas = fs.existsSync(base) ? fs.readdirSync(base).filter(d => /^cena\d+$/i.test(d)).sort((a, b) => parseInt(a.slice(4)) - parseInt(b.slice(4))) : [];
+  if (!cenas.length) throw new Error(`Nenhuma pasta cena1, cena2... em ${base}.`);
+  const nome = `${saida}${rascunho ? '-rascunho' : ''}.mp4`;
+  const arqs = cenas.map(c => path.join(base, c, 'renders', nome)), faltam = cenas.filter((c, k) => !fs.existsSync(arqs[k]));
+  if (faltam.length) throw new Error(`Falta o render "${nome}" de: ${faltam.join(', ')}. Renderize essas cenas primeiro.`);
+  const lista = path.join(base, '.juntar.txt'), out = path.join(base, 'renders', `${path.basename(base)}-${nome}`);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  const linha = (a) => `file '${a.split(path.sep).join('/').replace(/'/g, "'\\''")}'`;   // formato da lista do ffmpeg concat
+  fs.writeFileSync(lista, arqs.map(linha).join('\n'));
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', lista, '-c', 'copy', '-movflags', '+faststart', out], { stdio: 'inherit' });
+  fs.rmSync(lista, { force: true });
+  if (r.status !== 0) throw new Error('ffmpeg não conseguiu juntar as cenas.');
+  console.log(`Vídeo completo (${cenas.length} cenas): ${out} · ${fmt(duracaoPorFfprobe(out) ?? 0)}`);
+}
+
 async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'preview') { const dir = pastaSaida(projeto, saida); await npx(['lint'], dir).catch(e => console.warn('Lint:', e.message)); return npx(['preview'], dir); }
@@ -158,6 +208,7 @@ async function main([cmd, projeto, saida, ...resto]) {
     return console.log(`Saída "${saida}" aprovada. O render vai usar exatamente esta composição.`);
   }
   if (cmd === 'render-remoto') return renderRemoto(projeto, saida, resto.includes('--rascunho'));
+  if (cmd === 'juntar') return juntarCenas(projeto, saida && !saida.startsWith('--') ? saida : 'completo', [saida, ...resto].includes('--rascunho'));
   if (cmd === 'render') {
     const dir = exigirAprovada(projeto, saida);
     const out = path.join(path.resolve(projeto), 'renders', `${saida}${resto.includes('--rascunho') ? '-rascunho' : ''}.mp4`);
@@ -166,7 +217,7 @@ async function main([cmd, projeto, saida, ...resto]) {
     await npx(['render', '--output', out, '--fps', '30', '--quality', resto.includes('--rascunho') ? 'draft' : 'looks'], dir);
     return console.log(`MP4: ${out} · render em ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
-  console.log('Uso:\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]');
+  console.log('Uso:\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]');
   process.exitCode = 2;
 }
 

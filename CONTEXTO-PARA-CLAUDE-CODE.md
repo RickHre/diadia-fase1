@@ -46,4 +46,14 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    — feito em 30/11: repo público RickHre/diadia-fase1; teste com pacote fictício confirmou o download do rascunho
    (e que o rascunho não aparece para o público). **1º render real OK (30/11)**: short-oracao rascunho, 1080×1920, 37,9 s,
    com áudio, 2,1 min no GitHub (contra ~3 min no PC), MP4 baixado e release/execução/artifact apagados automaticamente.
-5. Efeitos sonoros (pop, click, swish, whoosh) e selo/identidade do canal: depois.
+5. **Layout padrão do canal — perfil `diadia-v2` (30/11, FEITO no código)**. Usuário aprovou todas as sugestões: paleta B (#E8C468 + #0E1626),
+   serifada Lora no texto bíblico, painel 16:9 com avatar deslizando (`painel16x9: "deslocar"`), legenda 16:9 só via eventos de palavras,
+   trilha com ducking (lane de volume pela fala), sons por categoria em `canal/sons/<categoria>/` (rodízio de variações), selo do canal
+   (`canal/identidade/selo.png`), fade preto entre cenas, câmera automática + deriva contínua. Novos tipos: gancho, palavras, contador,
+   numero, topico, citacao, palavra, encerramento, referencia `painel:false` (lib/layout.js; zonas de tela em lib/plano.js).
+   `cli.js juntar <video>` concatena cena1..N. `FASE1_CANAL` aponta outra biblioteca (testes). `npm test` = 20 testes.
+   Conferido com transcrição SINTÉTICA da cena 1 (snapshots + `hyperframes audio`): tudo aparece; contador estreitado para não cobrir o rosto.
+6. **Vídeo "Arca de Noé"** em `projetos/arca-de-noe/` (cena1..4, imagens/, videos/, roteiro.md, LEIA-ME.md). Folhas das 4 cenas prontas
+   a partir do roteiro. `cena1/avatar.mp4` (1:54, 1922×1080, 25 fps) veio da raiz do projeto. **Faltam**: transcrições do Blueprint de
+   cada cena (âncoras podem precisar de ajuste), vídeos das cenas 2–4, sons/trilha/logo em `canal/` (usuário baixa), b-rolls.
+7. Efeitos sonoros reais e logo: o usuário vai baixar (Pixabay/Freesound CC0) para `canal/` — ver `canal/LEIA-ME.md`.

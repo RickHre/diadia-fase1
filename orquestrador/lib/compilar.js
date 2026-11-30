@@ -1,4 +1,5 @@
 import { esc } from './texto.js';
+import { compilarElementos, cssLayout, audiosDaSaida } from './layout.js';
 
 // Plano (uma saída) + perfil -> composição HyperFrames (index.html).
 // O compilador só preenche parâmetros de blocos fixos do perfil; não inventa animação por vídeo.
@@ -14,8 +15,22 @@ export function compilarSaida(s, perfil) {
   const tw = [];                                      // linhas de JS do timeline
   const html = [];
 
-  // Avatar (com câmera no invólucro #cam). O áudio da fala vem do próprio vídeo.
-  html.push(`<div id="cam"><video id="avatar" src="${esc(nomeAsset(s.avatar.arquivo))}" data-start="0" data-duration="${n(s.duracao)}" data-media-start="${n(s.avatar.inicioNoArquivo)}" data-has-audio="true" data-volume="1" playsinline></video></div>`);
+  // Avatar em três invólucros: #palco (desliza para o lado quando o painel do 16:9 abre), #deriva (zoom contínuo bem lento)
+  // e #cam (câmera dos eventos e câmera automática). O áudio da fala vem do próprio vídeo.
+  html.push(`<div id="palco"><div id="deriva"><div id="cam"><video id="avatar" src="${esc(nomeAsset(s.avatar.arquivo))}" data-start="0" data-duration="${n(s.duracao)}" data-media-start="${n(s.avatar.inicioNoArquivo)}" data-has-audio="true" data-volume="1" playsinline></video></div></div></div>`);
+  if (s.deriva) {
+    const meio = n(s.duracao / 2);
+    tw.push(`tl.fromTo('#deriva', { scale: 1 }, { scale: ${1 + s.deriva}, duration: ${meio}, ease: 'sine.inOut' }, 0);`, `tl.to('#deriva', { scale: 1, duration: ${meio}, ease: 'sine.inOut' }, ${meio});`);
+  }
+  const DS = perfil.deslocamento ?? { x: 0.17, duracao: 0.7 };
+  for (const z of s.deslocar ?? []) {
+    const d = Math.min(DS.duracao, (z.fim - z.inicio) / 3);
+    tw.push(`tl.to('#palco', { x: ${Math.round(DS.x * W)}, duration: ${n(d)}, ease: 'power3.inOut' }, ${z.inicio});`, `tl.to('#palco', { x: 0, duration: ${n(d)}, ease: 'power3.inOut' }, ${n(z.fim - d)});`);
+  }
+  const CA = perfil.cameraAuto;
+  for (const c of s.cameraAuto ?? []) {
+    tw.push(`tl.to('#cam', { scale: ${1 + CA.escala}, duration: ${CA.entrada}, ease: 'power2.out' }, ${c.inicio});`, `tl.to('#cam', { scale: 1, duration: ${CA.saida}, ease: 'sine.inOut' }, ${c.fim});`);
+  }
   for (const c of s.camera) {
     const d = Math.max(0.3, c.fim - c.inicio), ret = M.camera.retorno;
     if (c.movimento === 'aproximar') tw.push(`tl.to('#cam', { scale: ${1 + M.camera.aproximar}, duration: ${n(d)}, ease: 'sine.inOut' }, ${c.inicio});`, `tl.to('#cam', { scale: 1, duration: ${ret}, ease: 'sine.inOut' }, ${c.fim});`);
@@ -64,16 +79,17 @@ export function compilarSaida(s, perfil) {
   });
   const fora = vertical ? '{ yPercent: 100 }' : '{ xPercent: -100 }';
   const S = perfil.seloCanto;
-  for (const p of s.paineis.filter(p => p.leitura)) {
+  for (const p of s.paineis.filter(p => p.leitura || p.soSelo)) {
     const L = p.leitura, sai = D.painelSaida;
-    html.push(`<div id="${p.id}" class="clip selo-cl" data-start="${p.inicio}" data-duration="${n(p.fim - p.inicio)}" data-track-index="4"><div class="sg" id="${p.id}-sg"><div class="selo" id="${p.id}-selo">${seloBiblia(p.id)}</div><div class="ref" id="${p.id}-ref">${esc(p.ref)}</div></div></div>`);
+    html.push(`<div id="${p.id}" class="clip selo-cl" data-start="${p.inicio}" data-duration="${n(p.fim - p.inicio)}" data-track-index="4"><div class="sg" id="${p.id}-sg"><div class="selo" id="${p.id}-selo">${seloBiblia(p.id, C)}</div><div class="ref" id="${p.id}-ref">${esc(p.ref)}</div></div></div>`);
     const t0 = p.inicio + 0.1;
     tw.push(...introSelo(p.id, t0));
     const move = Math.min(D.seloMove, Math.max(0.3, (p.fim - p.inicio) / 4));
-    const tMove = n(Math.min(p.fim - sai - move, Math.max(t0 + 0.9, Math.min(p.inicio + D.seloCentro, L.inicio - move))));
+    const tMove = p.tMove ?? n(Math.min(p.fim - sai - move, Math.max(t0 + 0.9, Math.min(p.inicio + D.seloCentro, L.inicio - move))));
     tw.push(`tl.fromTo('#${p.id}-sg', { x: ${W / 2}, y: ${Math.round(S.alturaCentro * H)}, xPercent: -50, yPercent: -50, scale: 1 }, { x: ${Math.round(S.margemX * W)}, y: ${Math.round(S.margemY * H)}, xPercent: 0, yPercent: 0, scale: ${S.escala}, duration: ${n(move)}, ease: 'power3.inOut' }, ${tMove});`,
       `tl.to('#${p.id}-sg', { opacity: 0, y: '-=24', duration: ${sai}, ease: 'power2.in' }, ${n(p.fim - sai)});`);
 
+    if (!L) continue;
     const dL = L.fim - L.inicio;
     if (dL < 0.2) continue;
     const pags = L.paginas.map((pg, k) => `<div class="pg" id="${p.id}-p${k}">${pg.palavras.map((w, i) => `<span id="${p.id}-p${k}w${i}" class="w">${esc(w.text)}</span>`).join('')}</div>`).join('');
@@ -90,10 +106,10 @@ export function compilarSaida(s, perfil) {
   }
 
   // Painel: destaque (texto) ou referência bíblica (selo da Bíblia + referência + texto opcional).
-  for (const p of s.paineis.filter(p => !p.leitura)) {
+  for (const p of s.paineis.filter(p => !p.leitura && !p.soSelo)) {
     const d = n(p.fim - p.inicio), ent = Math.min(D.painelEntrada, d / 3), sai = Math.min(D.painelSaida, d / 3);
     const conteudo = p.tipo === 'referencia'
-      ? `<div class="selo" id="${p.id}-selo">${seloBiblia(p.id)}</div><div class="ref" id="${p.id}-ref">${esc(p.ref)}</div>${p.texto ? `<div class="txt" id="${p.id}-txt">${esc(p.texto)}</div>` : ''}`
+      ? `<div class="selo" id="${p.id}-selo">${seloBiblia(p.id, C)}</div><div class="ref" id="${p.id}-ref">${esc(p.ref)}</div>${p.texto ? `<div class="txt" id="${p.id}-txt">${esc(p.texto)}</div>` : ''}`
       : `<div class="dest" id="${p.id}-dest">${String(p.texto).split(/\s+/).filter(Boolean).map((w, i) => `<span class="dw" id="${p.id}-d${i}">${esc(w)}</span>`).join(' ')}</div><div class="barra" id="${p.id}-barra"></div>`;
     html.push(`<div id="${p.id}" class="clip painel" data-start="${p.inicio}" data-duration="${d}" data-track-index="3"><div class="caixa" id="${p.id}-cx" data-layout-allow-overflow>${conteudo}</div></div>`);
     tw.push(`tl.from('#${p.id}-cx', { ...${fora}, duration: ${n(ent)}, ease: 'expo.out' }, ${p.inicio});`);
@@ -108,6 +124,17 @@ export function compilarSaida(s, perfil) {
     tw.push(`tl.to('#${p.id}-cx', { ...${fora}, duration: ${n(sai)}, ease: 'power2.in' }, ${n(p.fim - sai)});`);
   }
 
+  const L2 = compilarElementos(s, perfil);
+  html.push(...L2.html); tw.push(...L2.tw);
+  if (s.identidade?.src) html.push(`<img class="marca" id="marca" src="${esc(s.identidade.src)}" alt="">`);
+  const TR = perfil.transicao ?? {};
+  if (s.transicao?.entrada || s.transicao?.saida) {
+    html.push('<div id="preto"></div>');
+    if (s.transicao.entrada) tw.push(`tl.fromTo('#preto', { opacity: 1 }, { opacity: 0, duration: ${TR.fadeEntrada ?? 0.5}, ease: 'none' }, 0);`);
+    if (s.transicao.saida) tw.push(`tl.to('#preto', { opacity: 1, duration: ${TR.fadeSaida ?? 0.45}, ease: 'none' }, ${n(s.duracao - (TR.fadeSaida ?? 0.45))});`);
+  }
+  html.push(...audiosDaSaida(s, perfil));
+
   const lado = vertical
     ? `left:0;right:0;bottom:0;height:${Math.round(P.tamanho * H)}px;background:${C.painelFundo9x16};align-items:center;text-align:center;padding:${Math.round(0.06 * H)}px 8% ${Math.round(0.05 * H)}px`
     : `left:0;top:0;bottom:0;width:${Math.round(P.tamanho * W)}px;background:${C.painelFundo16x9};align-items:flex-start;text-align:left;padding:0 6% 0 5%`;
@@ -116,7 +143,10 @@ export function compilarSaida(s, perfil) {
 html,body{margin:0;padding:0;background:#000}
 #root{position:relative;width:${W}px;height:${H}px;overflow:hidden;background:#000;font-family:'${perfil.fonte.familia}',system-ui,sans-serif;color:${C.texto};isolation:isolate}
 .clip{position:absolute;inset:0}
-#cam{position:absolute;inset:0;z-index:1;transform-origin:${M.camera.origem}}
+#palco,#deriva{position:absolute;inset:0}
+#palco{z-index:1}
+#deriva{transform-origin:50% 40%}
+#cam{position:absolute;inset:0;transform-origin:${M.camera.origem}}
 #avatar{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${s.avatar.posicao}}
 .broll{z-index:10;overflow:hidden;background:#000}
 .broll .z{position:absolute;inset:0}
@@ -136,8 +166,8 @@ html,body{margin:0;padding:0;background:#000}
 .sg{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:${Math.round(P.fonteTexto * 0.3)}px;transform-origin:0 0;filter:drop-shadow(0 4px 14px rgba(0,0,0,.75))}
 .tit{font-weight:500;font-size:${Math.round(P.fonteTexto * 0.85)}px;line-height:1.2;color:${C.acento};letter-spacing:.02em}
 .leit{display:grid;width:100%}
-.leit .pg{grid-area:1/1;visibility:hidden;display:flex;flex-wrap:wrap;justify-content:${vertical ? 'center' : 'flex-start'};column-gap:.42em;row-gap:.1em;font-weight:800;font-size:${P.fonteLeitura ?? P.fonteTexto}px;line-height:1.2}
-`;
+.leit .pg{grid-area:1/1;visibility:hidden;display:flex;flex-wrap:wrap;justify-content:${vertical ? 'center' : 'flex-start'};column-gap:.42em;row-gap:.1em;font-weight:${perfil.fonteBiblia ? 600 : 800};font-size:${P.fonteLeitura ?? P.fonteTexto}px;line-height:1.25${perfil.fonteBiblia ? `;font-family:'${perfil.fonteBiblia.familia}',Georgia,serif` : ''}}
+${cssLayout(s, perfil)}`;
 
   return `<!doctype html>
 <html lang="pt-BR">
@@ -179,13 +209,14 @@ function introSelo(id, t0) {
 }
 
 // Selo da Bíblia: livro aberto com cruz, desenho próprio do canal (as páginas abrem a partir da lombada).
-function seloBiblia(id) {
+function seloBiblia(id, C = {}) {
+  const a = C.acento ?? '#FFD700', f = C.fundo ?? '#11151c';
   return `<svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<circle id="${id}-brilho" cx="100" cy="80" r="78" fill="#FFD700" opacity="0"/>
-<g id="${id}-cruz"><rect x="95" y="2" width="10" height="40" rx="2" fill="#FFD700"/><rect x="85" y="12" width="30" height="9" rx="2" fill="#FFD700"/></g>
-<path id="${id}-pe" d="M100 56 C76 44 42 42 16 50 L16 146 C42 138 76 140 100 152 Z" fill="#11151c" stroke="#FFD700" stroke-width="5" stroke-linejoin="round"/>
-<path id="${id}-pd" d="M100 56 C124 44 158 42 184 50 L184 146 C158 138 124 140 100 152 Z" fill="#11151c" stroke="#FFD700" stroke-width="5" stroke-linejoin="round"/>
-<g stroke="#FFD700" stroke-width="3" stroke-linecap="round" opacity=".55"><path d="M34 72 C52 67 70 68 86 74"/><path d="M34 90 C52 85 70 86 86 92"/><path d="M34 108 C52 103 70 104 86 110"/><path d="M114 74 C130 68 148 67 166 72"/><path d="M114 92 C130 86 148 85 166 90"/><path d="M114 110 C130 104 148 103 166 108"/></g>
-<line x1="100" y1="56" x2="100" y2="152" stroke="#FFD700" stroke-width="4"/>
+<circle id="${id}-brilho" cx="100" cy="80" r="78" fill="${a}" opacity="0"/>
+<g id="${id}-cruz"><rect x="95" y="2" width="10" height="40" rx="2" fill="${a}"/><rect x="85" y="12" width="30" height="9" rx="2" fill="${a}"/></g>
+<path id="${id}-pe" d="M100 56 C76 44 42 42 16 50 L16 146 C42 138 76 140 100 152 Z" fill="${f}" stroke="${a}" stroke-width="5" stroke-linejoin="round"/>
+<path id="${id}-pd" d="M100 56 C124 44 158 42 184 50 L184 146 C158 138 124 140 100 152 Z" fill="${f}" stroke="${a}" stroke-width="5" stroke-linejoin="round"/>
+<g stroke="${a}" stroke-width="3" stroke-linecap="round" opacity=".55"><path d="M34 72 C52 67 70 68 86 74"/><path d="M34 90 C52 85 70 86 86 92"/><path d="M34 108 C52 103 70 104 86 110"/><path d="M114 74 C130 68 148 67 166 72"/><path d="M114 92 C130 86 148 85 166 90"/><path d="M114 110 C130 104 148 103 166 108"/></g>
+<line x1="100" y1="56" x2="100" y2="152" stroke="${a}" stroke-width="4"/>
 </svg>`;
 }

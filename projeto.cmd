@@ -4,6 +4,7 @@ cd /d "%~dp0"
 echo Projetos disponiveis:
 dir /b /ad projetos
 echo.
+echo (video em cenas: digite pasta\cena, ex.: arca-de-noe\cena1)
 set /p PROJ=Nome do projeto (pasta em projetos): 
 echo.
 echo  1 = gerar (valida a folha, resolve ancoras, gera as composicoes)
@@ -13,7 +14,13 @@ echo  4 = render final de uma saida aprovada
 echo  5 = render rascunho (rapido, qualidade menor)
 echo  6 = render final no GitHub (remoto; o PC fica livre)
 echo  7 = render rascunho no GitHub
+echo  8 = juntar as cenas renderizadas num video so (digite so a pasta do video, ex.: arca-de-noe)
 set /p ACAO=Acao: 
+if "%ACAO%"=="8" (
+  node orquestrador\cli.js juntar "projetos\%PROJ%"
+  pause
+  goto :eof
+)
 if "%ACAO%"=="1" (
   node orquestrador\cli.js gerar "projetos\%PROJ%"
   if errorlevel 1 (

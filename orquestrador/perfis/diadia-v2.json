@@ -1,0 +1,147 @@
+{
+  "id": "diadia-v2",
+  "descricao": "DiaDia V2 (layout padrão do canal): paleta dourado suave + azul-noite, texto bíblico em serifada, avatar desliza com o painel no 16:9, palavras-chave, números, tópicos, citação, câmera automática, sons e trilha",
+  "fps": 30,
+  "fonte": {
+    "familia": "Archivo",
+    "url": "https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Lora:ital,wght@0,500;0,700;1,500&display=block"
+  },
+  "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js",
+  "cores": {
+    "texto": "#FFFFFF",
+    "acento": "#E8C468",
+    "fundo": "#0E1626",
+    "painelFundo16x9": "linear-gradient(90deg, rgba(14,22,38,.97), rgba(14,22,38,.92) 78%, rgba(14,22,38,0))",
+    "painelFundo9x16": "linear-gradient(180deg, rgba(14,22,38,0), rgba(14,22,38,.93) 16%, rgba(14,22,38,.98))",
+    "cartao": "rgba(14,22,38,.86)",
+    "veu": "rgba(8,12,22,.78)"
+  },
+  "formatos": {
+    "16:9": {
+      "w": 1920,
+      "h": 1080,
+      "avatarPosicao": "50% 50%",
+      "legenda": false,
+      "palavrasPorPagina": 6,
+      "legendaFonte": 64,
+      "legendaBase": 0.08,
+      "painel": {
+        "lado": "esquerda",
+        "tamanho": 0.42,
+        "fonteRef": 76,
+        "fonteTexto": 44,
+        "selo": 240,
+        "fonteLeitura": 52,
+        "palavrasLeitura": 10
+      }
+    },
+    "9:16": {
+      "w": 1080,
+      "h": 1920,
+      "avatarPosicao": "50% 50%",
+      "legenda": true,
+      "palavrasPorPagina": 3,
+      "legendaFonte": 82,
+      "legendaBase": 0.24,
+      "painel": {
+        "lado": "baixo",
+        "tamanho": 0.42,
+        "fonteRef": 88,
+        "fonteTexto": 50,
+        "selo": 260,
+        "fonteLeitura": 66,
+        "palavrasLeitura": 8
+      }
+    }
+  },
+  "karaoke": {
+    "escala": 1.15,
+    "opacidadeFutura": 0.35,
+    "cor": "#E8C468"
+  },
+  "duracoes": {
+    "destaque": 2.5,
+    "referencia": 4,
+    "fade": 0.35,
+    "painelEntrada": 0.6,
+    "painelSaida": 0.45,
+    "pausaQuebraPagina": 0.6,
+    "sobraPagina": 0.25,
+    "margemCorteAntes": 0.15,
+    "margemCorteDepois": 0.35,
+    "seloCentro": 1.4,
+    "seloMove": 0.8,
+    "palavra": 6,
+    "gancho": 3.5,
+    "transicaoSom": 1.2
+  },
+  "seloCanto": {
+    "escala": 0.5,
+    "margemX": 0.05,
+    "margemY": 0.05,
+    "alturaCentro": 0.5
+  },
+  "movimento": {
+    "zoom": 0.12,
+    "pan": 0.06,
+    "camera": {
+      "aproximar": 0.08,
+      "afastar": 0.08,
+      "deriva": 0.04,
+      "retorno": 0.6,
+      "origem": "50% 35%"
+    },
+    "derivaContinua": 0.03
+  },
+  "fonteBiblia": {
+    "familia": "Lora"
+  },
+  "painel16x9": "deslocar",
+  "deslocamento": {
+    "x": 0.17,
+    "duracao": 0.7
+  },
+  "cameraAuto": {
+    "escala": 0.06,
+    "entrada": 0.5,
+    "saida": 0.6,
+    "juntar": 1
+  },
+  "transicao": {
+    "entrada": true,
+    "saida": true,
+    "fadeEntrada": 0.5,
+    "fadeSaida": 0.45
+  },
+  "trilha": {
+    "ativa": true,
+    "pasta": "trilhas",
+    "volume": 0.18,
+    "abaixar": 0.35,
+    "pausaSobe": 1.2,
+    "rampa": 0.35,
+    "fadeIn": 1.5,
+    "fadeOut": 2.5
+  },
+  "sons": {
+    "pasta": "sons",
+    "volumes": {
+      "biblia-aparece": 0.55,
+      "biblia-move": 0.35,
+      "painel-sobe": 0.35,
+      "painel-desce": 0.3,
+      "pop": 0.3,
+      "impacto": 0.45,
+      "transicao": 0.5
+    }
+  },
+  "identidade": {
+    "arquivo": "identidade/selo.png",
+    "opacidade": 0.6,
+    "largura": 0.07,
+    "margem": 0.035
+  },
+  "encerramento": {
+    "texto": "Nos vemos na próxima conversa"
+  }
+}

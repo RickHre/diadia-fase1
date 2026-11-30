@@ -14,3 +14,7 @@ teste-fumaca.txt
 .thumbnails/
 .waveform-cache/
 node_modules/
+# Biblioteca do canal (sons, trilhas, logo): fica só no PC; o render remoto leva só o que a saída usa.
+canal/sons/
+canal/trilhas/
+canal/identidade/
