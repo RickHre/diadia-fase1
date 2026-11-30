@@ -72,10 +72,11 @@ def seno(f, d, fase=0): return np.sin(2 * np.pi * f * t_(d) + fase)
 
 # ---------------- efeitos ----------------
 def pop(alt):
-    d = 0.16; t = t_(d); f = (520 + 120 * alt) + (700 + 150 * alt) * np.exp(-t * 45)
-    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(d, 0.002, 28)
-    x += 0.25 * banda(ruido(d), 2000, 6000) * env(d, 0.001, 120)
-    return norm(x, 0.6)
+    # "toc" bem discreto: grave, sem estalo de ruído, ataque macio
+    d = 0.14; t = t_(d); f = (330 + 40 * alt) + 120 * np.exp(-t * 35)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(d, 0.004, 32)
+    x += 0.15 * np.sin(2 * np.pi * np.cumsum(f * 2) / SR) * env(d, 0.004, 60)
+    return norm(banda(x, 120, 2500), 0.5)
 
 
 def clique(alt):
@@ -174,10 +175,14 @@ def trilha(ciclos=4, acorde_s=6.0):
 
 
 if __name__ == '__main__':
+    import sys
+    so = set(sys.argv[1:])                      # ex.: python canal/gerar-sons.py pop   (refaz só essas categorias)
     for cat, f in EFEITOS.items():
+        if so and cat not in so: continue
         for a in (0, 1):
             gravar_wav(os.path.join(AQUI, 'sons', cat, f'sintetico-{a + 1}.wav'), f(a))
         print('ok', cat)
+    if so and 'trilha' not in so: sys.exit(0)
     tmp = os.path.join(AQUI, 'trilhas', '_tmp.wav'); gravar_wav(tmp, trilha(), fade_final=False)
     mp3 = os.path.join(AQUI, 'trilhas', '00-sintetica-pad.mp3')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '192k', mp3], check=True)

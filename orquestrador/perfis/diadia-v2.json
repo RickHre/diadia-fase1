@@ -129,11 +129,11 @@
   "sons": {
     "pasta": "sons",
     "volumes": {
-      "biblia-aparece": 0.55,
+      "biblia-aparece": 0.17,
       "biblia-move": 0.35,
       "painel-sobe": 0.35,
       "painel-desce": 0.3,
-      "pop": 0.3,
+      "pop": 0.16,
       "impacto": 0.45,
       "transicao": 0.5,
       "clique": 0.5,
