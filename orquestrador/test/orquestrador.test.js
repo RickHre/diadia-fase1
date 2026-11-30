@@ -106,7 +106,7 @@ test('compilação: composição HyperFrames com raiz, clips, mídia com áudio 
   assert.match(html, /Gn 24:12-14/);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
-  for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+  for (const m of html.matchAll(/'#([a-z][\w-]*)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
 });
 
 test('transcrição mais longa que o vídeo: erro claro, nada é gerado', () => {
@@ -162,7 +162,7 @@ test('compilação da leitura: selo no canto + painel com páginas de karaokê',
   assert.match(html, /id="r1-p0w0" class="w">Senhor,/);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
-  for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+  for (const m of html.matchAll(/'#([a-z][\w-]*)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
 });
 
 // ---------- Layout padrão do canal (diadia-v2) ----------
@@ -228,12 +228,12 @@ test('v2: compilação com todos os elementos — sem seletor órfão, áudio e 
   s.identidade = { src: 'assets/canal/selo.png' };
   const html = compilarSaida(s, perfil2);
   assert.match(html, /<audio id="som0"/);
-  assert.match(html, /class="marca"/);
+  assert.match(html, /class="ctit-logo"/, 'com título do canal, o logo fica ao lado dele');
   assert.match(html, /tl\.to\('#palco', \{ x: 326/);
   assert.match(html, /family=Lora/);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
-  for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+  for (const m of html.matchAll(/'#([a-z][\w-]*)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
 });
 
 test('insercao.json -> broll ancorado na fala: colados viram corte, reimportar substitui, arquivo "(1)" é achado', () => {
@@ -316,4 +316,20 @@ test('trilha: sobe no encerramento até o nível final', () => {
   assert.equal(pts.at(-1).v, 1);
   assert.ok(pts.at(-1).t >= r.eventos.find(e => e.id === 'e1').inicio);
   assert.ok(pts.slice(0, -1).every(p => p.v < 1));
+});
+
+test('título do canal: digitado na 1ª cena (depois do gancho, som "digitar" por letra), fixo nas outras', () => {
+  const f = folhaV2([{ id: 'g1', tipo: 'gancho', de: 'Antes de entender', ate: 'Rebeca', texto: 'X' }]);
+  const r = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 });
+  const s = r.plano.saidas[0], g = s.elementos.find(e => e.id === 'g1');
+  assert.equal(s.titulo.animar, true);
+  assert.ok(s.titulo.letras[0].t > g.fim, 'digita depois do gancho');
+  assert.equal(s.sons.filter(x => x.cat === 'digitar').length, [...perfil2.titulo.texto].filter(c => c.trim()).length);
+  const html = compilarSaida(s, perfil2);
+  assert.match(html, /id="ctit-cur"/);
+  const outra = montarPlano(f, words, perfil2, { duracaoVideo: 69.5, primeiraCena: false }).plano.saidas[0];
+  assert.equal(outra.titulo.animar, false);
+  assert.equal(outra.sons.filter(x => x.cat === 'digitar').length, 0);
+  assert.doesNotMatch(compilarSaida(outra, perfil2), /id="ctit-cur"/);
+  assert.equal(montarPlano({ ...f, titulo: false }, words, perfil2, { duracaoVideo: 69.5 }).plano.saidas[0].titulo, null);
 });

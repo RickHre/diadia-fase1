@@ -13,9 +13,10 @@ o vídeo sai sem aquele som (o `relatorio.txt` avisa). Estes arquivos **não** v
 | `sons/pop/` | cada palavra-chave, número ou passo do contador | pop discreto, até 0,3 s |
 | `sons/impacto/` | gancho de abertura e marcador de tópico (1, 2, 3) | impacto suave / "boom" leve, 0,5–1 s |
 | `sons/clique/` | cada clique do cursor na chamada de inscrição (inscrever, like, sino) | clique de mouse curto e limpo, até 0,2 s |
+| `sons/digitar/` | cada letra do título do canal sendo digitado (1ª cena) | tecla de teclado discreta, até 0,1 s (3 variações) |
 | `sons/transicao/` | fim de cada cena (antes do corte para a próxima) | riser curto que termina em golpe suave, 1–1,5 s |
 | `trilhas/` | o vídeo inteiro: baixa nas pausas, mais baixa na fala, sobe um pouco no encerramento; nas cenas (cena1, cena2...) continua de onde a anterior parou | piano/pad calmo, sem voz; usa o 1º arquivo da pasta (ordem alfabética) |
-| `identidade/selo.png` | canto superior direito (60%) e no encerramento | logo do canal em PNG com fundo transparente |
+| `identidade/selo.png` | ao lado do título do canal (topo à direita), no encerramento e no cartão de inscrição | logo do canal em PNG com fundo transparente |
 
 ## Sons sintéticos (já incluídos)
 `python canal/gerar-sons.py` cria 2 variações de cada efeito (`sintetico-1.wav`, `sintetico-2.wav`) e uma trilha calma

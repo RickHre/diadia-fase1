@@ -4,7 +4,7 @@ import { seg, fmt } from './texto.js';
 
 // Folha validada + palavras + perfil -> plano neutro (segundos, por saída). Não conhece o HyperFrames.
 // Devolve { plano, erros, avisos, eventos } — eventos = tabela de resolução para o relatório.
-export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
+export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena = true } = {}) {
   const erros = [], avisos = [], D = perfil.duracoes;
   const fimFala = words.at(-1).end, total = duracaoVideo ?? fimFala + D.margemCorteDepois;
   const assets = folha.assets ?? {};
@@ -143,7 +143,8 @@ export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
       }),
       paineis, elementos, camera, cameraAuto, deslocar, transicao,
       deriva: perfil.movimento?.derivaContinua ?? 0,
-      sons: perfil.sons ? sinaisSonoros(paineis, elementos, transicao, seg(fim - ini), D) : [],
+      titulo: tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null),
+      sons: perfil.sons ? sinaisSonoros(paineis, elementos, transicao, seg(fim - ini), D, tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null)) : [],
       trilha: trilhaDaSaida(folha, perfil, pal, elementos, seg(fim - ini), ini),
     });
   }
@@ -226,9 +227,25 @@ export function camerasAutomaticas(zs, manuais, deslocar, brolls, cfg) {
   return out.filter(c => livre(c.inicio, c.fim));
 }
 
+// Título do canal no topo à direita, em todas as cenas. Na 1ª cena (ou vídeo avulso) é digitado letra a letra depois do gancho,
+// brilha e assenta em opacidade média; nas outras cenas já começa assentado. "titulo": false na folha desliga.
+export function tituloDoCanal(folha, perfil, elementos, animar) {
+  const cfg = perfil.titulo;
+  if (!cfg?.texto || folha.titulo === false) return null;
+  const texto = folha.titulo?.texto ?? cfg.texto, opacidade = cfg.opacidade ?? 0.55;
+  if (!animar || folha.titulo?.entrada === 'fixo') return { texto, opacidade, animar: false };
+  const g = elementos.find(e => e.tipo === 'gancho' && e.inicio < 15);
+  const t0 = seg(folha.titulo?.t ?? (g ? g.fim + 0.5 : 1));
+  const passo = cfg.intervalo ?? 0.085, letras = []; let t = t0;
+  [...texto].forEach((c, i) => { letras.push({ c, t: seg(t) }); t += c === ' ' ? passo * 2.2 : passo * (1 + 0.35 * Math.sin(i * 2.7)); });   // ritmo de digitação humana (determinístico)
+  const fimDigitar = seg(t);
+  return { texto, opacidade, animar: true, letras, fimDigitar, assenta: seg(fimDigitar + (cfg.brilho ?? 1.6)) };
+}
+
 // Sons: cada momento vira uma "deixa" com a categoria (pasta em canal/sons). O CLI escolhe o arquivo.
-export function sinaisSonoros(paineis, elementos, transicao, duracao, D) {
+export function sinaisSonoros(paineis, elementos, transicao, duracao, D, titulo = null) {
   const out = [], add = (cat, t, id) => { if (cat && t >= 0 && t < duracao) out.push({ cat, t: seg(t), id }); };
+  if (titulo?.animar) for (const l of titulo.letras) if (l.c.trim()) add('digitar', l.t, 'titulo');
   for (const p of paineis) {
     if (p.som === false) continue;
     if (p.leitura || p.soSelo) {

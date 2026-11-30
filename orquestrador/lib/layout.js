@@ -252,9 +252,35 @@ export function cssLayout(s, perfil) {
 .fr-w{display:inline-block;transform-origin:0% 100%}
 .fr-w.ouro{color:transparent;background:linear-gradient(100deg, ${C.acento} 0%, ${C.acento} 38%, #FFF7DA 50%, ${C.acento} 62%, ${C.acento} 100%);background-size:260% 100%;background-position:120% 0%;-webkit-background-clip:text;background-clip:text}
 .fr-u{height:${px(v ? 8 : 7)};width:${v ? '40%' : '46%'};margin:${px(6)} ${v ? 'auto' : '0'} 0;background:linear-gradient(90deg, ${C.acento}, ${C.acento}00);border-radius:99px;transform-origin:${v ? '50%' : '0%'} 50%}
+.ctit{position:absolute;z-index:46;top:${px(H * (v ? 0.03 : 0.04))};right:${px(W * (v ? 0.05 : 0.035))};display:flex;align-items:center;gap:${px(14)};opacity:${perfil.titulo?.opacidade ?? 0.55};pointer-events:none}
+.ctit-logo{height:${px(v ? 64 : 54)};width:auto}
+.ctit-t{position:relative;white-space:nowrap;font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 50 : 44)};letter-spacing:.01em;color:#FFFFFF}
+.ctit-l{display:inline-block;transform-origin:50% 80%;color:#FFFFFF;text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.ctit-cur{display:inline-block;width:4px;height:.9em;margin-left:4px;vertical-align:-.08em;background:${C.acento};border-radius:2px}
 .marca{position:absolute;z-index:45;top:${px(H * (perfil.identidade?.margem ?? 0.035))};right:${px(W * (perfil.identidade?.margem ?? 0.035))};width:${px(W * (perfil.identidade?.largura ?? 0.07) * (v ? 1.6 : 1))};height:auto;opacity:${perfil.identidade?.opacidade ?? 0.6}}
 #preto{position:absolute;inset:0;z-index:99;background:#000;opacity:0;pointer-events:none}
 `;
+}
+
+// Título do canal (topo à direita). Digitado: cada letra aparece no seu tempo com um cursor dourado; ao fim, um brilho
+// passa pelo texto e ele assenta na opacidade média. Fixo: já começa assentado. O logo (se houver) fica à esquerda do título.
+export function compilarTitulo(s, perfil) {
+  const T = s.titulo, html = [], tw = [], n2 = (x) => Number(Number(x).toFixed(3));
+  const logo = s.identidade?.src ? `<img class="ctit-logo" src="${esc(s.identidade.src)}" alt="">` : '';
+  const letras = [...T.texto].map((c, i) => `<span class="ctit-l" id="ctit-l${i}">${c === ' ' ? '&nbsp;' : esc(c)}</span>`).join('');
+  html.push(`<div class="ctit" id="ctit"${T.animar ? ' style="opacity:1"' : ''}>${logo}<div class="ctit-t" id="ctit-t">${letras}${T.animar ? '<span class="ctit-cur" id="ctit-cur"></span>' : ''}</div></div>`);
+  if (!T.animar) { tw.push(`tl.set('#ctit', { opacity: ${T.opacidade} }, 0);`); return { html, tw }; }
+  const t0 = T.letras[0].t;
+  tw.push(`tl.set('#ctit-t .ctit-l', { display: 'none' }, 0);`, `tl.set('#ctit-cur', { opacity: 0 }, 0);`,
+    `tl.set('#ctit-cur', { opacity: 1 }, ${n2(t0 - 0.35)});`);
+  T.letras.forEach((l, i) => tw.push(`tl.set('#ctit-l${i}', { display: 'inline-block' }, ${l.t});`,
+    `tl.fromTo('#ctit-l${i}', { y: -6, scale: 1.25 }, { y: 0, scale: 1, duration: 0.18, ease: 'back.out(3)' }, ${l.t});`));
+  const f = T.fimDigitar;
+  tw.push(`tl.to('#ctit-cur', { opacity: 0, duration: 0.12, repeat: 3, yoyo: true, ease: 'steps(1)' }, ${n2(f)});`,
+    `tl.set('#ctit-cur', { opacity: 0 }, ${n2(f + 0.5)});`,
+    `tl.to('#ctit-t .ctit-l', { color: '#FFE6A3', textShadow: '0 0 16px rgba(232,196,104,0.95)', duration: 0.22, stagger: 0.045, yoyo: true, repeat: 1, ease: 'sine.inOut' }, ${n2(f + 0.1)});`,   // onda dourada passando pelas letras
+    `tl.to('#ctit', { opacity: ${T.opacidade}, duration: 0.8, ease: 'power2.inOut' }, ${n2(T.assenta - 0.6)});`);
+  return { html, tw };
 }
 
 // Áudio: efeitos sonoros (cada um numa faixa própria, para não colidirem) e a trilha com a curva de volume que abaixa na fala.

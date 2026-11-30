@@ -133,8 +133,16 @@ def transicao(alt):
     return norm(reverb(out, 1.2, 0.2), 0.65)
 
 
+def tecla(alt):
+    # tecla de teclado discreta: estalo curto + "toc" grave
+    d = 0.09
+    x = banda(ruido(d), 1400 + 300 * alt, 6500) * env(d, 0.0008, 170 + 25 * alt)
+    x += 0.45 * seno(160 + 25 * alt, d) * env(d, 0.002, 70)
+    return norm(x, 0.55)
+
+
 EFEITOS = {
-    'pop': pop, 'clique': clique,
+    'pop': pop, 'clique': clique, 'digitar': tecla,
     'painel-sobe': lambda a: whoosh(0.65 + 0.05 * a, 400, 3500, 0.42, 0.25),
     'painel-desce': lambda a: whoosh(0.5 + 0.05 * a, 3000, 350, 0.08, 0.4),
     'biblia-move': lambda a: whoosh(0.42, 900 + 200 * a, 5000, 0.2, 0.2),
@@ -179,7 +187,7 @@ if __name__ == '__main__':
     so = set(sys.argv[1:])                      # ex.: python canal/gerar-sons.py pop   (refaz só essas categorias)
     for cat, f in EFEITOS.items():
         if so and cat not in so: continue
-        for a in (0, 1):
+        for a in ((0, 1, 2) if cat == 'digitar' else (0, 1)):
             gravar_wav(os.path.join(AQUI, 'sons', cat, f'sintetico-{a + 1}.wav'), f(a))
         print('ok', cat)
     if so and 'trilha' not in so: sys.exit(0)

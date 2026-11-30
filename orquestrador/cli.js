@@ -96,7 +96,7 @@ export function gerar(projeto, { log = console.log } = {}) {
   const duracaoVideo = duracaoPorFfprobe(path.join(base, folha.fonte.video));
   const avisos = [...v.avisos];
   if (duracaoVideo == null) avisos.push('ffprobe não encontrado: duração do vídeo estimada pela última palavra.');
-  const r = montarPlano(folha, words, perfil, { duracaoVideo });
+  const r = montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena: cenaDoVideo(base)?.primeira ?? true });
   avisos.push(...r.avisos);
   linhas.push(`Transcrição: ${words.length} palavras · fala até ${fmt(words.at(-1).end)} · vídeo ${duracaoVideo ? fmt(duracaoVideo) : '(duração desconhecida)'}`, '', 'EVENTOS:');
   for (const e of r.eventos) linhas.push(e.erro ? `  ✗ ${e.id} (${e.tipo}): ${e.erro}` : `  ✓ ${e.id.padEnd(6)} ${e.tipo.padEnd(10)} ${fmt(e.inicio)} → ${fmt(e.fim)}${e.leitura ? `  (selo; leitura ${fmt(e.leitura.inicio)} → ${fmt(e.leitura.fim)})` : ''}${e.ancora === 'segundos' ? '  (âncora em segundos)' : ''}`);
