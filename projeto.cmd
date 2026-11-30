@@ -15,9 +15,15 @@ echo  5 = render rascunho (rapido, qualidade menor)
 echo  6 = render final no GitHub (remoto; o PC fica livre)
 echo  7 = render rascunho no GitHub
 echo  8 = juntar as cenas renderizadas num video so (digite so a pasta do video, ex.: arca-de-noe)
+echo  9 = importar as imagens do insercao.json para a folha (b-roll)
 set /p ACAO=Acao: 
 if "%ACAO%"=="8" (
   node orquestrador\cli.js juntar "projetos\%PROJ%"
+  pause
+  goto :eof
+)
+if "%ACAO%"=="9" (
+  node orquestrador\cli.js broll "projetos\%PROJ%"
   pause
   goto :eof
 )
@@ -33,7 +39,8 @@ if "%ACAO%"=="1" (
 echo.
 echo Saidas geradas para %PROJ%:
 dir /b /ad "projetos\%PROJ%\saida" 2>nul
-set /p SAIDA=Digite o nome da saida exatamente como aparece acima (ex.: short-oracao): 
+set "SAIDA="
+set /p SAIDA=Nome da saida (se so houver uma, aperte Enter): 
 if "%ACAO%"=="2" node orquestrador\cli.js preview "projetos\%PROJ%" "%SAIDA%"
 if "%ACAO%"=="3" node orquestrador\cli.js aprovar "projetos\%PROJ%" "%SAIDA%"
 if "%ACAO%"=="4" node orquestrador\cli.js render "projetos\%PROJ%" "%SAIDA%"

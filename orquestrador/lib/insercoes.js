@@ -1,0 +1,80 @@
+import { ocorrencias } from './ancoras.js';
+import { norm } from './texto.js';
+
+// Importa o insercao.json (tempos de b-roll em segundos) para a Folha Mestre como eventos "broll" ancorados em FRASES
+// da fala: assim a imagem continua no lugar certo se a transcrição for refeita/corrigida.
+// Os eventos importados têm id "br1", "br2"... e os assets começam com "br-": reimportar substitui só esses.
+
+const PREFIXO_EV = 'br', PREFIXO_ASSET = 'br-';
+const MOVIMENTOS = ['zoom_in_lento', 'zoom_out_lento'];
+
+// Palavras da fala cobertas por [inicio, fim]: a 1ª que termina depois do início e a última que começa antes do fim.
+function trechoDaFala(words, inicio, fim) {
+  let i = words.findIndex(w => w.end > inicio + 0.05);
+  let j = -1;
+  for (let k = words.length - 1; k >= 0; k--) if (words[k].start < fim - 0.05) { j = k; break; }
+  if (i < 0 || j < i) return null;
+  return { i, j };
+}
+
+const frase = (words, a, b) => words.slice(a, b + 1).map(w => w.text).join(' ');
+
+// "de": a menor frase (mín. 3 palavras) começando em i que só aparece uma vez na transcrição.
+function ancoraDe(words, i, j) {
+  for (let n = Math.min(3, j - i + 1); i + n - 1 < words.length; n++) {
+    const f = frase(words, i, i + n - 1);
+    if (ocorrencias(words, f).length === 1) return f;
+  }
+  return null;
+}
+// "ate": a menor frase (mín. 2 palavras) terminando em j cuja 1ª ocorrência depois do "de" é exatamente esta.
+function ancoraAte(words, i, j) {
+  for (let n = Math.min(2, j - i + 1); j - n + 1 >= i; n++) {
+    const f = frase(words, j - n + 1, j), oc = ocorrencias(words, f, i);
+    if (oc.length && oc[0].j === j) return f;
+  }
+  return frase(words, i, j);
+}
+
+// Acha o arquivo de imagem: nome exato ou igual ignorando maiúsculas, acentos e sufixos de cópia " (1)".
+export function acharArquivo(nome, candidatos) {
+  const limpo = (s) => norm(String(s).replace(/\s*\(\d+\)(?=\.[^.]+$)/, '')).replace(/\s+/g, '');
+  return candidatos.find(c => c.nome === nome) ?? candidatos.find(c => limpo(c.nome) === limpo(nome)) ?? null;
+}
+
+// insercao: o JSON; words: a fala; candidatos: [{ nome, rel }] (rel = caminho relativo à pasta da cena).
+// Devolve { folha (nova), avisos, importados }.
+export function importarInsercoes(folha, insercao, words, candidatos) {
+  const avisos = [], eventos = [], assets = {};
+  const lista = [...(insercao?.insercoes ?? [])].sort((a, b) => a.inicio - b.inicio);
+  if (!lista.length) throw new Error('insercao.json sem a lista "insercoes".');
+  lista.forEach((x, k) => {
+    const rot = `Inserção ${k + 1} (${x.nome_arquivo})`;
+    if (!(typeof x.inicio === 'number' && typeof x.fim === 'number' && x.fim > x.inicio)) { avisos.push(`${rot}: "inicio"/"fim" inválidos; ignorada.`); return; }
+    const arq = acharArquivo(x.nome_arquivo, candidatos);
+    if (!arq) { avisos.push(`${rot}: imagem não encontrada em imagens/; ignorada.`); return; }
+    const t = trechoDaFala(words, x.inicio, x.fim);
+    const de = t && ancoraDe(words, t.i, t.j);
+    if (!t || !de) { avisos.push(`${rot}: não achei a fala entre ${x.inicio} s e ${x.fim} s; ignorada.`); return; }
+    const chave = PREFIXO_ASSET + String(x.nome_arquivo).replace(/\.[^.]+$/, '').replace(/^\d+[-_ ]*/, '').slice(0, 40);
+    assets[chave] = { arquivo: arq.rel };
+    eventos.push({ id: '', tipo: 'broll', de, ate: ancoraAte(words, t.i, t.j), asset: chave, inicio: words[t.i].start, fim: words[t.j].end, texto: x.texto });
+  });
+  // Dois b-rolls não podem se sobrepor: corta o anterior onde o próximo começa. Colados = corte seco entre eles (sem piscar o avatar).
+  const final = [];
+  eventos.forEach((e, k) => {
+    const ant = final[final.length - 1];
+    if (ant && e.inicio < ant.fim - 0.01) { avisos.push(`${ant.asset} e ${e.asset} se sobrepõem; mantive só a primeira inserção nesse trecho.`); return; }
+    const colado = ant && e.inicio - ant.fim < 0.3;
+    if (colado) ant.saida = 'corte';
+    final.push({ ...e, id: `${PREFIXO_EV}${final.length + 1}`, movimento: MOVIMENTOS[final.length % 2], ...(colado ? { entrada: 'corte' } : {}) });
+  });
+  const limpos = final.map(({ inicio, fim, texto, ...ev }) => ev);
+  const outrosEv = (folha.eventos ?? []).filter(e => !(e.tipo === 'broll' && new RegExp(`^${PREFIXO_EV}\\d+$`).test(e.id)));
+  const outrosAssets = Object.fromEntries(Object.entries(folha.assets ?? {}).filter(([k]) => !k.startsWith(PREFIXO_ASSET)));
+  return {
+    folha: { ...folha, assets: { ...outrosAssets, ...assets }, eventos: [...outrosEv, ...limpos] },
+    avisos,
+    importados: final.map(e => ({ id: e.id, asset: e.asset, inicio: e.inicio, fim: e.fim })),
+  };
+}

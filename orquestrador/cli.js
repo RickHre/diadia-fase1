@@ -8,6 +8,7 @@
 //   node orquestrador/cli.js render  <pasta-do-projeto> <saida> [--rascunho]
 //   node orquestrador/cli.js render-remoto <pasta-do-projeto> <saida> [--rascunho]   (GitHub Actions; precisa do gh com login)
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
+//   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -18,6 +19,7 @@ import { palavrasDaTranscricao } from './lib/transcricao.js';
 import { montarPlano } from './lib/plano.js';
 import { compilarSaida, nomeAsset } from './lib/compilar.js';
 import { clipsDaTrilha } from './lib/layout.js';
+import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -38,8 +40,41 @@ function ligarOuCopiar(origem, destino) {
   try { fs.linkSync(origem, destino); } catch { fs.copyFileSync(origem, destino); }   // link físico evita duplicar vídeos grandes
 }
 
+// Folha Mestre legível: cada evento/asset numa linha só (como as folhas escritas à mão).
+function escreverFolha(arq, folha) {
+  const linha = (v) => Array.isArray(v) ? `[${v.map(linha).join(', ')}]`
+    : v && typeof v === 'object' ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${linha(x)}`).join(', ')}}` : JSON.stringify(v);
+  const bloco = (k, v) => {
+    if (Array.isArray(v) && v.length && v.every(x => x && typeof x === 'object')) return `  "${k}": [\n${v.map(x => '    ' + linha(x)).join(',\n')}\n  ]`;
+    if (k === 'assets' && v && Object.keys(v).length) return `  "${k}": {\n${Object.entries(v).map(([a, b]) => `    ${JSON.stringify(a)}: ${linha(b)}`).join(',\n')}\n  }`;
+    return `  "${k}": ${linha(v)}`;
+  };
+  fs.writeFileSync(arq, `{\n${Object.entries(folha).map(([k, v]) => bloco(k, v)).join(',\n')}\n}\n`, 'utf8');
+}
+
+// insercao.json (tempos das imagens) -> eventos broll ancorados na fala, gravados na folha-mestre.json da cena.
+export function importarBroll(cena, { log = console.log } = {}) {
+  const base = path.resolve(cena), arqFolha = path.join(base, 'folha-mestre.json');
+  const folha = lerJson(arqFolha, 'a Folha Mestre'), ins = lerJson(path.join(base, 'insercao.json'), 'o insercao.json');
+  const words = palavrasDaTranscricao(lerJson(path.join(base, folha.fonte.transcricao), 'a transcrição'));
+  const IMG = /\.(jpe?g|png|webp|gif|mp4|mov|webm)$/i, nomeCena = path.basename(base);
+  const pastas = [path.join(base, '..', 'imagens', nomeCena), path.join(base, '..', 'imagens'), path.join(base, '..', 'videos', nomeCena), path.join(base, '..', 'videos'), path.join(base, 'imagens'), base];
+  const candidatos = pastas.flatMap(d => listar(d, IMG).map(nome => ({ nome, rel: path.relative(base, path.join(d, nome)).split(path.sep).join('/') })));
+  const r = importarInsercoes(folha, ins, words, candidatos);
+  escreverFolha(arqFolha, r.folha);
+  log(`B-roll: ${r.importados.length} imagem(ns) de insercao.json na folha de ${nomeCena}:`);
+  for (const b of r.importados) log(`  ${b.id.padEnd(5)} ${fmt(b.inicio)} → ${fmt(b.fim)}  ${b.asset}`);
+  for (const a of r.avisos) log('  ! ' + a);
+  return r;
+}
+
 export function gerar(projeto, { log = console.log } = {}) {
   const t0 = Date.now(), base = path.resolve(projeto);
+  if (!fs.existsSync(path.join(base, 'folha-mestre.json')) && fs.existsSync(base) && fs.readdirSync(base).some(d => /^cena\d+$/i.test(d)))
+    throw new Error(`${path.basename(base)} é um vídeo em cenas: indique a cena (ex.: ${path.basename(base)}\\cena1).`);
+  // insercao.json mais novo que a folha: importa os b-rolls antes de gerar
+  const ins = path.join(base, 'insercao.json'), arqF = path.join(base, 'folha-mestre.json');
+  if (fs.existsSync(ins) && fs.existsSync(arqF) && fs.statSync(ins).mtimeMs > fs.statSync(arqF).mtimeMs) { importarBroll(base, { log }); log(''); }
   const folha = lerJson(path.join(base, 'folha-mestre.json'), 'a Folha Mestre');
   const existe = (rel) => fs.existsSync(path.join(base, rel));
   const linhas = [`Relatório — ${folha.projeto ?? path.basename(base)} — ${new Date().toLocaleString('pt-BR')}`, ''];
@@ -114,9 +149,18 @@ function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
 }
 
 function pastaSaida(projeto, saida) {
-  const dir = path.join(path.resolve(projeto), 'saida', saida ?? '');
-  if (!saida || !fs.existsSync(path.join(dir, 'index.html'))) throw new Error(`Saída "${saida}" não encontrada. Rode "gerar" primeiro e use um id de "saidas" da folha.`);
-  return dir;
+  const base = path.resolve(projeto ?? ''), raiz = path.join(base, 'saida');
+  const geradas = fs.existsSync(raiz) ? fs.readdirSync(raiz).filter(d => fs.existsSync(path.join(raiz, d, 'index.html'))) : [];
+  saida = String(saida ?? '').trim();
+  if (!saida && geradas.length === 1) saida = geradas[0];                 // uma saída só: não precisa digitar
+  const achada = geradas.find(d => d.toLowerCase() === saida.toLowerCase());
+  if (achada) return path.join(raiz, achada);
+  const cenas = fs.existsSync(base) ? fs.readdirSync(base).filter(d => /^cena\d+$/i.test(d)) : [];
+  if (cenas.length && !fs.existsSync(path.join(base, 'folha-mestre.json')))
+    throw new Error(`${path.basename(base)} é um vídeo em cenas: indique a cena (ex.: ${path.basename(base)}\\${cenas[0]}).`);
+  if (!fs.existsSync(base)) throw new Error(`Pasta ${base} não existe.`);
+  if (!geradas.length) throw new Error(`Nada gerado ainda em ${path.basename(base)}. Rode "gerar" (opção 1) primeiro.`);
+  throw new Error(`Saída "${saida}" não existe em ${path.basename(base)}. Saídas geradas: ${geradas.join(', ')}.`);
 }
 const npx = (args, cwd) => new Promise((ok, falha) => {
   const aspas = (a) => /[\s"]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a;          // no Windows o npx é .cmd: precisa de shell, com o comando já montado
@@ -202,10 +246,13 @@ function juntarCenas(pasta, saida, rascunho) {
 
 async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
+  if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
+  if (['preview', 'aprovar', 'render', 'render-remoto'].includes(cmd) && !(saida ?? '').startsWith('--')) saida = path.basename(pastaSaida(projeto, saida));   // nome exato (aceita vazio com uma saída só)
+  else if (['render', 'render-remoto'].includes(cmd)) { resto.unshift(saida); saida = path.basename(pastaSaida(projeto, '')); }
   if (cmd === 'preview') { const dir = pastaSaida(projeto, saida); await npx(['lint'], dir).catch(e => console.warn('Lint:', e.message)); return npx(['preview'], dir); }
   if (cmd === 'aprovar') {
     const dir = pastaSaida(projeto, saida); fs.writeFileSync(path.join(dir, 'aprovado.sha256'), hash(path.join(dir, 'index.html')));
-    return console.log(`Saída "${saida}" aprovada. O render vai usar exatamente esta composição.`);
+    return console.log(`Saída "${path.basename(dir)}" aprovada. O render vai usar exatamente esta composição.`);
   }
   if (cmd === 'render-remoto') return renderRemoto(projeto, saida, resto.includes('--rascunho'));
   if (cmd === 'juntar') return juntarCenas(projeto, saida && !saida.startsWith('--') ? saida : 'completo', [saida, ...resto].includes('--rascunho'));
@@ -217,7 +264,7 @@ async function main([cmd, projeto, saida, ...resto]) {
     await npx(['render', '--output', out, '--fps', '30', '--quality', resto.includes('--rascunho') ? 'draft' : 'looks'], dir);
     return console.log(`MP4: ${out} · render em ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
-  console.log('Uso:\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]');
+  console.log('Uso:\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]\n  node orquestrador/cli.js broll <cena>');
   process.exitCode = 2;
 }
 

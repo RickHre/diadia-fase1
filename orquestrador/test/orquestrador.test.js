@@ -6,6 +6,7 @@ import { resolverQuando, resolverFrase } from '../lib/ancoras.js';
 import { validarFolha } from '../lib/folha.js';
 import { montarPlano, paginasDeLegenda } from '../lib/plano.js';
 import { compilarSaida } from '../lib/compilar.js';
+import { importarInsercoes, acharArquivo } from '../lib/insercoes.js';
 
 const ler = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
 const words = palavrasDaTranscricao(ler('./fixtures/oracao.transcricao.json'));
@@ -231,4 +232,28 @@ test('v2: compilação com todos os elementos — sem seletor órfão, áudio e 
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
   for (const m of html.matchAll(/'#([\w-]+)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+});
+
+test('insercao.json -> broll ancorado na fala: colados viram corte, reimportar substitui, arquivo "(1)" é achado', () => {
+  const w = words, t = (k) => w[k];
+  const ins = { insercoes: [
+    { nome_arquivo: 'a.jpg', inicio: t(10).start, fim: t(15).end },
+    { nome_arquivo: 'b.jpg', inicio: t(16).start, fim: t(22).end },
+    { nome_arquivo: 'falta.jpg', inicio: t(30).start, fim: t(32).end },
+  ] };
+  const cand = [{ nome: 'a (1).jpg', rel: '../imagens/cena1/a (1).jpg' }, { nome: 'b.jpg', rel: '../imagens/cena1/b.jpg' }];
+  assert.equal(acharArquivo('a.jpg', cand).nome, 'a (1).jpg');
+  const folha = { eventos: [{ id: 'g1', tipo: 'gancho', de: 'x', ate: 'y' }, { id: 'br9', tipo: 'broll', de: 'x', ate: 'y', asset: 'br-velho' }], assets: { 'br-velho': {}, poco: {} } };
+  const r = importarInsercoes(folha, ins, w, cand);
+  assert.equal(r.avisos.length, 1);
+  assert.deepEqual(r.folha.eventos.map(e => e.id), ['g1', 'br1', 'br2']);
+  assert.deepEqual(Object.keys(r.folha.assets).sort(), ['br-a', 'br-b', 'poco']);
+  const [b1, b2] = r.folha.eventos.slice(1);
+  assert.equal(b1.saida, 'corte'); assert.equal(b2.entrada, 'corte');
+  for (const b of [b1, b2]) {
+    const q = resolverQuando(w, b);
+    assert.ok(!q.erro, q.erro);
+  }
+  assert.equal(resolverQuando(w, b1).inicio, t(10).start);
+  assert.equal(resolverQuando(w, b2).fim, t(22).end);
 });

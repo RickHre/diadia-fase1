@@ -166,7 +166,7 @@ html,body{margin:0;padding:0;background:#000}
 .sg{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:${Math.round(P.fonteTexto * 0.3)}px;transform-origin:0 0;filter:drop-shadow(0 4px 14px rgba(0,0,0,.75))}
 .tit{font-weight:500;font-size:${Math.round(P.fonteTexto * 0.85)}px;line-height:1.2;color:${C.acento};letter-spacing:.02em}
 .leit{display:grid;width:100%}
-.leit .pg{grid-area:1/1;visibility:hidden;display:flex;flex-wrap:wrap;justify-content:${vertical ? 'center' : 'flex-start'};column-gap:.42em;row-gap:.1em;font-weight:${perfil.fonteBiblia ? 600 : 800};font-size:${P.fonteLeitura ?? P.fonteTexto}px;line-height:1.25${perfil.fonteBiblia ? `;font-family:'${perfil.fonteBiblia.familia}',Georgia,serif` : ''}}
+.leit .pg{grid-area:1/1;visibility:hidden;display:flex;flex-wrap:wrap;justify-content:${vertical ? 'center' : 'flex-start'};align-content:flex-start;column-gap:.42em;row-gap:.1em;font-weight:${perfil.fonteBiblia ? 600 : 800};font-size:${P.fonteLeitura ?? P.fonteTexto}px;line-height:1.25${perfil.fonteBiblia ? `;font-family:'${perfil.fonteBiblia.familia}',Georgia,serif` : ''}}
 ${cssLayout(s, perfil)}`;
 
   return `<!doctype html>
