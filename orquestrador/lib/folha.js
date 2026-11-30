@@ -23,6 +23,7 @@ const TIPOS = {
   citacao:     { trecho: true,  pontualOk: false, obrig: [],         campos: ['texto'] },
   palavra:     { trecho: true,  pontualOk: true,  obrig: ['termo'],  campos: ['termo', 'original', 'significado', 'duracao'] },
   encerramento:{ trecho: false, pontualOk: true,  obrig: [],         campos: ['texto'] },
+  frase:       { trecho: true,  pontualOk: true,  obrig: [],         campos: ['texto', 'linhas', 'rotulo', 'realce', 'duracao'] },
 };
 export const TIPOS_VALIDOS = Object.keys(TIPOS);
 const COMUNS = ['id', 'tipo', 'em', 'de', 'ate', 'ocorrencia', 't', 'ate_t', 'antes', 'depois', 'nota', 'som'];
@@ -137,6 +138,19 @@ export function validarFolha(f, { existe = () => true } = {}) {
         const ok = typeof it === 'string' ? it.trim() : (it && typeof it.texto === 'string' && it.texto.trim() && (it.em == null || typeof it.em === 'string'));
         if (!ok) E(`${nome}: item ${k + 1} deve ser um texto ou { "texto": "...", "em": "frase falada" }.`);
       });
+    }
+    if (ev.tipo === 'frase') {
+      // linhas: ["Julgamento", { "texto": "e exclusão social", "em": "ouviam os cochichos" }] — cada linha entra quando é falada; ou só "texto"
+      if (ev.linhas == null && !(typeof ev.texto === 'string' && ev.texto.trim())) E(`${nome}: "frase" precisa de "texto" ou "linhas".`);
+      if (ev.linhas != null) {
+        if (!Array.isArray(ev.linhas) || !ev.linhas.length || ev.linhas.length > 4) E(`${nome}: "linhas" deve ser uma lista de 1 a 4 linhas.`);
+        else ev.linhas.forEach((it, k) => {
+          const ok = typeof it === 'string' ? it.trim() : (it && typeof it.texto === 'string' && it.texto.trim() && (it.em == null || typeof it.em === 'string'));
+          if (!ok) E(`${nome}: linha ${k + 1} deve ser um texto ou { "texto": "...", "em": "frase falada" }.`);
+        });
+      }
+      if (ev.realce != null && !(Array.isArray(ev.realce) && ev.realce.every(x => typeof x === 'string' && x.trim()))) E(`${nome}: "realce" deve ser uma lista de trechos (ex.: ["exclusão social"]).`);
+      if (ev.rotulo != null && typeof ev.rotulo !== 'string') E(`${nome}: "rotulo" deve ser texto.`);
     }
     if (ev.tipo === 'numero' && !['number', 'string'].includes(typeof ev.valor)) E(`${nome}: "valor" deve ser número (anima a contagem) ou texto.`);
     if (ev.som != null && ev.som !== false && typeof ev.som !== 'string') E(`${nome}: "som" deve ser o nome de uma pasta de canal/sons ou false.`);

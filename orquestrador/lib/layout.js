@@ -1,4 +1,4 @@
-import { esc } from './texto.js';
+import { esc, norm } from './texto.js';
 
 // Elementos do layout padrão do canal (perfil diadia-v2): gancho, palavras-chave, contador, número, tópico, citação,
 // cartão de palavra do original e encerramento. Cada função devolve HTML + linhas de timeline; o CSS sai de cssLayout().
@@ -87,6 +87,40 @@ export function compilarElementos(s, perfil) {
         `tl.to('#${e.id}-cx', { ...${fora}, duration: ${n(saiP)}, ease: 'power2.in' }, ${n(e.fim - saiP)});`);
     }
 
+    if (e.tipo === 'frase') {
+      // Painel à esquerda (16:9) / embaixo (9:16): fundo desliza, barra dourada cresce, cada palavra sobe de trás de uma máscara
+      // quando a linha é falada; o trecho em "realce" fica dourado, pulsa, ganha sublinhado e um brilho que passa.
+      const realces = (e.realce ?? []).map(x => x.split(/\s+/).map(norm).filter(Boolean));
+      const todoOuro = !realces.length;
+      const linhas = e.itens.map((it, k) => {
+        const ws = String(it.texto).split(/\s+/).filter(Boolean), nk = ws.map(norm), ouro = ws.map(() => todoOuro);
+        for (const r of realces) for (let i = 0; i + r.length <= nk.length; i++) if (r.every((t, q) => nk[i + q] === t)) for (let q = 0; q < r.length; q++) ouro[i + q] = true;
+        const spans = ws.map((w, i) => `<span class="fr-m"><span class="fr-w${ouro[i] ? ' ouro' : ''}" id="${e.id}-l${k}w${i}">${esc(w)}</span></span>`).join(' ');
+        return { html: `<div class="fr-l" id="${e.id}-l${k}">${spans}${ouro.some(Boolean) ? `<div class="fr-u" id="${e.id}-u${k}"></div>` : ''}</div>`, temOuro: ouro.some(Boolean), nOuro: ouro };
+      });
+      const rot = e.rotulo ? `<div class="fr-r" id="${e.id}-r">${esc(e.rotulo)}</div>` : '';
+      clip(e, 'fr-clip', `<div class="fr-fundo" id="${e.id}-f"></div><div class="fr" id="${e.id}-cx"><div class="fr-barra" id="${e.id}-b"></div>${rot}${linhas.map(l => l.html).join('')}</div>`, 3);
+      const t0 = e.inicio, d = e.fim - e.inicio, saida = n(Math.max(t0 + 0.6, e.fim - 0.55));
+      tw.push(`tl.fromTo('#${e.id}-f', { opacity: 0, ${vertical ? 'yPercent: 40' : 'xPercent: -35'} }, { opacity: 1, ${vertical ? 'yPercent: 0' : 'xPercent: 0'}, duration: 0.5, ease: 'power3.out' }, ${t0});`,
+        `tl.fromTo('#${e.id}-b', { scaleY: 0 }, { scaleY: 1, duration: 0.7, ease: 'expo.out' }, ${n(t0 + 0.1)});`,
+        `tl.fromTo('#${e.id}-cx', { scale: 1 }, { scale: 1.04, duration: ${n(d)}, ease: 'sine.inOut' }, ${t0});`);
+      if (rot) tw.push(`tl.fromTo('#${e.id}-r', { opacity: 0, x: -40, scaleX: 1.35 }, { opacity: 1, x: 0, scaleX: 1, duration: 0.6, ease: 'power3.out' }, ${n(t0 + 0.15)});`);
+      e.itens.forEach((it, k) => {
+        const tk = n(Math.max(it.t, t0 + (rot ? 0.3 : 0.2)));
+        tw.push(`tl.fromTo('#${e.id}-l${k} .fr-w', { yPercent: 115, rotation: 7 }, { yPercent: 0, rotation: 0, duration: 0.7, stagger: 0.07, ease: 'power4.out' }, ${tk});`);
+        if (linhas[k].temOuro) {
+          const ids = linhas[k].nOuro.map((o, i) => o ? `#${e.id}-l${k}w${i}` : null).filter(Boolean).join(',');
+          const tOuro = n(tk + 0.35 + 0.07 * linhas[k].nOuro.indexOf(true));
+          tw.push(`tl.fromTo('${ids}', { scale: 1 }, { scale: 1.1, duration: 0.22, ease: 'power2.out', yoyo: true, repeat: 1, transformOrigin: '50% 80%' }, ${tOuro});`,
+            `tl.fromTo('${ids}', { backgroundPosition: '120% 0%' }, { backgroundPosition: '-60% 0%', duration: 1.3, ease: 'power1.inOut' }, ${n(tOuro + 0.2)});`,
+            `tl.fromTo('#${e.id}-u${k}', { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: 'power3.out' }, ${n(tOuro + 0.1)});`);
+        }
+      });
+      tw.push(`tl.to('#${e.id}-cx .fr-l, #${e.id}-cx .fr-r', { y: -36, opacity: 0, duration: 0.35, stagger: 0.05, ease: 'power2.in' }, ${saida});`,
+        `tl.to('#${e.id}-b', { scaleY: 0, duration: 0.35, ease: 'power2.in' }, ${saida});`,
+        `tl.to('#${e.id}-f', { opacity: 0, duration: 0.4, ease: 'power2.in' }, ${n(saida + 0.15)});`);
+    }
+
     if (e.tipo === 'encerramento') {
       const logo = s.identidade ? `<img class="enc-logo" id="${e.id}-l" src="${esc(s.identidade.src)}" alt="">` : '';
       clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="enc" id="${e.id}-cx">${logo}<div class="enc-t" id="${e.id}-t">${esc(e.texto ?? perfil.encerramento?.texto ?? '')}</div><div class="barra-c" id="${e.id}-b"></div></div>`, 6);
@@ -137,6 +171,16 @@ export function cssLayout(s, perfil) {
 .enc .barra-c{position:static;margin:0}
 .enc-logo{width:${px(W * (v ? 0.32 : 0.16))};height:auto}
 .enc-t{font-weight:800;font-size:${px(v ? 60 : 64)};text-align:center;${sombra}}
+.fr-clip{z-index:30;pointer-events:none}
+.fr-fundo{position:absolute;${v ? `left:0;right:0;bottom:0;height:${px(H * 0.46)};background:linear-gradient(0deg, ${fundo} 0%, ${fundo}F2 62%, ${fundo}00 100%)` : `left:0;top:0;bottom:0;width:${px(W * (F.painel?.tamanho ?? 0.42) + 120)};background:linear-gradient(90deg, ${fundo}FA 0%, ${fundo}EB 70%, ${fundo}00 100%)`}}
+.fr{position:absolute;box-sizing:border-box;${v ? `left:7%;right:7%;bottom:${px(H * 0.1)};text-align:center;padding-top:30px` : `left:${px(W * 0.05)};top:0;bottom:0;width:${px(W * ((F.painel?.tamanho ?? 0.42) - 0.06))};display:flex;flex-direction:column;justify-content:center;padding-left:46px`};transform-origin:${v ? '50% 100%' : '0% 50%'}}
+.fr-barra{position:absolute;background:${C.acento};border-radius:99px;${v ? 'left:50%;top:0;width:120px;height:8px;margin-left:-60px' : `left:0;top:${px(H * 0.3)};bottom:${px(H * 0.3)};width:9px`};transform-origin:50% ${v ? '50%' : '0%'};box-shadow:0 0 24px ${C.acento}88}
+.fr-r{font-weight:800;font-size:${px(v ? 38 : 32)};letter-spacing:.22em;text-transform:uppercase;color:${C.acento};margin-bottom:${px(18)};transform-origin:${v ? '50%' : '0%'} 50%}
+.fr-l{position:relative;font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 104 : 92)};line-height:1.1;margin-bottom:${px(10)};filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))}
+.fr-m{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 .04em .12em;margin:0 -.04em -.12em}
+.fr-w{display:inline-block;transform-origin:0% 100%}
+.fr-w.ouro{color:transparent;background:linear-gradient(100deg, ${C.acento} 0%, ${C.acento} 38%, #FFF7DA 50%, ${C.acento} 62%, ${C.acento} 100%);background-size:260% 100%;background-position:120% 0%;-webkit-background-clip:text;background-clip:text}
+.fr-u{height:${px(v ? 8 : 7)};width:${v ? '40%' : '46%'};margin:${px(6)} ${v ? 'auto' : '0'} 0;background:linear-gradient(90deg, ${C.acento}, ${C.acento}00);border-radius:99px;transform-origin:${v ? '50%' : '0%'} 50%}
 .marca{position:absolute;z-index:45;top:${px(H * (perfil.identidade?.margem ?? 0.035))};right:${px(W * (perfil.identidade?.margem ?? 0.035))};width:${px(W * (perfil.identidade?.largura ?? 0.07) * (v ? 1.6 : 1))};height:auto;opacity:${perfil.identidade?.opacidade ?? 0.6}}
 #preto{position:absolute;inset:0;z-index:99;background:#000;opacity:0;pointer-events:none}
 `;

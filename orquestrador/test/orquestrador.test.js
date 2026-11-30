@@ -257,3 +257,27 @@ test('insercao.json -> broll ancorado na fala: colados viram corte, reimportar s
   assert.equal(resolverQuando(w, b1).inicio, t(10).start);
   assert.equal(resolverQuando(w, b2).fim, t(22).end);
 });
+
+test('v2: frase — linhas entram quando faladas, realce dourado, no máximo 7 s, zona painel desloca o avatar', () => {
+  const f = folhaV2([
+    { id: 'f1', tipo: 'frase', de: 'Antes de entender', ate: 'aquele estrangeiro.', rotulo: 'Repare', realce: ['Rebeca'],
+      linhas: ['A decisão', { texto: 'de Rebeca', em: 'de Rebeca,' }] },
+  ]);
+  assert.deepEqual(validarFolha(f).erros, []);
+  const r = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(r.erros, []);
+  const e = r.eventos.find(x => x.id === 'f1');
+  assert.ok(e.fim - e.inicio <= 7 + 1e-9, 'no máximo 7 s');
+  const s = r.plano.saidas[0], el = s.elementos.find(x => x.id === 'f1');
+  assert.equal(el.itens.length, 2);
+  assert.equal(el.itens[0].t, e.inicio);
+  assert.equal(s.deslocar.length, 1);
+  const html = compilarSaida(s, perfil2);
+  assert.match(html, /class="fr-w ouro" id="f1-l1w1">Rebeca/);
+  assert.doesNotMatch(html, /letterSpacing/);
+  const sf = s.sons.filter(x => x.id === 'f1').map(x => x.cat);
+  assert.equal(sf[0], 'painel-sobe'); assert.equal(sf.at(-1), 'painel-desce'); assert.ok(sf.includes('pop'), 'pop na 2ª linha');
+  assert.ok(validarFolha(folhaV2([{ id: 'x', tipo: 'frase', em: 'Rebeca' }])).erros.length, 'sem texto nem linhas é erro');
+  const longa = montarPlano(folhaV2([{ id: 'f2', tipo: 'frase', de: 'Antes de entender', ate: 'esposa para', linhas: ['A', { texto: 'B', em: 'esposa para' }] }]), words, perfil2, { duracaoVideo: 69.5 });
+  assert.match(longa.erros.join(' '), /f2: a linha "B" é falada/, 'linha depois da saída da frase é erro');
+});

@@ -64,6 +64,7 @@ zoom contínuo bem lento, aproximação automática quando entra palavra/número
 | `citacao` | `de` + `ate` | `texto` (opcional; sem ele, mostra o que foi falado em karaokê) | centro, serifada itálica |
 | `palavra` | `em` | `termo`, `original`, `significado` | painel ("Palavra original") |
 | `encerramento` | `em` | `texto` (opcional) | centro até o fim, com o selo do canal |
+| `frase` | `de`+`ate` ou `em` | `linhas` (texto ou `{texto, em}`, até 4), `texto`, `rotulo`, `realce` (trechos em dourado) | painel animado à esquerda, máx. 7 s: palavras sobem de trás de máscara quando faladas, realce dourado com brilho e sublinhado; o avatar desliza |
 | `referencia` + `"painel": false` | `de` + `ate` | `ref` | só a Bíblia: abre no centro, vai para o canto e fica enquanto a passagem é comentada |
 
 Todo evento aceita `"som": "pasta"` (trocar o som) ou `"som": false` (sem som). Na raiz: `"trilha": false` ou `{ "arquivo", "inicio", "volume" }`,

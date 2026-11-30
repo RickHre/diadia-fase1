@@ -41,10 +41,28 @@ export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
       }
       if (falhou) { erros.push(`Evento ${ev.id}: ${falhou}.`); eventos.push({ id: ev.id, tipo: ev.tipo, erro: falhou }); continue; }
     }
+    if (ev.tipo === 'frase') {                                                    // painel animado à esquerda: cada linha entra quando é falada; no máximo perfil.frase.max s
+      const F = perfil.frase ?? {}, max = ev.duracao ?? F.max ?? 7;
+      const limite = r.i == null ? null : r.pontual ? words.findLastIndex(w => w.start < r.inicio + max) : r.j;
+      itens = []; let cursor = r.i ?? 0, falhou = null;
+      for (const it of ev.linhas ?? [ev.texto]) {
+        const texto = typeof it === 'string' ? it : it.texto, frase = typeof it === 'string' ? null : it.em;
+        if (frase == null || r.i == null) { itens.push({ texto, t: seg(itens.length ? itens.at(-1).t + (F.intervaloLinhas ?? 0.6) : r.inicio) }); continue; }
+        const a = ocorrencias(words, frase, cursor).find(o => o.i <= limite);
+        if (!a) { falhou = `linha "${texto}": "${frase}" não foi falado dentro da frase`; break; }
+        itens.push({ texto, t: seg(Math.max(r.inicio, words[a.i].start)) }); cursor = a.i + 1;
+      }
+      if (falhou) { erros.push(`Evento ${ev.id}: ${falhou}.`); eventos.push({ id: ev.id, tipo: ev.tipo, erro: falhou }); continue; }
+      if (r.pontual && ev.duracao == null) fim = ini + Math.min(max, Math.max(F.minimo ?? 4, itens.at(-1).t - ini + 2.5));
+      else if (!r.pontual && ev.duracao == null) fim = r.fim + (F.segura ?? 0.6);
+      fim = Math.min(fim, ini + max);
+      const tarde = itens.find(it => it.t > fim - 1.2);
+      if (tarde) { const m = `a linha "${tarde.texto}" é falada em ${fmt(tarde.t)}, mas a frase sai em ${fmt(fim)} (máximo ${max} s): comece o "de" mais perto ou divida em duas frases`; erros.push(`Evento ${ev.id}: ${m}.`); eventos.push({ id: ev.id, tipo: ev.tipo, erro: m }); continue; }
+    }
     if (ev.tipo === 'encerramento') fim = total;                                 // o encerramento vai até o fim do vídeo
     const painel = ev.tipo === 'destaque' || ev.tipo === 'referencia' || ev.tipo === 'palavra';
     if (painel && !leitura && ev.duracao == null && D[ev.tipo] && fim - ini < D[ev.tipo]) fim = ini + D[ev.tipo];    // painel curto demais para ler: estende até o mínimo do perfil
-    if (!painel && r.pontual && ev.duracao == null && D[ev.tipo] == null && ev.tipo !== 'encerramento') fim = ini + 3.5;
+    if (!painel && r.pontual && ev.duracao == null && D[ev.tipo] == null && ev.tipo !== 'encerramento' && ev.tipo !== 'frase') fim = ini + 3.5;
     ini = Math.max(0, ini); fim = Math.min(total, fim);
     if (fim - ini < 0.2) { erros.push(`Evento ${ev.id}: trecho curto demais (${fmt(fim - ini)}).`); continue; }
     eventos.push({ ...ev, inicio: seg(ini), fim: seg(fim), leitura, itens, ancora: r.absoluto ? 'segundos' : 'texto' });
@@ -101,7 +119,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
     });
     const elementos = ev.filter(e => ELEMENTOS.includes(e.tipo)).map(e => {
       const x = { id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, som: e.som };
-      for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado']) if (e[k] != null) x[k] = e[k];
+      for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado', 'realce']) if (e[k] != null) x[k] = e[k];
       if (e.itens) x.itens = e.itens;
       if (e.tipo === 'citacao' && e.texto == null) x.palavras = pal.filter(w => w.inicio >= e.inicio - 1e-9 && w.inicio < e.fim);
       return x;
@@ -165,8 +183,8 @@ export function paginasDeLeitura(pal, leitura, maxPalavras, D) {
 }
 
 // ---------- Layout padrão do canal (perfil diadia-v2) ----------
-export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento'];
-const ZONA = { destaque: 'painel', palavra: 'painel', gancho: 'centro', citacao: 'centro', encerramento: 'centro', palavras: 'inferior', topico: 'inferior', numero: 'lateral', contador: 'lateral' };
+export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento', 'frase'];
+const ZONA = { destaque: 'painel', palavra: 'painel', frase: 'painel', gancho: 'centro', citacao: 'centro', encerramento: 'centro', palavras: 'inferior', topico: 'inferior', numero: 'lateral', contador: 'lateral' };
 
 // Em que parte da tela (e quando) cada evento aparece. A referência com leitura ocupa o canto (selo) e, na leitura, o painel.
 export function zonasDoEvento(e) {
@@ -217,6 +235,12 @@ export function sinaisSonoros(paineis, elementos, transicao, duracao, D) {
   const PADRAO = { gancho: 'impacto', topico: 'impacto', numero: 'pop', palavra: 'painel-sobe', citacao: 'painel-sobe' };
   for (const e of elementos) {
     if (e.som === false) continue;
+    if (e.tipo === 'frase') {
+      add(e.som ?? 'painel-sobe', e.inicio, e.id);
+      for (const it of e.itens.slice(1)) add('pop', it.t, e.id);
+      add('painel-desce', e.fim - D.painelSaida, e.id);
+      continue;
+    }
     if (e.itens) for (const it of e.itens) add(e.som ?? 'pop', it.t, e.id);
     else add(e.som ?? PADRAO[e.tipo], e.inicio, e.id);
     if (e.tipo === 'palavra') add('painel-desce', e.fim - D.painelSaida, e.id);
