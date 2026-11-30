@@ -44,5 +44,6 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    no fim o comando apaga release, execução e artifact. HyperFrames fixado em 0.10.1 no runner (`HYPERFRAMES_VERSION`).
    gh instalado e logado (conta RickHre), repo criado e com push
    — feito em 30/11: repo público RickHre/diadia-fase1; teste com pacote fictício confirmou o download do rascunho
-   (e que o rascunho não aparece para o público). Falta só o 1º render real de uma saída aprovada.
+   (e que o rascunho não aparece para o público). **1º render real OK (30/11)**: short-oracao rascunho, 1080×1920, 37,9 s,
+   com áudio, 2,1 min no GitHub (contra ~3 min no PC), MP4 baixado e release/execução/artifact apagados automaticamente.
 5. Efeitos sonoros (pop, click, swish, whoosh) e selo/identidade do canal: depois.
