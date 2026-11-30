@@ -65,6 +65,7 @@ zoom contínuo bem lento, aproximação automática quando entra palavra/número
 | `palavra` | `em` | `termo`, `original`, `significado` | painel ("Palavra original") |
 | `encerramento` | `em` | `texto` (opcional) | centro até o fim, com o selo do canal |
 | `frase` | `de`+`ate` ou `em` | `linhas` (texto ou `{texto, em}`, até 4), `texto`, `rotulo`, `realce` (trechos em dourado) | painel animado à esquerda, máx. 7 s: palavras sobem de trás de máscara quando faladas, realce dourado com brilho e sublinhado; o avatar desliza |
+| `inscricao` | `em` ou `de`+`ate` | `texto` (padrão "Gostou do vídeo?"), `curtir`/`sino` (false desliga) | cartão no canto inferior esquerdo, 5,5 s: o cursor clica em Inscrever-se (vira "Inscrito"), no like e no sino; som `clique` em cada clique |
 | `referencia` + `"painel": false` | `de` + `ate` | `ref` | só a Bíblia: abre no centro, vai para o canto e fica enquanto a passagem é comentada |
 
 Todo evento aceita `"som": "pasta"` (trocar o som) ou `"som": false` (sem som). Na raiz: `"trilha": false` ou `{ "arquivo", "inicio", "volume" }`,

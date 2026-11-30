@@ -281,3 +281,19 @@ test('v2: frase — linhas entram quando faladas, realce dourado, no máximo 7 s
   const longa = montarPlano(folhaV2([{ id: 'f2', tipo: 'frase', de: 'Antes de entender', ate: 'esposa para', linhas: ['A', { texto: 'B', em: 'esposa para' }] }]), words, perfil2, { duracaoVideo: 69.5 });
   assert.match(longa.erros.join(' '), /f2: a linha "B" é falada/, 'linha depois da saída da frase é erro');
 });
+
+test('v2: inscrição — cartão com cursor, cliques com som "clique", sem like/sino quando desligados', () => {
+  const r = montarPlano(folhaV2([{ id: 'i1', tipo: 'inscricao', em: 'Antes de entender' }]), words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(r.erros, []);
+  const s = r.plano.saidas[0], e = s.elementos.find(x => x.id === 'i1');
+  assert.equal(e.fim - e.inicio, perfil2.duracoes.inscricao);
+  assert.deepEqual(s.sons.filter(x => x.id === 'i1').map(x => x.cat), ['pop', 'clique', 'clique', 'clique']);
+  const html = compilarSaida(s, perfil2);
+  for (const id of ['i1-bt', 'i1-lk', 'i1-sn', 'i1-cur']) assert.match(html, new RegExp(`id="${id}"`));
+  const so = montarPlano(folhaV2([{ id: 'i1', tipo: 'inscricao', em: 'Antes de entender', curtir: false, sino: false }]), words, perfil2, { duracaoVideo: 69.5 });
+  const html2 = compilarSaida(so.plano.saidas[0], perfil2);
+  assert.doesNotMatch(html2, /id="i1-lk"|id="i1-sn"/);
+  assert.equal(so.plano.saidas[0].sons.filter(x => x.cat === 'clique').length, 1);
+  const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
+  for (const m of html.matchAll(/'#([a-z][\w-]*)/g)) assert.ok(ids.includes(m[1]), `seletor sem elemento: #${m[1]}`);
+});

@@ -23,6 +23,7 @@ const TIPOS = {
   citacao:     { trecho: true,  pontualOk: false, obrig: [],         campos: ['texto'] },
   palavra:     { trecho: true,  pontualOk: true,  obrig: ['termo'],  campos: ['termo', 'original', 'significado', 'duracao'] },
   encerramento:{ trecho: false, pontualOk: true,  obrig: [],         campos: ['texto'] },
+  inscricao:   { trecho: true,  pontualOk: true,  obrig: [],         campos: ['texto', 'curtir', 'sino', 'duracao'] },
   frase:       { trecho: true,  pontualOk: true,  obrig: [],         campos: ['texto', 'linhas', 'rotulo', 'realce', 'duracao'] },
 };
 export const TIPOS_VALIDOS = Object.keys(TIPOS);
@@ -139,6 +140,7 @@ export function validarFolha(f, { existe = () => true } = {}) {
         if (!ok) E(`${nome}: item ${k + 1} deve ser um texto ou { "texto": "...", "em": "frase falada" }.`);
       });
     }
+    if (ev.tipo === 'inscricao') for (const k of ['curtir', 'sino']) if (ev[k] != null && typeof ev[k] !== 'boolean') E(`${nome}: "${k}" deve ser true ou false.`);
     if (ev.tipo === 'frase') {
       // linhas: ["Julgamento", { "texto": "e exclusão social", "em": "ouviam os cochichos" }] — cada linha entra quando é falada; ou só "texto"
       if (ev.linhas == null && !(typeof ev.texto === 'string' && ev.texto.trim())) E(`${nome}: "frase" precisa de "texto" ou "linhas".`);

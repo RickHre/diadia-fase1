@@ -73,7 +73,8 @@
     "seloMove": 0.8,
     "palavra": 6,
     "gancho": 3.5,
-    "transicaoSom": 1.2
+    "transicaoSom": 1.2,
+    "inscricao": 5.5
   },
   "seloCanto": {
     "escala": 0.5,
@@ -132,7 +133,8 @@
       "painel-desce": 0.3,
       "pop": 0.3,
       "impacto": 0.45,
-      "transicao": 0.5
+      "transicao": 0.5,
+      "clique": 0.5
     }
   },
   "identidade": {
@@ -152,5 +154,8 @@
     "segura": 0.6,
     "minimo": 4,
     "intervaloLinhas": 0.6
+  },
+  "inscricao": {
+    "texto": "Gostou do vídeo?"
   }
 }

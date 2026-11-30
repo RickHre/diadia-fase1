@@ -119,7 +119,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo } = {}) {
     });
     const elementos = ev.filter(e => ELEMENTOS.includes(e.tipo)).map(e => {
       const x = { id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, som: e.som };
-      for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado', 'realce']) if (e[k] != null) x[k] = e[k];
+      for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado', 'realce', 'curtir', 'sino']) if (e[k] != null) x[k] = e[k];
       if (e.itens) x.itens = e.itens;
       if (e.tipo === 'citacao' && e.texto == null) x.palavras = pal.filter(w => w.inicio >= e.inicio - 1e-9 && w.inicio < e.fim);
       return x;
@@ -183,8 +183,16 @@ export function paginasDeLeitura(pal, leitura, maxPalavras, D) {
 }
 
 // ---------- Layout padrão do canal (perfil diadia-v2) ----------
-export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento', 'frase'];
-const ZONA = { destaque: 'painel', palavra: 'painel', frase: 'painel', gancho: 'centro', citacao: 'centro', encerramento: 'centro', palavras: 'inferior', topico: 'inferior', numero: 'lateral', contador: 'lateral' };
+export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento', 'frase', 'inscricao'];
+// Chamada de inscrição: momentos (s desde o início, para 5,5 s; encolhem se o trecho for menor) do cartão, dos cliques e da saída.
+export function temposInscricao(e) {
+  const k = Math.min(1, (e.fim - e.inicio) / 5.5), T = (x) => seg(e.inicio + x * k);
+  const cliques = [T(1.3)];
+  if (e.curtir !== false) cliques.push(T(2.45));
+  if (e.sino !== false) cliques.push(T(e.curtir !== false ? 3.5 : 2.45));
+  return { k, entra: T(0), cliques, cursorSai: T(Math.min(4.3, (cliques.at(-1) - e.inicio) / k + 0.7)) };
+}
+const ZONA = { inscricao: 'inferior', destaque: 'painel', palavra: 'painel', frase: 'painel', gancho: 'centro', citacao: 'centro', encerramento: 'centro', palavras: 'inferior', topico: 'inferior', numero: 'lateral', contador: 'lateral' };
 
 // Em que parte da tela (e quando) cada evento aparece. A referência com leitura ocupa o canto (selo) e, na leitura, o painel.
 export function zonasDoEvento(e) {
@@ -235,6 +243,11 @@ export function sinaisSonoros(paineis, elementos, transicao, duracao, D) {
   const PADRAO = { gancho: 'impacto', topico: 'impacto', numero: 'pop', palavra: 'painel-sobe', citacao: 'painel-sobe' };
   for (const e of elementos) {
     if (e.som === false) continue;
+    if (e.tipo === 'inscricao') {
+      add(e.som ?? 'pop', e.inicio, e.id);
+      for (const t of temposInscricao(e).cliques) add('clique', t, e.id);
+      continue;
+    }
     if (e.tipo === 'frase') {
       add(e.som ?? 'painel-sobe', e.inicio, e.id);
       for (const it of e.itens.slice(1)) add('pop', it.t, e.id);

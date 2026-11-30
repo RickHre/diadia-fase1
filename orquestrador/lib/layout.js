@@ -1,4 +1,7 @@
 import { esc, norm } from './texto.js';
+import { temposInscricao } from './plano.js';
+
+const ICONE = { like: 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z', sino: 'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z', livro: 'M4 5.5C6.5 4.3 9.3 4.3 11.5 5.6V19c-2.2-1.3-5-1.3-7.5-.1V5.5zm16 0c-2.5-1.2-5.3-1.2-7.5.1V19c2.2-1.3 5-1.3 7.5-.1V5.5z', cursor: 'M4 2 L4 20 L8.6 15.6 L12 22.4 L14.8 21.1 L11.5 14.4 L17.6 14.4 Z' };
 
 // Elementos do layout padrão do canal (perfil diadia-v2): gancho, palavras-chave, contador, número, tópico, citação,
 // cartão de palavra do original e encerramento. Cada função devolve HTML + linhas de timeline; o CSS sai de cssLayout().
@@ -121,6 +124,56 @@ export function compilarElementos(s, perfil) {
         `tl.to('#${e.id}-f', { opacity: 0, duration: 0.4, ease: 'power2.in' }, ${n(saida + 0.15)});`);
     }
 
+    if (e.tipo === 'inscricao') {
+      // Cartão no canto inferior esquerdo: o cursor clica em Inscrever-se (vira "Inscrito"), no like (enche de dourado, com
+      // estouro de partículas) e no sino (balança). Posições fixas em px dentro do cartão (16:9); no 9:16 o cartão é ampliado.
+      const T = temposInscricao(e), id = e.id, curtir = e.curtir !== false, sino = e.sino !== false;
+      const svg = (d, cls, extra = '') => `<svg class="${cls}" viewBox="0 0 24 24"${extra}><path d="${d}"/></svg>`;
+      const marca = s.identidade ? `<img class="cta-logo" src="${esc(s.identidade.src)}" alt="">` : `<div class="cta-logo cta-logo-v">${svg(ICONE.livro, 'cta-livro')}</div>`;
+      const alvo = { bt: [253, 84] };
+      let xIcone = 400;
+      const like = curtir ? `<div class="cta-ic" id="${id}-lk" style="left:${xIcone}px">${svg(ICONE.like, 'cta-o')}<div class="cta-on" id="${id}-lk1">${svg(ICONE.like, 'cta-f')}</div>${[0, 1, 2, 3, 4, 5].map(i => `<i class="cta-p" id="${id}-p${i}"></i>`).join('')}</div>` : '';
+      if (curtir) { alvo.lk = [xIcone + 36, 66]; xIcone += 90; }
+      const bell = sino ? `<div class="cta-ic" id="${id}-sn" style="left:${xIcone}px"><div class="cta-sw" id="${id}-snw">${svg(ICONE.sino, 'cta-o')}<div class="cta-on" id="${id}-sn1">${svg(ICONE.sino, 'cta-f')}</div></div></div>` : '';
+      if (sino) { alvo.sn = [xIcone + 36, 66]; xIcone += 90; }
+      const largura = xIcone + 10;
+      clip(e, 'inferior', `<div class="cta-pos"><div class="cta" id="${id}-cx" style="width:${largura}px">${marca}<div class="cta-t">${esc(e.texto ?? perfil.inscricao?.texto ?? 'Gostou do vídeo?')}</div>`
+        + `<div class="cta-bt" id="${id}-bt"><span class="cta-bt-a" id="${id}-bta">INSCREVER-SE</span><span class="cta-bt-b" id="${id}-btb">INSCRITO ✓</span><i class="cta-rp" id="${id}-rp"></i></div>`
+        + `${like}${bell}${svg(ICONE.cursor, 'cta-cur', ` id="${id}-cur"`)}</div></div>`);
+      const k = T.k, d = (x) => n(x * k);
+      const alvos = [alvo.bt, alvo.lk, alvo.sn].filter(Boolean);
+      tw.push(`tl.fromTo('#${id}-cx', { opacity: 0, x: -70 }, { opacity: 1, x: 0, duration: ${d(0.5)}, ease: 'power3.out' }, ${T.entra});`,
+        `tl.fromTo('#${id}-cx .cta-logo', { scale: 0.4, rotation: -25 }, { scale: 1, rotation: 0, duration: ${d(0.5)}, ease: 'back.out(2)' }, ${n(T.entra + d(0.15))});`,
+        `tl.fromTo('#${id}-cur', { x: ${largura + 120}, y: 190, opacity: 0 }, { x: ${alvos[0][0] - 6}, y: ${alvos[0][1] - 4}, opacity: 1, duration: ${d(0.6)}, ease: 'power2.inOut' }, ${n(T.cliques[0] - d(0.65))});`);
+      T.cliques.forEach((t, i) => {
+        const [x, y] = alvos[i];
+        if (i > 0) tw.push(`tl.to('#${id}-cur', { x: ${x - 6}, y: ${y - 4}, duration: ${d(0.45)}, ease: 'power2.inOut' }, ${n(t - d(0.5))});`);
+        tw.push(`tl.fromTo('#${id}-cur', { scale: 1 }, { scale: 0.78, duration: ${d(0.09)}, yoyo: true, repeat: 1, ease: 'power1.inOut' }, ${t});`);
+      });
+      tw.push(`tl.fromTo('#${id}-rp', { scale: 0, opacity: 0.6 }, { scale: 3.2, opacity: 0, duration: ${d(0.5)}, ease: 'power2.out' }, ${T.cliques[0]});`,
+        `tl.fromTo('#${id}-bt', { scale: 1 }, { scale: 0.92, duration: ${d(0.09)}, yoyo: true, repeat: 1 }, ${T.cliques[0]});`,
+        `tl.to('#${id}-bta', { opacity: 0, duration: ${d(0.15)} }, ${n(T.cliques[0] + d(0.08))});`,
+        `tl.fromTo('#${id}-btb', { opacity: 0 }, { opacity: 1, duration: ${d(0.15)} }, ${n(T.cliques[0] + d(0.08))});`,
+        `tl.fromTo('#${id}-bt', { backgroundColor: '#E02424' }, { backgroundColor: 'rgba(255,255,255,0.16)', duration: ${d(0.2)} }, ${n(T.cliques[0] + d(0.08))});`);
+      let c = 1;
+      if (curtir) {
+        const t = T.cliques[c++];
+        tw.push(`tl.fromTo('#${id}-lk1', { opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1, duration: ${d(0.35)}, ease: 'back.out(3)' }, ${t});`,
+          `tl.fromTo('#${id}-lk', { rotation: 0 }, { rotation: -14, duration: ${d(0.12)}, yoyo: true, repeat: 1, ease: 'power1.inOut' }, ${t});`);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+          tw.push(`tl.fromTo('#${id}-p${i}', { x: 0, y: 0, scale: 1, opacity: 1 }, { x: ${Math.round(Math.cos(a) * 58)}, y: ${Math.round(Math.sin(a) * 58)}, scale: 0.2, opacity: 0, duration: ${d(0.55)}, ease: 'power2.out' }, ${n(t + d(0.05))});`);
+        }
+      }
+      if (sino) {
+        const t = T.cliques[c++];
+        tw.push(`tl.fromTo('#${id}-sn1', { opacity: 0 }, { opacity: 1, duration: ${d(0.15)} }, ${t});`,
+          `tl.fromTo('#${id}-snw', { rotation: 0 }, { keyframes: [{ rotation: -22 }, { rotation: 18 }, { rotation: -12 }, { rotation: 7 }, { rotation: 0 }], duration: ${d(0.75)}, ease: 'none' }, ${t});`);
+      }
+      tw.push(`tl.to('#${id}-cur', { opacity: 0, x: '+=60', y: '+=40', duration: ${d(0.35)}, ease: 'power2.in' }, ${T.cursorSai});`,
+        `tl.to('#${id}-cx', { opacity: 0, x: -70, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
+    }
+
     if (e.tipo === 'encerramento') {
       const logo = s.identidade ? `<img class="enc-logo" id="${e.id}-l" src="${esc(s.identidade.src)}" alt="">` : '';
       clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="enc" id="${e.id}-cx">${logo}<div class="enc-t" id="${e.id}-t">${esc(e.texto ?? perfil.encerramento?.texto ?? '')}</div><div class="barra-c" id="${e.id}-b"></div></div>`, 6);
@@ -171,6 +224,24 @@ export function cssLayout(s, perfil) {
 .enc .barra-c{position:static;margin:0}
 .enc-logo{width:${px(W * (v ? 0.32 : 0.16))};height:auto}
 .enc-t{font-weight:800;font-size:${px(v ? 60 : 64)};text-align:center;${sombra}}
+.cta-pos{position:absolute;${v ? `left:50%;top:${px(H * 0.6)};transform:translateX(-50%) scale(1.45);transform-origin:50% 0` : `left:${px(W * 0.05)};bottom:${px(H * 0.08)};transform:scale(1.25);transform-origin:0 100%`}}
+.cta{position:relative;height:132px;border-radius:66px 28px 28px 66px;background:${cartao};box-shadow:0 12px 40px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.08)}
+.cta-logo{position:absolute;left:24px;top:24px;width:84px;height:84px;border-radius:50%;object-fit:cover;background:${fundo};border:3px solid ${C.acento}}
+.cta-logo-v{display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.cta-livro{width:46px;height:46px;fill:${C.acento}}
+.cta-t{position:absolute;left:128px;top:16px;white-space:nowrap;font-weight:500;font-size:26px;color:rgba(255,255,255,.85)}
+.cta-bt{position:absolute;left:128px;top:56px;width:250px;height:54px;border-radius:12px;background:#E02424;overflow:hidden;font-weight:800;font-size:25px;letter-spacing:.04em}
+.cta-bt span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.cta-bt-b{opacity:0;color:rgba(255,255,255,.85)}
+.cta-rp{position:absolute;left:115px;top:17px;width:20px;height:20px;border-radius:50%;background:#fff;opacity:0}
+.cta-ic{position:absolute;top:30px;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.1)}
+.cta-ic svg{position:absolute;left:18px;top:18px;width:36px;height:36px}
+.cta-sw,.cta-on{position:absolute;inset:0;transform-origin:50% 25%}
+.cta-on{opacity:0;transform-origin:50% 50%}
+.cta-o{fill:none;stroke:#fff;stroke-width:1.6}
+.cta-f{fill:${C.acento}}
+.cta-p{position:absolute;left:31px;top:31px;width:10px;height:10px;border-radius:50%;background:${C.acento};opacity:0}
+.cta-cur{position:absolute;left:0;top:0;width:54px;height:54px;fill:#fff;stroke:#111;stroke-width:1.3;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5));opacity:0;transform-origin:20% 10%}
 .fr-clip{z-index:30;pointer-events:none}
 .fr-fundo{position:absolute;${v ? `left:0;right:0;bottom:0;height:${px(H * 0.46)};background:linear-gradient(0deg, ${fundo} 0%, ${fundo}F2 62%, ${fundo}00 100%)` : `left:0;top:0;bottom:0;width:${px(W * (F.painel?.tamanho ?? 0.42) + 120)};background:linear-gradient(90deg, ${fundo}FA 0%, ${fundo}EB 70%, ${fundo}00 100%)`}}
 .fr{position:absolute;box-sizing:border-box;${v ? `left:7%;right:7%;bottom:${px(H * 0.1)};text-align:center;padding-top:30px` : `left:${px(W * 0.05)};top:0;bottom:0;width:${px(W * ((F.painel?.tamanho ?? 0.42) - 0.06))};display:flex;flex-direction:column;justify-content:center;padding-left:46px`};transform-origin:${v ? '50% 100%' : '0% 50%'}}
