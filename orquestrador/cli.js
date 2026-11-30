@@ -232,7 +232,7 @@ async function renderRemoto(projeto, saida, rascunho) {
     if (w.status !== 0) throw new Error(`O render remoto falhou. Veja o log com: gh run view ${runId} --log-failed`);
     const destino = path.join(path.resolve(projeto), 'renders');
     fs.mkdirSync(destino, { recursive: true });
-    gh(['run', 'download', String(runId), '-n', `render-${saida}`, '-D', destino]);
+    baixarRender(runId, saida, destino);
     baixou = true;
     console.log(`MP4 em ${destino} · ${((Date.now() - t0) / 60000).toFixed(1)} min no GitHub`);
   } finally {
@@ -245,6 +245,21 @@ async function renderRemoto(projeto, saida, rascunho) {
     }
     fs.rmSync(pasta, { recursive: true, force: true });
   }
+}
+
+// Baixa o MP4 do artifact numa pasta temporária e põe no lugar: um render anterior com o mesmo nome vira "<nome>-anterior.mp4"
+// (o gh não sobrescreve arquivo existente). Exportado para recuperar um render já feito: node cli.js baixar <projeto> <saida> <run>.
+function baixarRender(runId, saida, destino) {
+  const tmp = path.join(destino, `.baixando-${runId}`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  try {
+    gh(['run', 'download', String(runId), '-n', `render-${saida}`, '-D', tmp]);
+    for (const f of fs.readdirSync(tmp)) {
+      const alvo = path.join(destino, f);
+      if (fs.existsSync(alvo)) { const ant = alvo.replace(/(\.[^.]+)$/, '-anterior$1'); fs.rmSync(ant, { force: true }); fs.renameSync(alvo, ant); console.log(`Render anterior guardado como ${path.basename(ant)}`); }
+      fs.renameSync(path.join(tmp, f), alvo);
+    }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
 // Junta os renders das cenas (cena1, cena2, ...) de um vídeo num MP4 só, na ordem, sem recodificar.
@@ -268,7 +283,7 @@ function juntarCenas(pasta, saida, rascunho) {
 async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
-  if (['preview', 'aprovar', 'render', 'render-remoto'].includes(cmd) && !(saida ?? '').startsWith('--')) saida = path.basename(pastaSaida(projeto, saida));   // nome exato (aceita vazio com uma saída só)
+  if (['preview', 'aprovar', 'render', 'render-remoto', 'baixar'].includes(cmd) && !(saida ?? '').startsWith('--')) saida = path.basename(pastaSaida(projeto, saida));   // nome exato (aceita vazio com uma saída só)
   else if (['render', 'render-remoto'].includes(cmd)) { resto.unshift(saida); saida = path.basename(pastaSaida(projeto, '')); }
   if (cmd === 'preview') { const dir = pastaSaida(projeto, saida); await npx(['lint'], dir).catch(e => console.warn('Lint:', e.message)); return npx(['preview'], dir); }
   if (cmd === 'aprovar') {
@@ -276,6 +291,12 @@ async function main([cmd, projeto, saida, ...resto]) {
     return console.log(`Saída "${path.basename(dir)}" aprovada. O render vai usar exatamente esta composição.`);
   }
   if (cmd === 'render-remoto') return renderRemoto(projeto, saida, resto.includes('--rascunho'));
+  if (cmd === 'baixar' && resto[0]) {                               // recupera o MP4 de um render remoto que terminou mas não baixou
+    baixarRender(resto[0], saida, path.join(path.resolve(projeto), 'renders'));
+    console.log(`MP4 em ${path.join(path.resolve(projeto), 'renders')}`);
+    try { gh(['run', 'delete', String(resto[0])]); console.log('Execução e artifact apagados do GitHub.'); } catch (e) { console.warn(`Apague a execução ${resto[0]} à mão (${e.message})`); }
+    return;
+  }
   if (cmd === 'juntar') return juntarCenas(projeto, saida && !saida.startsWith('--') ? saida : 'completo', [saida, ...resto].includes('--rascunho'));
   if (cmd === 'render') {
     const dir = exigirAprovada(projeto, saida);
