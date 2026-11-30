@@ -42,6 +42,7 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    **Montado (30/11)**: `.github/workflows/render.yml` (repo = pasta `fase1/`, nunca o `blueprint/`) + `cli.js render-remoto`
    (opções 6/7 do `projeto.cmd`). Entrada por **release rascunho** (só quem tem escrita vê), saída como artifact de 1 dia;
    no fim o comando apaga release, execução e artifact. HyperFrames fixado em 0.10.1 no runner (`HYPERFRAMES_VERSION`).
-   **Falta**: instalar gh + `gh auth login` (usuário), criar o repo público e fazer o 1º push, e o 1º teste real
-   (confirmar que o GITHUB_TOKEN com `contents: write` baixa asset de release rascunho).
+   gh instalado e logado (conta RickHre), repo criado e com push
+   — feito em 30/11: repo público RickHre/diadia-fase1; teste com pacote fictício confirmou o download do rascunho
+   (e que o rascunho não aparece para o público). Falta só o 1º render real de uma saída aprovada.
 5. Efeitos sonoros (pop, click, swish, whoosh) e selo/identidade do canal: depois.

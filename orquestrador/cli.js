@@ -139,7 +139,8 @@ async function renderRemoto(projeto, saida, rascunho) {
     baixou = true;
     console.log(`MP4 em ${destino} · ${((Date.now() - t0) / 60000).toFixed(1)} min no GitHub`);
   } finally {
-    try { gh(['release', 'delete', tag, '--yes', '--cleanup-tag']); console.log('Release rascunho apagado.'); }
+    // rascunho não cria tag: só apagar o release (com --cleanup-tag o gh daria erro)
+    try { gh(['release', 'delete', tag, '--yes']); console.log('Release rascunho apagado.'); }
     catch (e) { console.warn(`ATENÇÃO: apague o release ${tag} à mão (${e.message})`); }
     if (runId && baixou) {                       // execução apagada = some o artifact (MP4) e o log; em falha, o log fica para diagnóstico
       try { gh(['run', 'delete', String(runId)]); console.log('Execução e artifact apagados do GitHub.'); }

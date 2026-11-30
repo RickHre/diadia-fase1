@@ -38,9 +38,9 @@ jobs:
       QUALIDADE: ${{ inputs.qualidade }}
       HYPERFRAMES_VERSION: 0.10.1      # a mesma versão do preview local
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
 
@@ -63,14 +63,16 @@ jobs:
           ls -la "job/saida/$SAIDA" "job/saida/$SAIDA/assets"
 
       - name: Navegador de render
-        run: npx --yes "hyperframes@$HYPERFRAMES_VERSION" browser ensure
+        run: |
+          npx --yes "hyperframes@$HYPERFRAMES_VERSION" telemetry disable || true
+          npx --yes "hyperframes@$HYPERFRAMES_VERSION" browser ensure
 
       - name: Render (só aceita saída aprovada)
         run: |
           extra=""; [ "$QUALIDADE" = "rascunho" ] && extra="--rascunho"
           node orquestrador/cli.js render job "$SAIDA" $extra
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: render-${{ inputs.saida }}
           path: job/renders/*.mp4
