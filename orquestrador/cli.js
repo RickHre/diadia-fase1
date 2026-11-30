@@ -152,6 +152,7 @@ function pastaSaida(projeto, saida) {
   const base = path.resolve(projeto ?? ''), raiz = path.join(base, 'saida');
   const geradas = fs.existsSync(raiz) ? fs.readdirSync(raiz).filter(d => fs.existsSync(path.join(raiz, d, 'index.html'))) : [];
   saida = String(saida ?? '').trim();
+  if (/[\\/]/.test(saida) || saida.toLowerCase() === path.basename(base).toLowerCase()) saida = '';   // digitou o projeto de novo no lugar da saída
   if (!saida && geradas.length === 1) saida = geradas[0];                 // uma saída só: não precisa digitar
   const achada = geradas.find(d => d.toLowerCase() === saida.toLowerCase());
   if (achada) return path.join(raiz, achada);

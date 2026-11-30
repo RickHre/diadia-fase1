@@ -37,10 +37,21 @@ if "%ACAO%"=="1" (
   goto :eof
 )
 echo.
+set "SAIDA="
+set NSAIDAS=0
+for /f "delims=" %%S in ('dir /b /ad "projetos\%PROJ%\saida" 2^>nul') do (
+  set /a NSAIDAS+=1
+  set "UNICA=%%S"
+)
+if "%NSAIDAS%"=="1" (
+  set "SAIDA=%UNICA%"
+  echo Saida: %UNICA%
+  goto :executar
+)
 echo Saidas geradas para %PROJ%:
 dir /b /ad "projetos\%PROJ%\saida" 2>nul
-set "SAIDA="
-set /p SAIDA=Nome da saida (se so houver uma, aperte Enter): 
+set /p SAIDA=Nome da saida (ex.: completo):
+:executar
 if "%ACAO%"=="2" node orquestrador\cli.js preview "projetos\%PROJ%" "%SAIDA%"
 if "%ACAO%"=="3" node orquestrador\cli.js aprovar "projetos\%PROJ%" "%SAIDA%"
 if "%ACAO%"=="4" node orquestrador\cli.js render "projetos\%PROJ%" "%SAIDA%"
