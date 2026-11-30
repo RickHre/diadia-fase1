@@ -117,12 +117,14 @@
   "trilha": {
     "ativa": true,
     "pasta": "trilhas",
-    "volume": 0.18,
-    "abaixar": 0.35,
+    "volume": 0.15,
+    "abaixar": 0.45,
     "pausaSobe": 1.2,
     "rampa": 0.35,
     "fadeIn": 1.5,
-    "fadeOut": 2.5
+    "fadeOut": 2.5,
+    "final": 1.7,
+    "subidaFinal": 2
   },
   "sons": {
     "pasta": "sons",
@@ -134,7 +136,8 @@
       "pop": 0.3,
       "impacto": 0.45,
       "transicao": 0.5,
-      "clique": 0.5
+      "clique": 0.5,
+      "biblia-fecha": 0.5
     }
   },
   "identidade": {

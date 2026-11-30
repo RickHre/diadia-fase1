@@ -234,7 +234,9 @@ export function sinaisSonoros(paineis, elementos, transicao, duracao, D) {
     if (p.leitura || p.soSelo) {
       add(p.som ?? 'biblia-aparece', p.inicio, p.id);
       add('biblia-move', p.tMove, p.id);
-      if (p.leitura) { add('painel-sobe', p.leitura.inicio, p.id); add('painel-desce', p.leitura.fim - D.painelSaida, p.id); }
+      if (p.leitura) add('painel-sobe', p.leitura.inicio, p.id);
+      if (p.leitura && Math.abs(p.leitura.fim - p.fim) > 0.5) add('painel-desce', p.leitura.fim - D.painelSaida, p.id);
+      add('biblia-fecha', p.fim - D.painelSaida, p.id);                         // a Bíblia sai fechando (com a leitura, substitui o painel descendo)
     } else {
       add(p.som ?? (p.tipo === 'referencia' ? 'biblia-aparece' : 'painel-sobe'), p.inicio, p.id);
       add('painel-desce', p.fim - D.painelSaida, p.id);
@@ -270,12 +272,18 @@ export function trilhaDaSaida(folha, perfil, pal, elementos, duracao, inicioDaSa
   const falas = [];
   for (const w of pal) { const u = falas.at(-1); if (u && w.inicio - u[1] < pausa) u[1] = w.fim; else falas.push([w.inicio, w.fim]); }
   const enc = elementos.find(e => e.tipo === 'encerramento');
-  const pts = [{ t: 0, v: 1 }];
+  // data-volume = nível mais alto (o do final); os pontos são frações dele: pausa = 1/pico, fala = abaixar/pico, final = 1.
+  const pico = Math.max(1, folha.trilha?.final ?? cfg.final ?? 1), P = (v) => seg(v / pico);
+  const pts = [{ t: 0, v: P(1) }];
   for (const [a, b] of falas) {
     if (enc && a >= enc.inicio) break;
-    pts.push({ t: seg(Math.max(0, a - rampa)), v: 1 }, { t: seg(a), v: baixo }, { t: seg(b), v: baixo }, { t: seg(Math.min(duracao, b + rampa)), v: 1 });
+    pts.push({ t: seg(Math.max(0, a - rampa)), v: P(1) }, { t: seg(a), v: P(baixo) }, { t: seg(b), v: P(baixo) }, { t: seg(Math.min(duracao, b + rampa)), v: P(1) });
+  }
+  if (enc && pico > 1) {                                                         // no encerramento a música sobe um pouco
+    const t0 = Math.max(pts.at(-1).t, enc.inicio);
+    pts.push({ t: seg(t0), v: pts.at(-1).v }, { t: seg(Math.min(duracao, t0 + (cfg.subidaFinal ?? 2))), v: 1 });
   }
   const limpos = pts.filter((p, k) => k === 0 || p.t >= pts[k - 1].t).slice(0, 510);
-  return { arquivo: folha.trilha?.arquivo ?? null, volume: folha.trilha?.volume ?? cfg.volume ?? 0.18,
+  return { arquivo: folha.trilha?.arquivo ?? null, volume: seg((folha.trilha?.volume ?? cfg.volume ?? 0.18) * pico),
     inicioNoArquivo: seg((folha.trilha?.inicio ?? 0) + inicioDaSaida), fadeIn: cfg.fadeIn ?? 1.5, fadeOut: cfg.fadeOut ?? 2.5, pontos: limpos };
 }

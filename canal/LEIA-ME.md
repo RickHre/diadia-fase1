@@ -7,14 +7,21 @@ o vídeo sai sem aquele som (o `relatorio.txt` avisa). Estes arquivos **não** v
 |---|---|---|
 | `sons/biblia-aparece/` | a Bíblia abre no centro | página virando + brilho suave (chime), 0,5–1,5 s |
 | `sons/biblia-move/` | a Bíblia desliza para o canto | swish curto, 0,3–0,6 s |
+| `sons/biblia-fecha/` | a Bíblia sai do canto (fim da leitura ou do comentário) | livro fechando: baque suave + brilho descendo, 0,6–1,2 s |
 | `sons/painel-sobe/` | o painel da leitura / destaque / palavra entra; citação aparece | whoosh grave, 0,4–0,8 s |
 | `sons/painel-desce/` | o painel sai | whoosh reverso, 0,3–0,6 s |
 | `sons/pop/` | cada palavra-chave, número ou passo do contador | pop discreto, até 0,3 s |
 | `sons/impacto/` | gancho de abertura e marcador de tópico (1, 2, 3) | impacto suave / "boom" leve, 0,5–1 s |
 | `sons/clique/` | cada clique do cursor na chamada de inscrição (inscrever, like, sino) | clique de mouse curto e limpo, até 0,2 s |
 | `sons/transicao/` | fim de cada cena (antes do corte para a próxima) | riser curto que termina em golpe suave, 1–1,5 s |
-| `trilhas/` | o vídeo inteiro, baixinho, abaixando sozinho quando há fala | piano/pad calmo, sem voz; usa o 1º arquivo da pasta (ordem alfabética) |
+| `trilhas/` | o vídeo inteiro: baixa nas pausas, mais baixa na fala, sobe um pouco no encerramento; nas cenas (cena1, cena2...) continua de onde a anterior parou | piano/pad calmo, sem voz; usa o 1º arquivo da pasta (ordem alfabética) |
 | `identidade/selo.png` | canto superior direito (60%) e no encerramento | logo do canal em PNG com fundo transparente |
 
+## Sons sintéticos (já incluídos)
+`python canal/gerar-sons.py` cria 2 variações de cada efeito (`sintetico-1.wav`, `sintetico-2.wav`) e uma trilha calma
+(`trilhas/00-sintetica-pad.mp3`, 96 s, repete sem emenda), tudo por síntese — sem download e sem direitos de terceiros.
+Para trocar por um som seu: apague o `sintetico-*.wav` da pasta e coloque o seu. Para outra música: coloque o arquivo em
+`trilhas/` com nome que venha antes na ordem alfabética (ex.: `01-...`) ou apague a sintética.
+
 Formatos: `.mp3`, `.wav`, `.ogg` ou `.m4a`. Fontes livres de direitos: Pixabay (sons e músicas) e Freesound (filtro CC0).
-Volumes de cada categoria ficam em `orquestrador/perfis/diadia-v2.json` → `sons.volumes` e `trilha.volume`.
+Volumes de cada categoria ficam em `orquestrador/perfis/diadia-v2.json` → `sons.volumes`; trilha: `trilha.volume` (nas pausas), `trilha.abaixar` (fração na fala) e `trilha.final` (multiplicador no encerramento).

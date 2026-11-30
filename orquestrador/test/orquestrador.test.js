@@ -202,10 +202,12 @@ test('v2: zonas — dois números juntos e citação cobrindo palavras são erro
 test('v2: sons na ordem da Bíblia (aparece, vai para o canto, painel sobe, painel desce) e trilha abaixa na fala', () => {
   const f = folhaV2([{ id: 'r1', tipo: 'referencia', em: 'aqui em Gênesis', leitura: { de: 'Senhor, Deus do meu Senhor Abraão,', ate: 'escolheu para Isaac.' }, ref: 'Gn 24:12-14' }]);
   const s = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 }).plano.saidas[0];
-  assert.deepEqual(s.sons.filter(x => x.id === 'r1').map(x => x.cat), ['biblia-aparece', 'biblia-move', 'painel-sobe', 'painel-desce']);
+  assert.deepEqual(s.sons.filter(x => x.id === 'r1').map(x => x.cat), ['biblia-aparece', 'biblia-move', 'painel-sobe', 'biblia-fecha']);
   assert.equal(s.sons.at(-1).cat, 'transicao');
-  assert.deepEqual(s.trilha.pontos[0], { t: 0, v: 1 });
-  assert.ok(s.trilha.pontos.some(p => p.v === perfil2.trilha.abaixar));
+  const T2 = perfil2.trilha, r3 = (x) => Math.round(x * 1000) / 1000;
+  assert.equal(s.trilha.volume, r3(T2.volume * T2.final), 'data-volume = nível do final');
+  assert.deepEqual(s.trilha.pontos[0], { t: 0, v: r3(1 / T2.final) }, 'pausa = volume do perfil');
+  assert.ok(s.trilha.pontos.some(p => p.v === r3(T2.abaixar / T2.final)), 'fala = abaixar');
   for (let k = 1; k < s.trilha.pontos.length; k++) assert.ok(s.trilha.pontos[k].t >= s.trilha.pontos[k - 1].t);
   assert.equal(s.deslocar.length, 1, 'no 16:9 o avatar desliza enquanto o painel da leitura está aberto');
 });
@@ -305,4 +307,13 @@ test('transcrição: item com várias palavras (correção no Blueprint) vira pa
   assert.ok(w[2].start > w[1].start && w[3].start > w[2].start);
   assert.ok(!resolverQuando(w, { em: 'cem por cento' }).erro);
   assert.equal(acharArquivo('16-terra-seca.jpg', [{ nome: '16-terra-seca.png' }])?.nome, '16-terra-seca.png');
+});
+
+test('trilha: sobe no encerramento até o nível final', () => {
+  const r = montarPlano(folhaV2([{ id: 'e1', tipo: 'encerramento', em: 'Rebeca apareceu' }]), words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(r.erros, []);
+  const pts = r.plano.saidas[0].trilha.pontos;
+  assert.equal(pts.at(-1).v, 1);
+  assert.ok(pts.at(-1).t >= r.eventos.find(e => e.id === 'e1').inicio);
+  assert.ok(pts.slice(0, -1).every(p => p.v < 1));
 });

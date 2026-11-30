@@ -141,11 +141,31 @@ function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
     const origem = s.trilha.arquivo ? path.join(base, s.trilha.arquivo) : (listar(pastaT, AUDIO)[0] && path.join(pastaT, listar(pastaT, AUDIO)[0]));
     const d = origem && fs.existsSync(origem) ? dur(origem) : null;
     if (!origem || !d) avisos.push(`Saída ${s.id}: sem trilha (coloque uma música em canal/trilhas ou use "trilha": { "arquivo": ... } na folha).`);
-    else s.trilha.clips = clipsDaTrilha(s.trilha, s.duracao, d, copiar(origem, 'trilha'));
+    else {
+      // Vídeo em cenas (pasta cenaN): a música continua de onde a cena anterior parou; fade só no começo da 1ª e no fim da última.
+      const c = cenaDoVideo(base);
+      if (c) {
+        s.trilha.inicioNoArquivo = Number((s.trilha.inicioNoArquivo + c.antes).toFixed(3));
+        if (!c.primeira && s.origem.inicio === 0) s.trilha.fadeIn = 0;
+        if (!c.ultima && Math.abs(s.origem.fim - c.duracao) < 0.05) s.trilha.fadeOut = 0;
+      }
+      s.trilha.clips = clipsDaTrilha(s.trilha, s.duracao, d, copiar(origem, 'trilha'));
+    }
   }
   const marca = perfil.identidade?.arquivo && path.join(CANAL, perfil.identidade.arquivo);
   if (marca && fs.existsSync(marca)) s.identidade = { src: copiar(marca, 'canal') };
   else if (marca && (s.elementos ?? []).some(e => e.tipo === 'encerramento')) avisos.push(`Saída ${s.id}: sem selo do canal (canal/${perfil.identidade.arquivo}); o encerramento sai só com o texto.`);
+}
+
+// Posição da cena no vídeo: soma das durações das cenas anteriores (avatar.mp4 de cada cenaN irmã).
+function cenaDoVideo(base) {
+  const m = /^cena(\d+)$/i.exec(path.basename(base));
+  if (!m) return null;
+  const pai = path.dirname(base), n = Number(m[1]);
+  const cenas = fs.readdirSync(pai).map(d => /^cena(\d+)$/i.exec(d)).filter(Boolean).map(x => ({ d: x[0], n: Number(x[1]) }))
+    .filter(x => fs.existsSync(path.join(pai, x.d, 'avatar.mp4'))).sort((a, b) => a.n - b.n);
+  const dur = (d) => duracaoPorFfprobe(path.join(pai, d, 'avatar.mp4')) ?? 0;
+  return { antes: cenas.filter(x => x.n < n).reduce((t, x) => t + dur(x.d), 0), primeira: !cenas.some(x => x.n < n), ultima: !cenas.some(x => x.n > n), duracao: dur(m[0]) };
 }
 
 function pastaSaida(projeto, saida) {
