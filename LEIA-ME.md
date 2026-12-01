@@ -49,6 +49,13 @@ Estilo e modelo: `"imagens"` no perfil (`modelo`: `zimage` padrão, Z-Image Turb
 
 Linha de comando: `node orquestrador/cli.js imagens <cena> [--sim] [--opcoes N] [--modelo zimage|schnell|dev|pro]` (sem `--sim` só mostra o plano).
 
+## 6. Acervo: tirar do PC o vídeo concluído
+
+Quando o vídeo estiver publicado: `projeto.cmd` → pasta do vídeo (ex.: `arca-de-noe`) → `11`. Vai para o repositório **privado** `diadia-acervo` (um release por vídeo):
+o vídeo final (ou o completo de cada cena, se não juntou), os shorts, os `avatar-cenaN.mp4` e `receita-<video>.zip` (folhas, insercao, transcrições, imagens, roteiro).
+`saida/` e os completos de cada cena não vão (recriáveis). Só depois de conferir no GitHub cada arquivo, com o mesmo tamanho, a pasta é apagada do PC.
+Para trazer de volta: `gh release download <video> -R <usuário>/diadia-acervo -D projetos/<video>`. Linha de comando: `node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]`.
+
 ## Regras importantes
 - **Uma Folha Mestre por bloco** importado no Blueprint.
 - **Shorts** são saídas `9:16` com `de`/`ate` (frases da fala). O corte recomeça do zero e as imagens daquele trecho são recortadas para 9:16.

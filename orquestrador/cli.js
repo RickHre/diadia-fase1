@@ -9,6 +9,7 @@
 //   node orquestrador/cli.js render-remoto <pasta-do-projeto> <saida> [--rascunho]   (GitHub Actions; precisa do gh com login)
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
+//   node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]                     (backup no repositório privado; --apagar tira do PC depois de conferir)
 //   node orquestrador/cli.js imagens <pasta-da-cena> [--sim] [--opcoes N] [--modelo zimage|schnell|dev|pro]   (gera por IA as imagens que faltam)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,7 @@ import { compilarSaida, nomeAsset } from './lib/compilar.js';
 import { clipsDaTrilha } from './lib/layout.js';
 import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
+import { listarParaAcervo, tagDoVideo } from './lib/acervo.js';
 import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -353,6 +355,50 @@ function baixarRender(runId, saida, destino) {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
+// Acervo: manda o vídeo concluído para o repositório PRIVADO de backup (um release por vídeo), confere arquivo por
+// arquivo (nome e tamanho) e, com --apagar, só então tira a pasta do PC. Repositório: ACERVO_REPO no .env ou <seu-usuário>/diadia-acervo.
+async function arquivar(pasta, apagar) {
+  const base = path.resolve(pasta ?? '');
+  if (!pasta || !fs.existsSync(base)) throw new Error(`Pasta ${base} não existe.`);
+  if (/^cena\d+$/i.test(path.basename(base))) throw new Error('Indique a pasta do vídeo inteiro (ex.: arca-de-noe), não uma cena.');
+  gh(['auth', 'status']);
+  const env = fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileSync(path.join(AQUI, '..', '.env'), 'utf8') : '';
+  const repo = /^\s*ACERVO_REPO\s*=\s*(\S+)/m.exec(env)?.[1] ?? `${gh(['api', 'user', '-q', '.login'])}/diadia-acervo`;
+  if (gh(['repo', 'view', repo, '--json', 'visibility', '-q', '.visibility']) !== 'PRIVATE') throw new Error(`O acervo ${repo} não é privado: nada foi enviado.`);
+  const { nome, envios, receita } = listarParaAcervo(base), tag = tagDoVideo(nome);
+  if (!envios.length && !receita.length) throw new Error(`Nada para arquivar em ${base}.`);
+  const grande = envios.find(e => fs.statSync(e.origem).size >= 2 * 1024 ** 3);
+  if (grande) throw new Error(`${grande.nome} passa de 2 GB (limite do GitHub por arquivo).`);
+  let existe = true; try { gh(['release', 'view', tag, '-R', repo, '--json', 'name']); } catch { existe = false; }
+  if (existe) throw new Error(`"${tag}" já está no acervo ${repo}. Apague o release lá ou renomeie a pasta.`);
+
+  const stage = path.join(base, '.envio-acervo'), zip = path.join(stage, `receita-${tag}.zip`), rec = path.join(stage, '_receita', nome);
+  fs.rmSync(stage, { recursive: true, force: true });
+  try {
+    for (const r of receita) { fs.mkdirSync(path.dirname(path.join(rec, r.rel)), { recursive: true }); fs.copyFileSync(r.origem, path.join(rec, r.rel)); }
+    const ps = (x) => x.replace(/'/g, "''");
+    const z = spawnSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${ps(rec)}' -DestinationPath '${ps(zip)}' -Force`], { encoding: 'utf8' });
+    if (z.status !== 0 || !fs.existsSync(zip)) throw new Error(`Não consegui criar o zip da receita: ${z.stderr}`);
+    const subir = [...envios.map(e => { const d = path.join(stage, e.nome); ligarOuCopiar(e.origem, d); return d; }), zip];
+    const tam = (f) => fs.statSync(f).size, mb = (b) => (b / 1e6).toFixed(0);
+    console.log(`Acervo ${repo} · release "${tag}":`);
+    for (const f of subir) console.log(`  ${path.basename(f).padEnd(34)} ${mb(tam(f)).padStart(5)} MB`);
+    console.log(`  total ${mb(subir.reduce((t, f) => t + tam(f), 0))} MB. Enviando (pode levar alguns minutos)...`);
+    const notas = [`Backup de ${nome} (${new Date().toLocaleString('pt-BR')}).`, '', 'Para restaurar:', '```', `gh release download ${tag} -R ${repo} -D projetos/${nome}`, '```',
+      `Depois descompacte receita-${tag}.zip e devolva cada avatar-cenaN.mp4 para cenaN/avatar.mp4.`].join('\n');
+    gh(['release', 'create', tag, ...subir, '-R', repo, '--title', nome, '--notes', notas], { saida: 'inherit' });
+
+    // confere: cada arquivo no GitHub com o mesmo tamanho
+    const la = Object.fromEntries(JSON.parse(gh(['release', 'view', tag, '-R', repo, '--json', 'assets'])).assets.map(a => [a.name, a.size]));
+    const erradas = subir.filter(f => Number(la[path.basename(f)]) !== tam(f));
+    if (erradas.length) throw new Error(`Conferência falhou (${erradas.map(f => path.basename(f)).join(', ')}): nada foi apagado do PC.`);
+    console.log(`Conferido: ${subir.length} arquivos no acervo, tamanhos iguais aos do PC.`);
+  } finally { fs.rmSync(stage, { recursive: true, force: true }); }
+  if (!apagar) return console.log('A pasta continua no PC (use --apagar para tirar depois da conferência).');
+  fs.rmSync(base, { recursive: true, force: true });
+  console.log(`Pasta ${base} apagada do PC. Para trazer de volta: gh release download ${tag} -R ${repo} -D projetos/${nome}`);
+}
+
 // Junta os renders das cenas (cena1, cena2, ...) de um vídeo num MP4 só, na ordem, sem recodificar.
 function juntarCenas(pasta, saida, rascunho) {
   const base = path.resolve(pasta ?? '');
@@ -374,6 +420,7 @@ function juntarCenas(pasta, saida, rascunho) {
 async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
+  if (cmd === 'arquivar' && projeto) return arquivar(projeto, [saida, ...resto].includes('--apagar'));
   if (cmd === 'imagens' && projeto) {
     const a = [saida, ...resto].filter(x => x != null), val = (f) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };
     const r = await gerarImagens(projeto, { sim: a.includes('--sim'), opcoes: val('--opcoes'), modelo: val('--modelo') });

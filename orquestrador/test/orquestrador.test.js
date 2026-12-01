@@ -413,3 +413,19 @@ test('imagens: tradução em lote para inglês; prompt_en pula a tradução; res
   assert.equal(custoEstimado(p), 0.01);                                                   // 1,05 MP -> 2 MP × 0,005, sem tradução
   assert.equal(custoEstimado(planoDeImagens({ insercoes: [{ nome_arquivo: 'a.jpg', descricao: 'Arca' }] }, [], { modelo: 'zimage', lado: 1024 })), 0.011);
 });
+
+test('acervo: vídeo juntado, shorts, avatares e receita; sem saida/, rascunhos nem completos de cena', async () => {
+  const { listarParaAcervo, tagDoVideo } = await import('../lib/acervo.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-')), v = path.join(raiz, 'Arca de Noé');
+  const criar = (rel) => { fs.mkdirSync(path.dirname(path.join(v, rel)), { recursive: true }); fs.writeFileSync(path.join(v, rel), 'x'); };
+  ['renders/arca-completo.mp4', 'renders/arca-completo-rascunho.mp4', 'cena1/avatar.mp4', 'cena1/folha-mestre.json', 'cena1/renders/completo.mp4',
+   'cena1/renders/short-a.mp4', 'cena1/saida/completo/index.html', 'cena2/avatar.mp4', 'cena2/renders/short-a.mp4', 'imagens/cena1/01.jpg', 'roteiro.md'].forEach(criar);
+  try {
+    const r = listarParaAcervo(v);
+    assert.deepEqual(r.envios.map(e => e.nome), ['arca-completo.mp4', 'short-a.mp4', 'avatar-cena1.mp4', 'cena2-short-a.mp4', 'avatar-cena2.mp4']);
+    assert.deepEqual(r.receita.map(x => x.rel).sort(), ['cena1/folha-mestre.json', 'imagens/cena1/01.jpg', 'roteiro.md']);
+    fs.rmSync(path.join(v, 'renders'), { recursive: true });
+    assert.deepEqual(listarParaAcervo(v).envios.map(e => e.nome).filter(n => n.includes('completo')), ['cena1-completo.mp4']);   // sem o juntado, guarda o da cena
+    assert.equal(tagDoVideo('Arca de Noé'), 'arca-de-noe');
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});

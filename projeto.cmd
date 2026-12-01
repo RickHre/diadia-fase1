@@ -17,6 +17,7 @@ echo  7 = render rascunho no GitHub
 echo  8 = juntar as cenas renderizadas num video so (digite so a pasta do video, ex.: arca-de-noe)
 echo  9 = importar as imagens do insercao.json para a folha (b-roll)
 echo 10 = gerar por IA (fal.ai) as imagens do insercao.json que faltam
+echo 11 = arquivar o video concluido no acervo privado do GitHub e tirar do PC (digite so a pasta do video)
 set /p ACAO=Acao: 
 if "%ACAO%"=="8" (
   node orquestrador\cli.js juntar "projetos\%PROJ%"
@@ -24,6 +25,7 @@ if "%ACAO%"=="8" (
   goto :eof
 )
 if "%ACAO%"=="10" goto :imagens
+if "%ACAO%"=="11" goto :arquivar
 if "%ACAO%"=="9" (
   node orquestrador\cli.js broll "projetos\%PROJ%"
   pause
@@ -76,5 +78,15 @@ set "OK="
 set /p OK=Gerar agora? (S/N): 
 if /i not "%OK%"=="S" goto :eof
 node orquestrador\cli.js imagens "projetos\%PROJ%" --sim --opcoes %OPC%
+pause
+goto :eof
+
+:arquivar
+echo Vai enviar o video final, os shorts, os avatares e a receita de "%PROJ%" para o acervo privado,
+echo conferir arquivo por arquivo e so entao apagar a pasta do PC.
+set "OK="
+set /p OK=Arquivar e apagar do PC? (S/N): 
+if /i not "%OK%"=="S" goto :eof
+node orquestrador\cli.js arquivar "projetos\%PROJ%" --apagar
 pause
 goto :eof
