@@ -169,9 +169,10 @@
     "brilho": 1.6
   },
   "imagens": {
-    "modelo": "dev",
+    "modelo": "zimage",
     "lado": 1408,
     "estilo": "cinematic biblical oil painting, warm golden light, dramatic sky, rich detail, realistic proportions, ancient Near East setting",
-    "personagens": {}
+    "personagens": {},
+    "tradutor": "google/gemini-2.5-flash-lite"
   }
 }

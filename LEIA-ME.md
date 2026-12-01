@@ -43,9 +43,11 @@ Gera as imagens do `insercao.json` que ainda não existem, a partir da `descrica
 3. As imagens vão para `imagens\cenaN` com o nome do `insercao.json` (com opções: `imagens\cenaN\_opcoes`, escolha uma e copie com o nome original). Prompt e seed de cada uma ficam em `_ia.json`.
 4. Para refazer uma imagem, apague o arquivo e rode de novo: só o que falta é gerado.
 
-Estilo e modelo: `"imagens"` no perfil (`modelo`: `schnell` rascunho barato, `dev` padrão, `pro` melhor; `estilo` em inglês). Por vídeo, um `imagens.json` na pasta do vídeo muda o `estilo` e descreve os `personagens` (ex.: `{"personagens": {"Noé": "elderly man, long white beard, beige linen robe"}}`); a descrição do personagem entra no prompt sempre que o nome aparece na inserção, para manter a mesma aparência.
+Os prompts vão sempre em inglês: as descrições em português são traduzidas num pedido só (fal-ai/any-llm, mesma chave, ~US$ 0,001); uma inserção com `prompt_en` vai direto, sem tradução. O prompt final e o original ficam no `_ia.json`.
 
-Linha de comando: `node orquestrador/cli.js imagens <cena> [--sim] [--opcoes N] [--modelo schnell|dev|pro]` (sem `--sim` só mostra o plano).
+Estilo e modelo: `"imagens"` no perfil (`modelo`: `zimage` padrão, Z-Image Turbo, US$ 0,005/MP; `schnell` FLUX rápido; `dev` FLUX qualidade; `pro` FLUX pro; `estilo` em inglês). Por vídeo, um `imagens.json` na pasta do vídeo muda o `estilo` e descreve os `personagens` (ex.: `{"personagens": {"Noé": "elderly man, long white beard, beige linen robe"}}`); a descrição do personagem entra no prompt sempre que o nome aparece na inserção, para manter a mesma aparência.
+
+Linha de comando: `node orquestrador/cli.js imagens <cena> [--sim] [--opcoes N] [--modelo zimage|schnell|dev|pro]` (sem `--sim` só mostra o plano).
 
 ## Regras importantes
 - **Uma Folha Mestre por bloco** importado no Blueprint.

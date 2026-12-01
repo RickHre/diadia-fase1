@@ -1,19 +1,20 @@
 import { acharArquivo } from './insercoes.js';
 import { norm } from './texto.js';
 
-// Geração de imagens por IA (fal.ai / FLUX) para as inserções do insercao.json.
+// Geração de imagens por IA (fal.ai: Z-Image, FLUX) para as inserções do insercao.json.
 // Só gera o que falta: imagem que já existe na pasta nunca é refeita (para refazer, apague o arquivo).
 // A chave vem de FAL_KEY (variável de ambiente ou arquivo .env da fase1, que não vai para o GitHub).
 
 // Modelos: preço em US$ por megapixel (o fal arredonda cada imagem PARA CIMA, para o megapixel inteiro).
 export const MODELOS = {
+  zimage: { id: 'fal-ai/z-image/turbo', precoMP: 0.005, passos: 8, nome: 'Z-Image Turbo (rápido e barato)' },
   schnell: { id: 'fal-ai/flux/schnell', precoMP: 0.003, passos: 4, nome: 'FLUX schnell (rápido, rascunho)' },
   dev: { id: 'fal-ai/flux/dev', precoMP: 0.025, passos: 28, nome: 'FLUX dev (qualidade)' },
   pro: { id: 'fal-ai/flux-pro/v1.1', precoMP: 0.04, passos: null, nome: 'FLUX pro 1.1 (melhor)' },
 };
 
 export function modeloDe(cfg = {}, escolha) {
-  const k = escolha ?? cfg.modelo ?? 'dev';
+  const k = escolha ?? cfg.modelo ?? 'zimage';
   const m = MODELOS[k] ?? Object.values(MODELOS).find(x => x.id === k);
   if (!m) throw new Error(`Modelo de imagem desconhecido: "${k}". Use ${Object.keys(MODELOS).join(', ')}.`);
   return { chave: Object.keys(MODELOS).find(c => MODELOS[c] === m), ...m };
@@ -34,7 +35,7 @@ export const megapixels = ({ width, height }) => Math.ceil((width * height) / 1e
 // Prompt = estilo do canal + descrição da inserção + personagens citados (ajuda a manter o mesmo rosto/roupa) + "sem texto".
 export function montarPrompt(item, insercao = {}, cfg = {}) {
   const estilo = insercao.estilo ?? cfg.estilo ?? '';
-  const desc = String(item.prompt ?? item.descricao ?? item.texto ?? '').trim();
+  const desc = String(item.prompt_en ?? item.descricao ?? item.texto ?? '').trim();
   if (!desc) return null;
   const pers = { ...(cfg.personagens ?? {}), ...(insercao.personagens ?? {}) };
   const onde = norm(`${desc} ${item.texto ?? ''}`);
@@ -55,12 +56,13 @@ export function planoDeImagens(insercao, candidatos, cfg = {}, escolha) {
     if (acharArquivo(x.nome_arquivo, candidatos)) { existem.push(x.nome_arquivo); continue; }
     const prompt = montarPrompt(x, insercao, cfg);
     if (!prompt) { semDescricao.push(x.nome_arquivo); continue; }
-    faltam.push({ arquivo: x.nome_arquivo.replace(/\.(png|webp|jpeg)$/i, '.jpg'), prompt });
+    faltam.push({ arquivo: x.nome_arquivo.replace(/\.(png|webp|jpeg)$/i, '.jpg'), prompt, ingles: !!x.prompt_en });
   }
   return { modelo, tamanho, faltam, existem, semDescricao };
 }
 
-export const custoEstimado = (plano, opcoes = 1) => Number((plano.faltam.length * opcoes * megapixels(plano.tamanho) * plano.modelo.precoMP).toFixed(4));
+export const custoEstimado = (plano, opcoes = 1) => Number((plano.faltam.length * opcoes * megapixels(plano.tamanho) * plano.modelo.precoMP
+  + (plano.faltam.some(f => !f.ingles) ? PRECO_TRADUCAO : 0)).toFixed(4));
 
 // Uma chamada síncrona ao fal (https://fal.run/<modelo>). Devolve { urls, seed, nsfw }.
 export async function gerarNoFal({ modelo, prompt, tamanho, n = 1, seed, chave, fetch: f = globalThis.fetch }) {
@@ -90,4 +92,28 @@ export function lerChave(textoEnv, env = process.env) {
     if (m && m[1]) return m[1].replace(/^["']|["']$/g, '');
   }
   return null;
+}
+
+// Os geradores entendem melhor inglês: traduz os prompts num pedido só ao fal-ai/any-llm (mesma chave; ~US$ 0,001 por pedido).
+// Uma inserção com "prompt_en" no insercao.json já vai em inglês e não é traduzida.
+export const PRECO_TRADUCAO = 0.001;
+export async function traduzirPrompts(prompts, { chave, modelo = 'google/gemini-2.5-flash-lite', fetch: f = globalThis.fetch }) {
+  if (!prompts.length) return [];
+  const system_prompt = 'You translate image-generation prompts from Portuguese to English. Keep every visual detail, names and any part already in English. '
+    + 'Answer ONLY with a JSON array of strings, same order and same length as the input array. No comments.';
+  let r;
+  try {
+    r = await f('https://fal.run/fal-ai/any-llm', { method: 'POST', headers: { Authorization: `Key ${chave}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: modelo, system_prompt, prompt: JSON.stringify(prompts), temperature: 0 }) });
+  } catch (e) { throw new Error(`Sem conexão com o fal.ai para traduzir os prompts (${e.message}).`); }
+  const txt = await r.text();
+  if (!r.ok) throw new Error(`Tradução dos prompts falhou (fal.ai HTTP ${r.status}): ${txt.slice(0, 300)}`);
+  let saida;
+  try { saida = JSON.parse(txt).output; } catch { saida = null; }
+  const m = /\[[\s\S]*\]/.exec(saida ?? '');
+  let lista = null;
+  try { lista = m && JSON.parse(m[0]); } catch {}
+  if (!Array.isArray(lista) || lista.length !== prompts.length || lista.some(x => typeof x !== 'string' || !x.trim()))
+    throw new Error('A tradução dos prompts veio num formato inesperado; nada foi gerado. Tente de novo.');
+  return lista.map(x => x.trim());
 }

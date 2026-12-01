@@ -350,8 +350,8 @@ test('imagens: só as que faltam, prompt com estilo e personagem citado, custo p
   assert.deepEqual(p.semDescricao, ['03-sem.jpg']);
   assert.match(p.faltam[0].prompt, /^Noé orando no convés\. Noé: old man, long white beard\. oil painting\. .*no text/);
   assert.deepEqual(p.tamanho, { width: 1408, height: 1408 });
-  assert.equal(custoEstimado(p), 0.05);                                         // 1,98 MP arredonda para 2 × 0,025
-  assert.equal(custoEstimado(p, 3), 0.15);
+  assert.equal(custoEstimado(p), 0.051);                                        // 1,98 MP -> 2 × 0,025 + 0,001 da tradução
+  assert.equal(custoEstimado(p, 3), 0.151);
   assert.deepEqual(tamanhoDoFormato('16:9'), { width: 1872, height: 1056 });
   assert.equal(montarPrompt({ descricao: 'Arca' }, {}, {}).includes('Noé'), false);
   assert.throws(() => planoDeImagens(ins, [], { modelo: 'xyz' }), /desconhecido/);
@@ -377,9 +377,12 @@ test('imagens: comando gera na pasta imagens/cenaN e registra prompt e seed; sem
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'img-')), cena = path.join(raiz, 'cena1');
   fs.mkdirSync(cena);
   fs.writeFileSync(path.join(cena, 'insercao.json'), JSON.stringify({ formato_imagem: '1:1', insercoes: [{ nome_arquivo: '01-a.jpg', descricao: 'Arca' }] }));
-  const fetch = async (url) => url.startsWith('https://fal.run/')
+  const pedidos = [];
+  const fetch = async (url, o) => { pedidos.push({ url, corpo: o && JSON.parse(o.body) }); return url === 'https://fal.run/fal-ai/any-llm'
+    ? { ok: true, status: 200, text: async () => JSON.stringify({ output: '["Ark in the rain."]' }) }
+    : url.startsWith('https://fal.run/')
     ? { ok: true, status: 200, text: async () => JSON.stringify({ images: [{ url: 'https://v3.fal.media/a.jpg' }], seed: 7 }) }
-    : { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([255, 216, 255]).buffer };
+    : { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([255, 216, 255]).buffer }; };
   const log = () => {};
   process.env.FAL_KEY = 'teste';
   try {
@@ -388,7 +391,25 @@ test('imagens: comando gera na pasta imagens/cenaN e registra prompt e seed; sem
     const r = await gerarImagens(cena, { sim: true, log, fetch });
     assert.deepEqual(r.gerados, ['01-a.jpg']);
     assert.equal(fs.readFileSync(path.join(raiz, 'imagens', 'cena1', '01-a.jpg')).length, 3);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'imagens', 'cena1', '_ia.json'), 'utf8'))['01-a.jpg'].seed, 7);
+    const reg = JSON.parse(fs.readFileSync(path.join(raiz, 'imagens', 'cena1', '_ia.json'), 'utf8'))['01-a.jpg'];
+    assert.equal(reg.seed, 7);
+    assert.equal(reg.prompt, 'Ark in the rain.');                                        // o gerador recebe o prompt traduzido
+    assert.match(reg.original, /^Arca\. /);
+    assert.equal(reg.modelo, 'fal-ai/z-image/turbo');                                  // modelo padrão do perfil
+    assert.equal(pedidos.find(p => p.url.includes('z-image')).corpo.prompt, 'Ark in the rain.');
     assert.equal((await gerarImagens(cena, { sim: true, log, fetch })).gerados.length, 0);   // já existe: não refaz
   } finally { delete process.env.FAL_KEY; fs.rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('imagens: tradução em lote para inglês; prompt_en pula a tradução; resposta ruim não gera', async () => {
+  const { traduzirPrompts, planoDeImagens, custoEstimado } = await import('../lib/imagens.js');
+  const resp = (output) => async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ output }) });
+  assert.deepEqual(await traduzirPrompts(['Arca', 'Chuva'], { chave: 'K', fetch: resp('Here: ["Ark", "Rain"]') }), ['Ark', 'Rain']);
+  await assert.rejects(traduzirPrompts(['Arca', 'Chuva'], { chave: 'K', fetch: resp('["Ark"]') }), /formato inesperado/);
+  const ins = { insercoes: [{ nome_arquivo: 'a.jpg', descricao: 'Arca', prompt_en: 'Ark at dawn' }] };
+  const p = planoDeImagens(ins, [], { modelo: 'zimage', lado: 1024 });
+  assert.equal(p.faltam[0].ingles, true);
+  assert.match(p.faltam[0].prompt, /^Ark at dawn\./);
+  assert.equal(custoEstimado(p), 0.01);                                                   // 1,05 MP -> 2 MP × 0,005, sem tradução
+  assert.equal(custoEstimado(planoDeImagens({ insercoes: [{ nome_arquivo: 'a.jpg', descricao: 'Arca' }] }, [], { modelo: 'zimage', lado: 1024 })), 0.011);
 });

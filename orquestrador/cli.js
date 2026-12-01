@@ -9,7 +9,7 @@
 //   node orquestrador/cli.js render-remoto <pasta-do-projeto> <saida> [--rascunho]   (GitHub Actions; precisa do gh com login)
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
-//   node orquestrador/cli.js imagens <pasta-da-cena> [--sim] [--opcoes N] [--modelo schnell|dev|pro]   (gera por IA as imagens que faltam)
+//   node orquestrador/cli.js imagens <pasta-da-cena> [--sim] [--opcoes N] [--modelo zimage|schnell|dev|pro]   (gera por IA as imagens que faltam)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -22,7 +22,7 @@ import { compilarSaida, nomeAsset } from './lib/compilar.js';
 import { clipsDaTrilha } from './lib/layout.js';
 import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
-import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels } from './lib/imagens.js';
+import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const CANAL = process.env.FASE1_CANAL ? path.resolve(process.env.FASE1_CANAL) : path.join(AQUI, '..', 'canal');       // sons, trilhas e identidade do canal (iguais para todos os vídeos)
@@ -88,8 +88,16 @@ export async function gerarImagens(cena, { sim = false, opcoes = 1, modelo, log 
   const pasta = opcoes > 1 ? path.join(destino, '_opcoes') : destino;
   fs.mkdirSync(pasta, { recursive: true });
   const arqLog = path.join(destino, '_ia.json'), registro = fs.existsSync(arqLog) ? lerJson(arqLog, 'o _ia.json') : {};
+  // Prompts sempre em inglês: traduz os que vieram em português (um pedido só) e mostra o resultado.
+  const aTraduzir = plano.faltam.filter(f => !f.ingles);
+  if (aTraduzir.length) {
+    log(`Traduzindo ${aTraduzir.length} prompt(s) para inglês...`);
+    const en = await traduzirPrompts(aTraduzir.map(f => f.prompt), { chave, modelo: cfg.tradutor, fetch });
+    aTraduzir.forEach((f, i) => { f.original = f.prompt; f.prompt = en[i]; });
+  }
   const gerados = [];
   for (const [k, f] of plano.faltam.entries()) {
+    log(`  → ${f.arquivo}: ${f.prompt}`);
     const r = await gerarNoFal({ modelo: plano.modelo, prompt: f.prompt, tamanho: plano.tamanho, n: opcoes, chave, fetch });
     const stem = f.arquivo.replace(/\.[^.]+$/, '');
     const nomes = r.urls.map((u, i) => opcoes > 1 ? `${stem}-opcao${i + 1}.jpg` : f.arquivo);
@@ -99,7 +107,7 @@ export async function gerarImagens(cena, { sim = false, opcoes = 1, modelo, log 
       fs.writeFileSync(path.join(pasta, nomes[i]), Buffer.from(await img.arrayBuffer()));
       if (r.nsfw[i]) log(`  ! ${nomes[i]}: o filtro de segurança do fal bloqueou (imagem preta). Mude a descrição e gere de novo.`);
     }
-    registro[f.arquivo] = { modelo: plano.modelo.id, prompt: f.prompt, seed: r.seed, tamanho: `${width}x${height}`, opcoes, data: new Date().toISOString() };
+    registro[f.arquivo] = { modelo: plano.modelo.id, prompt: f.prompt, ...(f.original ? { original: f.original } : {}), seed: r.seed, tamanho: `${width}x${height}`, opcoes, data: new Date().toISOString() };
     fs.writeFileSync(arqLog, JSON.stringify(registro, null, 2), 'utf8');
     gerados.push(...nomes);
     log(`  ✓ (${k + 1}/${plano.faltam.length}) ${nomes.join(', ')}`);
