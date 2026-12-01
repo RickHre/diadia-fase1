@@ -167,5 +167,11 @@
     "opacidade": 0.55,
     "intervalo": 0.085,
     "brilho": 1.6
+  },
+  "imagens": {
+    "modelo": "dev",
+    "lado": 1408,
+    "estilo": "cinematic biblical oil painting, warm golden light, dramatic sky, rich detail, realistic proportions, ancient Near East setting",
+    "personagens": {}
   }
 }

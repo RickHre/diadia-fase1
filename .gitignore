@@ -18,3 +18,5 @@ node_modules/
 canal/sons/
 canal/trilhas/
 canal/identidade/
+# Chaves de API (fal.ai etc.): só no PC.
+.env

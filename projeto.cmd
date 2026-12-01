@@ -16,12 +16,14 @@ echo  6 = render final no GitHub (remoto; o PC fica livre)
 echo  7 = render rascunho no GitHub
 echo  8 = juntar as cenas renderizadas num video so (digite so a pasta do video, ex.: arca-de-noe)
 echo  9 = importar as imagens do insercao.json para a folha (b-roll)
+echo 10 = gerar por IA (fal.ai) as imagens do insercao.json que faltam
 set /p ACAO=Acao: 
 if "%ACAO%"=="8" (
   node orquestrador\cli.js juntar "projetos\%PROJ%"
   pause
   goto :eof
 )
+if "%ACAO%"=="10" goto :imagens
 if "%ACAO%"=="9" (
   node orquestrador\cli.js broll "projetos\%PROJ%"
   pause
@@ -59,3 +61,20 @@ if "%ACAO%"=="5" node orquestrador\cli.js render "projetos\%PROJ%" "%SAIDA%" --r
 if "%ACAO%"=="6" node orquestrador\cli.js render-remoto "projetos\%PROJ%" "%SAIDA%"
 if "%ACAO%"=="7" node orquestrador\cli.js render-remoto "projetos\%PROJ%" "%SAIDA%" --rascunho
 pause
+goto :eof
+
+:imagens
+node orquestrador\cli.js imagens "projetos\%PROJ%"
+if errorlevel 1 (
+  pause
+  goto :eof
+)
+echo.
+set "OPC=1"
+set /p OPC=Quantas opcoes por imagem? (Enter = 1; ate 4, custa N vezes): 
+set "OK="
+set /p OK=Gerar agora? (S/N): 
+if /i not "%OK%"=="S" goto :eof
+node orquestrador\cli.js imagens "projetos\%PROJ%" --sim --opcoes %OPC%
+pause
+goto :eof

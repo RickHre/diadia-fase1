@@ -333,3 +333,62 @@ test('título do canal: digitado na 1ª cena (depois do gancho, som "digitar" po
   assert.doesNotMatch(compilarSaida(outra, perfil2), /id="ctit-cur"/);
   assert.equal(montarPlano({ ...f, titulo: false }, words, perfil2, { duracaoVideo: 69.5 }).plano.saidas[0].titulo, null);
 });
+
+// ---------- imagens por IA (fal.ai): sem rede, com fetch falso ----------
+import { planoDeImagens, montarPrompt, tamanhoDoFormato, custoEstimado, gerarNoFal, lerChave } from '../lib/imagens.js';
+import os from 'node:os';
+import path from 'node:path';
+
+test('imagens: só as que faltam, prompt com estilo e personagem citado, custo por megapixel', () => {
+  const ins = { formato_imagem: '1:1 centralizada', personagens: { 'Noé': 'old man, long white beard' }, insercoes: [
+    { nome_arquivo: '01-chuva.jpg', descricao: 'Chuva forte' },
+    { nome_arquivo: '02-noe-ora.png', descricao: 'Noé orando no convés', texto: 'Noé orou' },
+    { nome_arquivo: '03-sem.jpg', texto: '' } ] };
+  const p = planoDeImagens(ins, [{ nome: '01-chuva.jpg' }], { estilo: 'oil painting', lado: 1408, modelo: 'dev' });
+  assert.deepEqual(p.existem, ['01-chuva.jpg']);
+  assert.deepEqual(p.faltam.map(f => f.arquivo), ['02-noe-ora.jpg']);           // sempre .jpg
+  assert.deepEqual(p.semDescricao, ['03-sem.jpg']);
+  assert.match(p.faltam[0].prompt, /^Noé orando no convés\. Noé: old man, long white beard\. oil painting\. .*no text/);
+  assert.deepEqual(p.tamanho, { width: 1408, height: 1408 });
+  assert.equal(custoEstimado(p), 0.05);                                         // 1,98 MP arredonda para 2 × 0,025
+  assert.equal(custoEstimado(p, 3), 0.15);
+  assert.deepEqual(tamanhoDoFormato('16:9'), { width: 1872, height: 1056 });
+  assert.equal(montarPrompt({ descricao: 'Arca' }, {}, {}).includes('Noé'), false);
+  assert.throws(() => planoDeImagens(ins, [], { modelo: 'xyz' }), /desconhecido/);
+});
+
+test('imagens: chamada ao fal (corpo, chave no cabeçalho, erros) e leitura da chave do .env', async () => {
+  let pedido;
+  const ok = async (url, o) => { pedido = { url, ...o }; return { ok: true, status: 200, text: async () => JSON.stringify({ images: [{ url: 'https://v3.fal.media/x.jpg' }], seed: 42, has_nsfw_concepts: [false] }) }; };
+  const r = await gerarNoFal({ modelo: { id: 'fal-ai/flux/dev', passos: 28 }, prompt: 'p', tamanho: { width: 16, height: 16 }, chave: 'K', fetch: ok });
+  assert.equal(pedido.url, 'https://fal.run/fal-ai/flux/dev');
+  assert.equal(pedido.headers.Authorization, 'Key K');
+  assert.deepEqual(JSON.parse(pedido.body), { prompt: 'p', image_size: { width: 16, height: 16 }, num_images: 1, output_format: 'jpeg', num_inference_steps: 28 });
+  assert.deepEqual(r, { urls: ['https://v3.fal.media/x.jpg'], seed: 42, nsfw: [false] });
+  const negado = async () => ({ ok: false, status: 401, text: async () => '{"detail":"Unauthorized"}' });
+  await assert.rejects(gerarNoFal({ modelo: { id: 'm' }, prompt: 'p', tamanho: {}, chave: 'K', fetch: negado }), /recusou a chave/);
+  assert.equal(lerChave('# x\nFAL_KEY = "abc:123"\n', {}), 'abc:123');
+  assert.equal(lerChave('FAL_KEY=\n', {}), null);
+  assert.equal(lerChave('', { FAL_KEY: 'env' }), 'env');
+});
+
+test('imagens: comando gera na pasta imagens/cenaN e registra prompt e seed; sem --sim não gera', async () => {
+  const { gerarImagens } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'img-')), cena = path.join(raiz, 'cena1');
+  fs.mkdirSync(cena);
+  fs.writeFileSync(path.join(cena, 'insercao.json'), JSON.stringify({ formato_imagem: '1:1', insercoes: [{ nome_arquivo: '01-a.jpg', descricao: 'Arca' }] }));
+  const fetch = async (url) => url.startsWith('https://fal.run/')
+    ? { ok: true, status: 200, text: async () => JSON.stringify({ images: [{ url: 'https://v3.fal.media/a.jpg' }], seed: 7 }) }
+    : { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([255, 216, 255]).buffer };
+  const log = () => {};
+  process.env.FAL_KEY = 'teste';
+  try {
+    assert.equal((await gerarImagens(cena, { log, fetch })).gerados.length, 0);
+    assert.equal(fs.existsSync(path.join(raiz, 'imagens', 'cena1', '01-a.jpg')), false);
+    const r = await gerarImagens(cena, { sim: true, log, fetch });
+    assert.deepEqual(r.gerados, ['01-a.jpg']);
+    assert.equal(fs.readFileSync(path.join(raiz, 'imagens', 'cena1', '01-a.jpg')).length, 3);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(raiz, 'imagens', 'cena1', '_ia.json'), 'utf8'))['01-a.jpg'].seed, 7);
+    assert.equal((await gerarImagens(cena, { sim: true, log, fetch })).gerados.length, 0);   // já existe: não refaz
+  } finally { delete process.env.FAL_KEY; fs.rmSync(raiz, { recursive: true, force: true }); }
+});

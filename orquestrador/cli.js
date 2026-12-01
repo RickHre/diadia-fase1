@@ -9,6 +9,7 @@
 //   node orquestrador/cli.js render-remoto <pasta-do-projeto> <saida> [--rascunho]   (GitHub Actions; precisa do gh com login)
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
+//   node orquestrador/cli.js imagens <pasta-da-cena> [--sim] [--opcoes N] [--modelo schnell|dev|pro]   (gera por IA as imagens que faltam)
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -21,6 +22,7 @@ import { compilarSaida, nomeAsset } from './lib/compilar.js';
 import { clipsDaTrilha } from './lib/layout.js';
 import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
+import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels } from './lib/imagens.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const CANAL = process.env.FASE1_CANAL ? path.resolve(process.env.FASE1_CANAL) : path.join(AQUI, '..', 'canal');       // sons, trilhas e identidade do canal (iguais para todos os vídeos)
@@ -53,13 +55,65 @@ function escreverFolha(arq, folha) {
 }
 
 // insercao.json (tempos das imagens) -> eventos broll ancorados na fala, gravados na folha-mestre.json da cena.
+// Onde as imagens de uma cena podem estar (a mesma busca do b-roll e da geração por IA).
+const IMG = /\.(jpe?g|png|webp|gif|mp4|mov|webm)$/i;
+function candidatosDeImagem(base) {
+  const nomeCena = path.basename(base);
+  const pastas = [path.join(base, '..', 'imagens', nomeCena), path.join(base, '..', 'imagens'), path.join(base, '..', 'videos', nomeCena), path.join(base, '..', 'videos'), path.join(base, 'imagens'), base];
+  return pastas.flatMap(d => listar(d, IMG).map(nome => ({ nome, rel: path.relative(base, path.join(d, nome)).split(path.sep).join('/') })));
+}
+
+// Gera por IA (fal.ai) as imagens do insercao.json que ainda não existem. Sem --sim só mostra o que faria e quanto custa.
+// Vídeo em cenas: grava em <video>/imagens/cenaN; projeto avulso: em <projeto>/imagens. --opcoes N: N versões em _opcoes/ para escolher.
+export async function gerarImagens(cena, { sim = false, opcoes = 1, modelo, log = console.log, fetch } = {}) {
+  const base = path.resolve(cena), nomeCena = path.basename(base);
+  const ins = lerJson(path.join(base, 'insercao.json'), 'o insercao.json');
+  const perfil = lerJson(path.join(AQUI, 'perfis', `${(fs.existsSync(path.join(base, 'folha-mestre.json')) && lerJson(path.join(base, 'folha-mestre.json'), 'a Folha Mestre').perfil) || 'diadia-v2'}.json`), 'o perfil');
+  // imagens.json (na pasta do vídeo ou do projeto) ajusta o estilo e descreve os personagens deste vídeo
+  const extra = [path.join(base, '..', 'imagens.json'), path.join(base, 'imagens.json')].filter(f => /^cena\d+$/i.test(nomeCena) || !f.includes('..'))
+    .filter(f => fs.existsSync(f)).map(f => lerJson(f, 'o imagens.json'));
+  const cfg = extra.reduce((c, e) => ({ ...c, ...e, personagens: { ...c.personagens, ...e.personagens } }), { ...(perfil.imagens ?? {}) });
+  const plano = planoDeImagens(ins, candidatosDeImagem(base), cfg, modelo);
+  const destino = /^cena\d+$/i.test(nomeCena) ? path.join(base, '..', 'imagens', nomeCena) : path.join(base, 'imagens');
+  opcoes = Math.max(1, Math.min(4, Number(opcoes) || 1));
+  const { width, height } = plano.tamanho, custo = custoEstimado(plano, opcoes);
+  log(`Imagens de ${nomeCena}: ${plano.existem.length} já existem, ${plano.faltam.length} faltam.`);
+  for (const a of plano.semDescricao) log(`  ! ${a}: sem "descricao" no insercao.json; pulei.`);
+  if (!plano.faltam.length) return { gerados: [] };
+  log(`Modelo: ${plano.modelo.nome} · ${width}×${height} (${megapixels(plano.tamanho)} MP) · ${opcoes > 1 ? `${opcoes} opções cada · ` : ''}custo estimado US$ ${custo.toFixed(3)}`);
+  for (const f of plano.faltam) log(`  - ${f.arquivo}`);
+  if (!sim) { log('\nNada foi gerado. Para gerar, rode de novo com --sim.'); return { gerados: [], plano }; }
+  const chave = lerChave(fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileSync(path.join(AQUI, '..', '.env'), 'utf8') : '');
+  if (!chave) throw new Error('Falta a chave do fal.ai: crie o arquivo fase1\\.env com a linha FAL_KEY=sua-chave (veja .env.exemplo).');
+  const pasta = opcoes > 1 ? path.join(destino, '_opcoes') : destino;
+  fs.mkdirSync(pasta, { recursive: true });
+  const arqLog = path.join(destino, '_ia.json'), registro = fs.existsSync(arqLog) ? lerJson(arqLog, 'o _ia.json') : {};
+  const gerados = [];
+  for (const [k, f] of plano.faltam.entries()) {
+    const r = await gerarNoFal({ modelo: plano.modelo, prompt: f.prompt, tamanho: plano.tamanho, n: opcoes, chave, fetch });
+    const stem = f.arquivo.replace(/\.[^.]+$/, '');
+    const nomes = r.urls.map((u, i) => opcoes > 1 ? `${stem}-opcao${i + 1}.jpg` : f.arquivo);
+    for (const [i, u] of r.urls.entries()) {
+      const img = await (fetch ?? globalThis.fetch)(u);
+      if (!img.ok) throw new Error(`Não consegui baixar a imagem gerada (HTTP ${img.status}).`);
+      fs.writeFileSync(path.join(pasta, nomes[i]), Buffer.from(await img.arrayBuffer()));
+      if (r.nsfw[i]) log(`  ! ${nomes[i]}: o filtro de segurança do fal bloqueou (imagem preta). Mude a descrição e gere de novo.`);
+    }
+    registro[f.arquivo] = { modelo: plano.modelo.id, prompt: f.prompt, seed: r.seed, tamanho: `${width}x${height}`, opcoes, data: new Date().toISOString() };
+    fs.writeFileSync(arqLog, JSON.stringify(registro, null, 2), 'utf8');
+    gerados.push(...nomes);
+    log(`  ✓ (${k + 1}/${plano.faltam.length}) ${nomes.join(', ')}`);
+  }
+  log(`\n${gerados.length} imagem(ns) em ${pasta}`);
+  log(opcoes > 1 ? 'Escolha a melhor de cada e copie para a pasta de cima com o nome original (sem "-opcaoN").' : 'Confira as imagens; para refazer uma, apague o arquivo e rode de novo.');
+  return { gerados, plano };
+}
+
 export function importarBroll(cena, { log = console.log } = {}) {
   const base = path.resolve(cena), arqFolha = path.join(base, 'folha-mestre.json');
   const folha = lerJson(arqFolha, 'a Folha Mestre'), ins = lerJson(path.join(base, 'insercao.json'), 'o insercao.json');
   const words = palavrasDaTranscricao(lerJson(path.join(base, folha.fonte.transcricao), 'a transcrição'));
-  const IMG = /\.(jpe?g|png|webp|gif|mp4|mov|webm)$/i, nomeCena = path.basename(base);
-  const pastas = [path.join(base, '..', 'imagens', nomeCena), path.join(base, '..', 'imagens'), path.join(base, '..', 'videos', nomeCena), path.join(base, '..', 'videos'), path.join(base, 'imagens'), base];
-  const candidatos = pastas.flatMap(d => listar(d, IMG).map(nome => ({ nome, rel: path.relative(base, path.join(d, nome)).split(path.sep).join('/') })));
+  const candidatos = candidatosDeImagem(base);
   const r = importarInsercoes(folha, ins, words, candidatos);
   escreverFolha(arqFolha, r.folha);
   log(`B-roll: ${r.importados.length} imagem(ns) de insercao.json na folha de ${nomeCena}:`);
@@ -312,6 +366,12 @@ function juntarCenas(pasta, saida, rascunho) {
 async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
+  if (cmd === 'imagens' && projeto) {
+    const a = [saida, ...resto].filter(x => x != null), val = (f) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };
+    const r = await gerarImagens(projeto, { sim: a.includes('--sim'), opcoes: val('--opcoes'), modelo: val('--modelo') });
+    if (!a.includes('--sim') && !r.plano?.faltam.length) process.exitCode = 3;      // nada a gerar: o projeto.cmd não pergunta nada
+    return;
+  }
   if (['preview', 'aprovar', 'render', 'render-remoto', 'baixar'].includes(cmd) && !(saida ?? '').startsWith('--')) saida = path.basename(pastaSaida(projeto, saida));   // nome exato (aceita vazio com uma saída só)
   else if (['render', 'render-remoto'].includes(cmd)) { resto.unshift(saida); saida = path.basename(pastaSaida(projeto, '')); }
   if (cmd === 'preview') { const dir = pastaSaida(projeto, saida); await npx(['lint'], dir).catch(e => console.warn('Lint:', e.message)); return npx(['preview'], dir); }

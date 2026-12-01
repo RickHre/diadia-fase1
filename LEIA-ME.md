@@ -34,6 +34,19 @@ Depois: `projeto.cmd` → `6` (final) ou `7` (rascunho) numa saída **aprovada**
    (apague a execução na aba Actions depois).
 Nada de `projetos/` vai para o repositório (`.gitignore`).
 
+## 5. Imagens por IA (fal.ai, opcional)
+
+Gera as imagens do `insercao.json` que ainda não existem, a partir da `descricao` de cada inserção.
+
+1. Crie uma chave em fal.ai (Dashboard → Keys), copie `.env.exemplo` para `.env` (aqui na `fase1`) e cole a chave depois de `FAL_KEY=`. O `.env` nunca vai para o GitHub.
+2. `projeto.cmd` → cena (ex.: `arca-de-noe\cena1`) → `10`. Ele lista o que falta e o custo estimado, pergunta quantas opções por imagem e só gera se você responder `S`.
+3. As imagens vão para `imagens\cenaN` com o nome do `insercao.json` (com opções: `imagens\cenaN\_opcoes`, escolha uma e copie com o nome original). Prompt e seed de cada uma ficam em `_ia.json`.
+4. Para refazer uma imagem, apague o arquivo e rode de novo: só o que falta é gerado.
+
+Estilo e modelo: `"imagens"` no perfil (`modelo`: `schnell` rascunho barato, `dev` padrão, `pro` melhor; `estilo` em inglês). Por vídeo, um `imagens.json` na pasta do vídeo muda o `estilo` e descreve os `personagens` (ex.: `{"personagens": {"Noé": "elderly man, long white beard, beige linen robe"}}`); a descrição do personagem entra no prompt sempre que o nome aparece na inserção, para manter a mesma aparência.
+
+Linha de comando: `node orquestrador/cli.js imagens <cena> [--sim] [--opcoes N] [--modelo schnell|dev|pro]` (sem `--sim` só mostra o plano).
+
 ## Regras importantes
 - **Uma Folha Mestre por bloco** importado no Blueprint.
 - **Shorts** são saídas `9:16` com `de`/`ate` (frases da fala). O corte recomeça do zero e as imagens daquele trecho são recortadas para 9:16.
