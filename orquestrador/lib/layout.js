@@ -202,7 +202,7 @@ export function cssLayout(s, perfil) {
 .chip{display:inline-block;padding:${v ? '14px 30px' : '12px 30px'};border-radius:99px;background:${cartao};border:3px solid ${C.acento};font-weight:800;font-size:${px(v ? 58 : 54)};line-height:1.1;box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0}
 .lateral{z-index:25;pointer-events:none}
 .cartao{position:absolute;box-sizing:border-box;background:${cartao};border-radius:${px(v ? 32 : 28)};border-left:${px(v ? 10 : 8)} solid ${C.acento};box-shadow:0 12px 40px rgba(0,0,0,.5);padding:${v ? '28px 40px' : '26px 40px'}}
-.num,.cont{${v ? `left:50%;transform:translateX(-50%);top:${px(H * 0.17)}` : `right:${px(W * 0.06)};top:${px(H * 0.24)}`};min-width:${px(v ? 520 : 420)};text-align:center}
+.num,.cont{${v ? `left:50%;transform:translateX(-50%);top:${px(H * 0.47)}` : `right:${px(W * 0.06)};top:${px(H * 0.24)}`};min-width:${px(v ? 520 : 420)};text-align:center}
 .num-v{display:flex;align-items:baseline;justify-content:center;gap:12px;font-weight:800;font-size:${px(v ? 170 : 150)};line-height:1;color:${C.acento}}
 .num-u{font-size:.45em;color:${C.texto}}
 .num-r{margin-top:10px;font-weight:500;font-size:${px(v ? 42 : 38)};line-height:1.2;max-width:${px(v ? 760 : 520)}}

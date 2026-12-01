@@ -168,6 +168,20 @@ function cenaDoVideo(base) {
   return { antes: cenas.filter(x => x.n < n).reduce((t, x) => t + dur(x.d), 0), primeira: !cenas.some(x => x.n < n), ultima: !cenas.some(x => x.n > n), duracao: dur(m[0]) };
 }
 
+// Procura em projetos/ (até 2 níveis: projeto e projeto\cenaN) uma folha cuja lista de saídas tem esse id.
+function ondeEstaASaida(id, raiz) {
+  const achar = (dir, rel, nivel) => {
+    try { if ((JSON.parse(fs.readFileSync(path.join(dir, 'folha-mestre.json'), 'utf8')).saidas ?? []).some(s => s.id?.toLowerCase() === id.toLowerCase())) return rel; } catch {}
+    if (nivel >= 2) return null;
+    for (const d of fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : []) {
+      if (!d.isDirectory() || d.name.startsWith('.') || d.name === 'saida') continue;
+      const r = achar(path.join(dir, d.name), rel ? `${rel}\\${d.name}` : d.name, nivel + 1); if (r) return r;
+    }
+    return null;
+  };
+  return achar(raiz, '', 0);
+}
+
 function pastaSaida(projeto, saida) {
   const base = path.resolve(projeto ?? ''), raiz = path.join(base, 'saida');
   const geradas = fs.existsSync(raiz) ? fs.readdirSync(raiz).filter(d => fs.existsSync(path.join(raiz, d, 'index.html'))) : [];
@@ -179,7 +193,11 @@ function pastaSaida(projeto, saida) {
   const cenas = fs.existsSync(base) ? fs.readdirSync(base).filter(d => /^cena\d+$/i.test(d)) : [];
   if (cenas.length && !fs.existsSync(path.join(base, 'folha-mestre.json')))
     throw new Error(`${path.basename(base)} é um vídeo em cenas: indique a cena (ex.: ${path.basename(base)}\\${cenas[0]}).`);
-  if (!fs.existsSync(base)) throw new Error(`Pasta ${base} não existe.`);
+  if (!fs.existsSync(base)) {
+    const dono = ondeEstaASaida(path.basename(base), path.dirname(base));
+    throw new Error(dono ? `"${path.basename(base)}" é uma saída, não um projeto: em "Nome do projeto" digite ${dono} e depois, em "Nome da saída", ${path.basename(base)}.`
+      : `Pasta ${base} não existe.`);
+  }
   if (!geradas.length) throw new Error(`Nada gerado ainda em ${path.basename(base)}. Rode "gerar" (opção 1) primeiro.`);
   throw new Error(`Saída "${saida}" não existe em ${path.basename(base)}. Saídas geradas: ${geradas.join(', ')}.`);
 }
