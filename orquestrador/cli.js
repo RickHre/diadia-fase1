@@ -258,11 +258,22 @@ async function renderRemoto(projeto, saida, rascunho) {
     try { gh(['release', 'delete', tag, '--yes']); console.log('Release rascunho apagado.'); }
     catch (e) { console.warn(`ATENÇÃO: apague o release ${tag} à mão (${e.message})`); }
     if (runId && baixou) {                       // execução apagada = some o artifact (MP4) e o log; em falha, o log fica para diagnóstico
-      try { gh(['run', 'delete', String(runId)]); console.log('Execução e artifact apagados do GitHub.'); }
-      catch (e) { console.warn(`ATENÇÃO: apague a execução ${runId} à mão (${e.message})`); }
+      apagarDoGithub(runId);
     }
     fs.rmSync(pasta, { recursive: true, force: true });
   }
+}
+
+// Apaga o MP4 (artifact) e a execução. O artifact é apagado ANTES e à parte: apagar a execução não leva o artifact junto,
+// e num repositório público ele ficaria baixável por qualquer pessoa logada até expirar.
+function apagarDoGithub(runId) {
+  try {
+    const ids = gh(['api', `repos/{owner}/{repo}/actions/runs/${runId}/artifacts`, '-q', '.artifacts[].id']).split(/\s+/).filter(Boolean);
+    for (const id of ids) gh(['api', '-X', 'DELETE', `repos/{owner}/{repo}/actions/artifacts/${id}`]);
+    console.log(`Artifact apagado do GitHub (${ids.length}).`);
+  } catch (e) { console.warn(`ATENÇÃO: apague o artifact da execução ${runId} à mão, na aba Actions (${e.message})`); }
+  try { gh(['run', 'delete', String(runId)]); console.log('Execução apagada do GitHub.'); }
+  catch (e) { console.warn(`ATENÇÃO: apague a execução ${runId} à mão (${e.message})`); }
 }
 
 // Baixa o MP4 do artifact numa pasta temporária e põe no lugar: um render anterior com o mesmo nome vira "<nome>-anterior.mp4"
@@ -312,7 +323,7 @@ async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'baixar' && resto[0]) {                               // recupera o MP4 de um render remoto que terminou mas não baixou
     baixarRender(resto[0], saida, path.join(path.resolve(projeto), 'renders'));
     console.log(`MP4 em ${path.join(path.resolve(projeto), 'renders')}`);
-    try { gh(['run', 'delete', String(resto[0])]); console.log('Execução e artifact apagados do GitHub.'); } catch (e) { console.warn(`Apague a execução ${resto[0]} à mão (${e.message})`); }
+    apagarDoGithub(resto[0]);
     return;
   }
   if (cmd === 'juntar') return juntarCenas(projeto, saida && !saida.startsWith('--') ? saida : 'completo', [saida, ...resto].includes('--rascunho'));
