@@ -23,6 +23,11 @@ on:
         default: final
         type: choice
         options: [final, rascunho]
+      release_id:
+        description: Id numérico do release (o GitHub não lista mais rascunhos em /releases)
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write          # necessário para enxergar releases em rascunho
@@ -36,6 +41,7 @@ jobs:
       TAG: ${{ inputs.release }}
       SAIDA: ${{ inputs.saida }}
       QUALIDADE: ${{ inputs.qualidade }}
+      RELEASE_ID: ${{ inputs.release_id }}
       HYPERFRAMES_VERSION: 0.10.1      # a mesma versão do preview local
     steps:
       - uses: actions/checkout@v5
@@ -48,16 +54,23 @@ jobs:
         run: |
           [[ "$SAIDA" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || { echo "::error::saida inválida: $SAIDA"; exit 1; }
           [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::release inválido: $TAG"; exit 1; }
+          [[ -z "$RELEASE_ID" || "$RELEASE_ID" =~ ^[0-9]+$ ]] || { echo "::error::release_id inválido: $RELEASE_ID"; exit 1; }
 
       - name: FFmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
       - name: Baixar o pacote do release rascunho
         run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
-                 --jq '.[] | select(.tag_name == $ENV.TAG) | .assets[] | select(.name | endswith(".tar")) | .id' | head -n1)
-          [ -n "$id" ] || { echo "::error::pacote .tar não encontrado no release $TAG"; exit 1; }
-          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > pacote.tar
+          # rascunhos não aparecem mais na listagem /releases: busca pelo id do release (conferindo a tag) ou pelo gh
+          id=""
+          if [ -n "$RELEASE_ID" ]; then
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"                    --jq 'select(.tag_name == $ENV.TAG) | .assets[] | select(.name | endswith(".tar")) | .id' | head -n1)
+          fi
+          if [ -n "$id" ]; then
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > pacote.tar
+          else
+            gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "*.tar" -O pacote.tar               || { echo "::error::pacote .tar não encontrado no release $TAG"; exit 1; }
+          fi
           mkdir -p "job/saida/$SAIDA"
           tar -xf pacote.tar -C "job/saida/$SAIDA"
           ls -la "job/saida/$SAIDA" "job/saida/$SAIDA/assets"

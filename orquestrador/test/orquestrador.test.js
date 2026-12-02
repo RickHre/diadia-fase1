@@ -495,6 +495,16 @@ test('insercoes: âncora pelo começo do trecho do script, limitada a N segundos
   assert.equal(trechoPelaFrase(w, 'nada disso aparece'), null);
 });
 
+test('insercoes: do script, fora da ordem da fala, entram pela ordem do tempo (sem falsa sobreposição)', async () => {
+  const { importarInsercoes } = await import('../lib/insercoes.js');
+  const w = 'no começo Abrão viu as estrelas e depois Deus passou sozinho entre os pedaços'.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.9 }));
+  const ins = { insercoes: [{ nome_arquivo: '02-pedacos.jpg', onde: 'Deus passou sozinho', duracao: 3 }, { nome_arquivo: '01-estrelas.jpg', onde: 'Abrão viu as estrelas', duracao: 3 }] };
+  const cands = [{ nome: '01-estrelas.jpg', rel: 'a/01-estrelas.jpg' }, { nome: '02-pedacos.jpg', rel: 'a/02-pedacos.jpg' }];
+  const r = importarInsercoes({ eventos: [] }, ins, w, cands);
+  assert.deepEqual(r.avisos, []);
+  assert.deepEqual(r.importados.map(b => [b.id, b.asset]), [['br1', 'br-estrelas'], ['br2', 'br-pedacos']]);
+});
+
 test('whisper: chunks com timestamp viram palavras; nomes próprios do script viram dica', async () => {
   const { palavrasDoWhisper, nomesDoScript } = await import('../lib/whisper.js');
   assert.deepEqual(palavrasDoWhisper({ chunks: [{ timestamp: [0.5, 0.9], text: ' Abrão' }, { timestamp: [1, null], text: 'creu' }, { timestamp: [2, 2.4], text: ' ' }] }),
@@ -530,6 +540,19 @@ test('corretor: grafia e pontuação do script com o tempo do Whisper; palavra n
   assert.equal(r.relatorio.faltando.length, 1);
   assert.equal(r.relatorio.extras.length, 1);
   assert.deepEqual(r.relatorio.corrigidas, ['"abraao" → ""Abrão"']);                              // "justica"/"justiça." é igual sem acento e pontuação
+});
+
+test('corretor: pedaços do Whisper (-se, versículo falado) juntam na palavra do script; fim não ouvido ganha tempo', async () => {
+  const { corrigirComScript } = await import('../lib/corretor.js');
+  const p = (s) => s.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.8 }));
+  let r = corrigirComScript(p('Coloque -se no lugar em Salmos 62, 8. a Bíblia e Tiago 1, de 3 a 4, nos lembra'),
+    'Coloque-se no lugar em Salmos 62:8, a Bíblia e Tiago 1:3-4 nos lembra');
+  assert.equal(r.words.map(w => w.text).join(' '), 'Coloque-se no lugar em Salmos 62:8, a Bíblia e Tiago 1:3-4 nos lembra');
+  assert.deepEqual(r.words[0], { text: 'Coloque-se', start: 0, end: 1.8 });
+  assert.deepEqual(r.words[10], { text: '1:3-4', start: 12, end: 16.8 });
+  assert.equal(r.relatorio.extras.length, 0);
+  r = corrigirComScript(p('mais peso do que'), 'mais peso do que você está vendo', { fim: 4.5 });
+  assert.deepEqual(r.words.slice(4).map(w => [w.start, w.end]), [[3.8, 4.033], [4.033, 4.267], [4.267, 4.5]]);
 });
 
 test('preparar: base -> projetos/<nome> com cenas, fala, insercao, folha e vídeo movido; base vazia', async () => {

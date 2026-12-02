@@ -10,7 +10,7 @@
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
 //   node orquestrador/cli.js preparar [<pasta-base>] [nome]                          (base/script.txt + cenaN.mp4 -> projetos/<nome>)
-//   node orquestrador/cli.js transcrever <video|cena> [--refazer]                  (Whisper do fal + corretor pelo script)
+//   node orquestrador/cli.js transcrever <video|cena> [--refazer|--corrigir]       (Whisper do fal + corretor pelo script)
 //   node orquestrador/cli.js revisao <video> [--shorts]                            (rascunhos no GitHub, sem aprovação, juntados)
 //   node orquestrador/cli.js aprovar-tudo <video> [--shorts]                       (VOCÊ aprova tudo depois de revisar)
 //   node orquestrador/cli.js finalizar <video> [--shorts]                          (render final das aprovadas + juntar + apaga rascunhos)
@@ -134,7 +134,7 @@ export function importarBroll(cena, { log = console.log } = {}) {
   const candidatos = candidatosDeImagem(base);
   const r = importarInsercoes(folha, ins, words, candidatos);
   escreverFolha(arqFolha, r.folha);
-  log(`B-roll: ${r.importados.length} imagem(ns) de insercao.json na folha de ${nomeCena}:`);
+  log(`B-roll: ${r.importados.length} imagem(ns) de insercao.json na folha de ${path.basename(base)}:`);
   for (const b of r.importados) log(`  ${b.id.padEnd(5)} ${fmt(b.inicio)} → ${fmt(b.fim)}  ${b.asset}`);
   for (const a of r.avisos) log('  ! ' + a);
   return r;
@@ -312,7 +312,8 @@ async function renderRemoto(projeto, saida, rascunho) {
   let runId = null, baixou = false;
   try {
     gh(['release', 'create', tag, pacote, '--draft', '--title', `render ${saida} (temporário)`, '--notes', 'Pacote temporário do render remoto. Apagado automaticamente.']);
-    gh(['workflow', 'run', 'render.yml', '-f', `release=${tag}`, '-f', `saida=${saida}`, '-f', `qualidade=${rascunho ? 'rascunho' : 'final'}`]);
+    const releaseId = JSON.parse(gh(['release', 'view', tag, '--json', 'databaseId'])).databaseId;   // o workflow busca o rascunho pelo id
+    gh(['workflow', 'run', 'render.yml', '-f', `release=${tag}`, '-f', `release_id=${releaseId}`, '-f', `saida=${saida}`, '-f', `qualidade=${rascunho ? 'rascunho' : 'final'}`]);
     for (let k = 0; k < 30 && !runId; k++) {
       await esperar(4000);
       const lista = JSON.parse(gh(['run', 'list', '--workflow', 'render.yml', '--limit', '10', '--json', 'databaseId,displayTitle']) || '[]');
@@ -468,42 +469,54 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
 }
 
 // transcrever: Whisper do fal (tempo por palavra) + corretor pelo fala.txt do script. Aceita uma cena ou o vídeo (todas as cenas).
-export async function transcrever(alvo, { refazer = false, log = console.log, fetch } = {}) {
+export async function transcrever(alvo, { refazer = false, corrigir = false, log = console.log, fetch } = {}) {
   const b = path.resolve(alvo), cenas = /^cena\d+$/i.test(path.basename(b)) ? [b] : cenasDe(b);
   if (!cenas.length) throw new Error(`Nenhuma cena em ${b}.`);
-  const chave = lerChave(lerEnv());
-  if (!chave) throw new Error('Falta a chave do fal.ai (FAL_KEY no arquivo .env).');
+  const chave = corrigir ? null : lerChave(lerEnv());
+  if (!corrigir && !chave) throw new Error('Falta a chave do fal.ai (FAL_KEY no arquivo .env).');
   for (const c of cenas) {
     const nomeC = path.basename(c), arq = path.join(c, 'transcricao.json');
-    if (fs.existsSync(arq) && !refazer) { log(`${nomeC}: já tem transcricao.json (use --refazer para refazer).`); continue; }
+    const fala = fs.existsSync(path.join(c, 'fala.txt')) ? fs.readFileSync(path.join(c, 'fala.txt'), 'utf8') : null;
+    const fim = fs.existsSync(path.join(c, 'avatar.mp4')) ? duracaoPorFfprobe(path.join(c, 'avatar.mp4')) : null;
+    if (corrigir) {                                     // só refaz a correção pelo script, com o Whisper já salvo (sem custo)
+      const bruto = path.join(c, 'transcricao-whisper.json');
+      if (!fs.existsSync(bruto)) { log(`${nomeC}: sem transcricao-whisper.json; pulei.`); continue; }
+      gravarTranscricao(c, JSON.parse(fs.readFileSync(bruto, 'utf8')).words, fala, fim, log);
+      continue;
+    }
+    if (fs.existsSync(arq) && !refazer) { log(`${nomeC}: já tem transcricao.json (use --refazer para refazer ou --corrigir para só corrigir de novo).`); continue; }
     if (!fs.existsSync(path.join(c, 'avatar.mp4'))) { log(`${nomeC}: sem avatar.mp4; pulei.`); continue; }
     const audio = path.join(c, '.audio.mp3');
     const x = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(c, 'avatar.mp4'), '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audio], { encoding: 'utf8' });
     if (x.status !== 0) throw new Error(`ffmpeg não extraiu o áudio de ${nomeC}: ${x.stderr}`);
-    const fala = fs.existsSync(path.join(c, 'fala.txt')) ? fs.readFileSync(path.join(c, 'fala.txt'), 'utf8') : null;
     let up;
     try {
       log(`${nomeC}: enviando o áudio (${(fs.statSync(audio).size / 1e6).toFixed(1)} MB) e transcrevendo...`);
       up = await subirNoFal(fs.readFileSync(audio), `${tagDoVideo(path.basename(path.dirname(c)))}-${nomeC}.mp3`, 'audio/mpeg', { chave, fetch });
       const bruta = await transcreverNoFal(up.url, { chave, dica: nomesDoScript(fala), fetch });
       fs.writeFileSync(path.join(c, 'transcricao-whisper.json'), JSON.stringify({ words: bruta }), 'utf8');
-      let words = bruta, linhas = [`Transcrição ${nomeC}: ${bruta.length} palavras do Whisper (fal-ai/whisper).`];
-      if (fala) {
-        const r = corrigirComScript(bruta, fala), R = r.relatorio;
-        words = r.words;
-        linhas.push(`Corrigida pelo script: ${(R.taxa * 100).toFixed(0)}% iguais · ${R.corrigidas.length} grafias corrigidas · ${R.faltando.length} palavras do script inseridas · ${R.extras.length} faladas fora do script.`);
-        if (R.corrigidas.length) linhas.push('', 'GRAFIA CORRIGIDA:', ...R.corrigidas.map(t => '  ' + t));
-        if (R.faltando.length) linhas.push('', 'NO SCRIPT, NÃO OUVIDAS (inseridas com o tempo da vizinha):', ...R.faltando.map(t => '  ' + t));
-        if (R.extras.length) linhas.push('', 'FALADAS FORA DO SCRIPT (mantidas):', ...R.extras.map(t => '  ' + t));
-      } else linhas.push('Sem fala.txt: transcrição sem correção.');
-      fs.writeFileSync(arq, JSON.stringify({ words }), 'utf8');
-      fs.writeFileSync(path.join(c, 'relatorio-transcricao.txt'), linhas.join('\n') + '\n', 'utf8');
-      log('  ' + linhas.slice(0, 2).join('\n  '));
+      gravarTranscricao(c, bruta, fala, fim, log);
     } finally {
       fs.rmSync(audio, { force: true });
       if (up?.enviado && !(await apagarDoFal(up.url, { chave, fetch }))) log(`  ! não consegui apagar o áudio do fal (${up.url}); ele expira sozinho conforme a configuração da sua conta.`);
     }
   }
+}
+
+function gravarTranscricao(c, bruta, fala, fim, log) {
+  const nomeC = path.basename(c);
+  let words = bruta, linhas = [`Transcrição ${nomeC}: ${bruta.length} palavras do Whisper (fal-ai/whisper).`];
+  if (fala) {
+    const r = corrigirComScript(bruta, fala, { fim }), R = r.relatorio;
+    words = r.words;
+    linhas.push(`Corrigida pelo script: ${(R.taxa * 100).toFixed(0)}% iguais · ${R.corrigidas.length} grafias corrigidas · ${R.faltando.length} palavras do script inseridas · ${R.extras.length} faladas fora do script.`);
+    if (R.corrigidas.length) linhas.push('', 'GRAFIA CORRIGIDA:', ...R.corrigidas.map(t => '  ' + t));
+    if (R.faltando.length) linhas.push('', 'NO SCRIPT, NÃO OUVIDAS (inseridas com o tempo da vizinha):', ...R.faltando.map(t => '  ' + t));
+    if (R.extras.length) linhas.push('', 'FALADAS FORA DO SCRIPT (mantidas):', ...R.extras.map(t => '  ' + t));
+  } else linhas.push('Sem fala.txt: transcrição sem correção.');
+  fs.writeFileSync(path.join(c, 'transcricao.json'), JSON.stringify({ words }), 'utf8');
+  fs.writeFileSync(path.join(c, 'relatorio-transcricao.txt'), linhas.join('\n') + '\n', 'utf8');
+  log('  ' + linhas.slice(0, 2).join('\n  '));
 }
 
 // Várias execuções do próprio cli em paralelo (renders no GitHub); cada uma com seu log em <video>/.logs.
@@ -565,7 +578,7 @@ async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
   if (cmd === 'preparar') { preparar(projeto || path.join(AQUI, '..', 'base'), saida); return; }
-  if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer') });
+  if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir') });
   if (cmd === 'revisao' && projeto) return revisao(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'aprovar-tudo' && projeto) return aprovarTudo(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'finalizar' && projeto) return finalizar(projeto, [saida, ...resto].includes('--shorts'));

@@ -26,7 +26,10 @@ export function palavrasDoScript(texto) {
   return out;
 }
 
-export function corrigirComScript(words, scriptTexto) {
+const CONECTOR = new Set(['de', 'a', 'ao', 'e', 'ate', 'versiculo', 'versiculos', 'capitulo']);
+
+// opcoes.fim: duração do áudio (s), limite para as palavras do fim que o Whisper não ouviu.
+export function corrigirComScript(words, scriptTexto, opcoes = {}) {
   const S = palavrasDoScript(scriptTexto), W = words.map(w => ({ ...w, k: norm(w.text) }));
   const n = W.length, m = S.length, INS = 1, DEL = 1;
   const custo = (w, s) => w.k === s.k ? 0 : parecida(w.k, s.k) >= 0.6 ? 0.5 : 1.6;
@@ -44,6 +47,24 @@ export function corrigirComScript(words, scriptTexto) {
     if (t === 0) { passos.push({ w: W[--i], s: S[--j] }); } else if (t === 1) { passos.push({ w: W[--i] }); } else { passos.push({ s: S[--j] }); }
   }
   passos.reverse();
+
+  // Pedaços que o Whisper separou de uma palavra do script viram parte dela (tempo somado), não palavra extra:
+  //  - sufixo com hífen: "Coloque" + "-se" → "Coloque-se";
+  //  - referência bíblica: "62," + "8." → "62:8,"  ·  "1," "de" "3" "a" "4," → "1:3-4" (números e conectores colados ao versículo).
+  const temDigito = (s) => /\d/.test(s.text);
+  const fragmento = (w, s, run) => (/^-/.test(w.text) && norm(s.text).endsWith(w.k))
+    || (temDigito(s) && (/^\d+$/.test(w.k) || (CONECTOR.has(w.k) && run.some(r => /^\d+$/.test(r.k)))));
+  for (let k = 0; k < passos.length; k++) {
+    if (!(passos[k].w && !passos[k].s)) continue;
+    let a = k; while (a < passos.length && passos[a].w && !passos[a].s) a++;
+    const run = passos.slice(k, a).map(x => x.w);
+    const par = [passos[k - 1], passos[a]].find(x => x?.w && x.s && x.w.k !== x.s.k && run.every(w => fragmento(w, x.s, run)));
+    if (par) {
+      const ts = [par.w, ...run];
+      par.w = { ...par.w, start: Math.min(...ts.map(w => w.start)), end: Math.max(...ts.map(w => w.end)) };
+      passos.splice(k, a - k); k--;
+    } else k = a - 1;
+  }
 
   const out = [], rel = { iguais: 0, corrigidas: [], faltando: [], extras: [] };
   const ctx = (k) => passos.slice(Math.max(0, k - 3), k + 4).map(x => (x.s ?? x.w).text).join(' ');
@@ -66,8 +87,10 @@ export function corrigirComScript(words, scriptTexto) {
     const ant = out[k - 1], prox = out[a], qtd = a - k;
     const base = ant ?? prox;
     if (!base) break;
-    const ini = ant ? (ant.start + ant.end) / 2 : prox.start, fim = ant ? ant.end : (prox.start + prox.end) / 2;
-    if (ant) ant.end = ini; else prox.start = fim;
+    let ini = ant ? (ant.start + ant.end) / 2 : prox.start, fim = ant ? ant.end : (prox.start + prox.end) / 2;
+    // no fim da fala (o Whisper às vezes para antes): ~0,4 s por palavra depois da última ouvida, sem passar do fim do áudio
+    if (ant && !prox) { ini = ant.end; fim = ant.end + 0.4 * qtd; if (opcoes.fim != null) fim = Math.max(ini + 0.05 * qtd, Math.min(fim, opcoes.fim)); }
+    else if (ant) ant.end = ini; else prox.start = fim;
     for (let q = 0; q < qtd; q++) { const t0 = ini + (fim - ini) * q / qtd; out[k + q].start = Math.round(t0 * 1000) / 1000; out[k + q].end = Math.round((ini + (fim - ini) * (q + 1) / qtd) * 1000) / 1000; }
     k = a - 1;
   }

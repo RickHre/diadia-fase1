@@ -88,6 +88,7 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
   });
   // Dois b-rolls não podem se sobrepor: corta o anterior onde o próximo começa. Colados = corte seco entre eles (sem piscar o avatar).
   const final = [];
+  eventos.sort((a, b) => a.inicio - b.inicio);                 // pela fala (as do script não têm "inicio" no insercao.json)
   eventos.forEach((e, k) => {
     const ant = final[final.length - 1];
     if (ant && e.inicio < ant.fim - 0.01) { avisos.push(`${ant.asset} e ${e.asset} se sobrepõem; mantive só a primeira inserção nesse trecho.`); return; }
