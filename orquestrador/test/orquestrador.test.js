@@ -429,3 +429,126 @@ test('acervo: vídeo juntado, shorts, avatares e receita; sem saida/, rascunhos 
     assert.equal(tagDoVideo('Arca de Noé'), 'arca-de-noe');
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
+
+// ---------- fluxo a partir da pasta base: script, transcrição (Whisper) e corretor ----------
+const SCRIPT_TESTE = `**Título Sugerido:** Teste de Fluxo
+
+### CENA 1: Abertura — A espera
+
+**Fala do Avatar:**
+Você já sentiu: que **Imagine a cena...** Abrão olhou para o céu... e contou as estrelas.
+
+### CENA 2: Final — O pacto
+
+**Fala do Avatar:**
+Deus passou sozinho entre os pedaços. Até o próximo vídeo!
+
+---
+
+### CENA 1 — A espera
+
+**7 — Abrao Estrelas**
+**Onde inserir:** Em \`Abrão olhou para o céu... e contou as estrelas\`
+**Descrição:** Abrão olhando o céu.
+
+Prompt:
+\`\`\`
+Cinematic image of ONE old man looking at stars, no text
+\`\`\`
+
+### CENA 2 — O pacto
+
+**8 — Tocha**
+**Onde inserir:** Em \`Deus passou sozinho entre os pedaços. Abrão não caminhou\`
+\`\`\`
+Fire torch passing between halves
+\`\`\`
+Negative: \`two people walking, crowd\`
+
+### Resumo para a pasta
+| \`07-abrao-estrelas.jpg\` | 1 | x |
+`;
+
+test('roteiro: cenas, fala limpa (":" vira vírgula, sem ** e `), imagens com onde/prompt/negative e nome da tabela', async () => {
+  const { lerRoteiro } = await import('../lib/roteiro.js');
+  const r = lerRoteiro(SCRIPT_TESTE);
+  assert.equal(r.titulo, 'Teste de Fluxo');
+  assert.deepEqual(r.cenas.map(c => c.n), [1, 2]);
+  assert.equal(r.cenas[0].fala, 'Você já sentiu, que Imagine a cena... Abrão olhou para o céu... e contou as estrelas.');
+  assert.deepEqual(r.cenas[0].imagens[0], { nome_arquivo: '07-abrao-estrelas.jpg', nome_sugestivo: 'Abrao Estrelas', numero: 7,
+    onde: 'Abrão olhou para o céu... e contou as estrelas', descricao: 'Abrão olhando o céu.', prompt_en: 'Cinematic image of ONE old man looking at stars, no text', negative: null });
+  assert.equal(r.cenas[1].imagens[0].nome_arquivo, '8-tocha.jpg');                       // fora da tabela: número + título
+  assert.equal(r.cenas[1].imagens[0].negative, 'two people walking, crowd');
+  assert.match(r.avisos.join('\n'), /8-tocha\.jpg: o trecho de "Onde inserir" não está igual/);   // "Abrão não caminhou" não está na fala
+});
+
+test('imagens: prompt_en do script vai como está, com o negative como "Avoid:"', async () => {
+  const { montarPrompt } = await import('../lib/imagens.js');
+  assert.equal(montarPrompt({ prompt_en: 'Fire torch, no text', negative: 'two people, crowd' }, {}, { estilo: 'oil painting' }), 'Fire torch, no text. Avoid: two people, crowd.');
+});
+
+test('insercoes: âncora pelo começo do trecho do script, limitada a N segundos', async () => {
+  const { trechoPelaFrase } = await import('../lib/insercoes.js');
+  const w = 'e então Deus passou sozinho entre os pedaços e Abrão dormia profundamente naquela noite escura'.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.9 }));
+  assert.deepEqual(trechoPelaFrase(w, 'Deus passou sozinho entre os pedaços. Abrão não caminhou', 100), { i: 2, j: 7 });   // casa até "pedaços", onde a fala diverge do script
+  assert.deepEqual(trechoPelaFrase(w, 'Deus passou sozinho entre os pedaços. Abrão não caminhou', 4), { i: 2, j: 5 });     // corta em 4 s
+  assert.equal(trechoPelaFrase(w, 'nada disso aparece'), null);
+});
+
+test('whisper: chunks com timestamp viram palavras; nomes próprios do script viram dica', async () => {
+  const { palavrasDoWhisper, nomesDoScript } = await import('../lib/whisper.js');
+  assert.deepEqual(palavrasDoWhisper({ chunks: [{ timestamp: [0.5, 0.9], text: ' Abrão' }, { timestamp: [1, null], text: 'creu' }, { timestamp: [2, 2.4], text: ' ' }] }),
+    [{ text: 'Abrão', start: 0.5, end: 0.9 }, { text: 'creu', start: 1, end: 1.3 }]);
+  assert.equal(nomesDoScript('Então Abrão viu Eliézer. Depois Deus falou com Abrão.'), 'Abrão, Eliézer, Deus');
+});
+
+test('whisper: sobe o áudio (initiate + PUT), transcreve com tempo por palavra e apaga', async () => {
+  const { subirNoFal, transcreverNoFal, apagarDoFal } = await import('../lib/whisper.js');
+  const vistos = [];
+  const fetch = async (url, o = {}) => {
+    vistos.push(`${o.method} ${url.split('?')[0]}`);
+    if (url.includes('/upload/initiate')) return { ok: true, status: 200, text: async () => '{"upload_url":"https://up/x","file_url":"https://v3.fal.media/a.mp3"}' };
+    if (url === 'https://fal.run/fal-ai/whisper') { const b = JSON.parse(o.body); assert.equal(b.chunk_level, 'word'); assert.equal(b.language, 'pt'); assert.equal(b.audio_url, 'https://v3.fal.media/a.mp3');
+      return { ok: true, status: 200, text: async () => '{"chunks":[{"timestamp":[0,0.4],"text":"Olá"}]}' }; }
+    return { ok: true, status: 200, text: async () => '{}' };
+  };
+  const up = await subirNoFal(Buffer.from('mp3'), 'a.mp3', 'audio/mpeg', { chave: 'K', fetch });
+  assert.deepEqual(await transcreverNoFal(up.url, { chave: 'K', fetch }), [{ text: 'Olá', start: 0, end: 0.4 }]);
+  assert.equal(await apagarDoFal(up.url, { chave: 'K', fetch }), true);
+  assert.deepEqual(vistos, ['POST https://rest.alpha.fal.ai/storage/upload/initiate', 'PUT https://up/x', 'POST https://fal.run/fal-ai/whisper', 'POST https://rest.fal.ai/storage/files/delete']);
+  const recusa = async () => ({ ok: false, status: 404, text: async () => '' });
+  assert.match((await subirNoFal(Buffer.from('mp3'), 'a.mp3', 'audio/mpeg', { chave: 'K', fetch: recusa })).url, /^data:audio\/mpeg;base64,/);   // sem upload: data URI
+});
+
+test('corretor: grafia e pontuação do script com o tempo do Whisper; palavra não ouvida entra, extra fica', async () => {
+  const { corrigirComScript } = await import('../lib/corretor.js');
+  const ouvido = 'abraao creu no senhor e isso foi creditado como justica ta'.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.8 }));
+  const r = corrigirComScript(ouvido, '"Abrão creu no Senhor, e isso lhe foi creditado como justiça."');
+  assert.equal(r.words.map(w => w.text).join(' '), '"Abrão creu no Senhor, e isso lhe foi creditado como justiça." ta');
+  assert.deepEqual(r.words[6], { text: 'lhe', start: 5.4, end: 5.8 });                     // dividiu o tempo de "isso"
+  assert.deepEqual(r.words[5], { text: 'isso', start: 5, end: 5.4 });
+  assert.equal(r.relatorio.faltando.length, 1);
+  assert.equal(r.relatorio.extras.length, 1);
+  assert.deepEqual(r.relatorio.corrigidas, ['"abraao" → ""Abrão"']);                              // "justica"/"justiça." é igual sem acento e pontuação
+});
+
+test('preparar: base -> projetos/<nome> com cenas, fala, insercao, folha e vídeo movido; base vazia', async () => {
+  const { preparar } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'prep-')), base = path.join(raiz, 'base'), proj = path.join(raiz, 'projetos');
+  fs.mkdirSync(base); fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE); fs.writeFileSync(path.join(base, 'Cena 1.mp4'), 'v');
+  try {
+    const r = preparar(base, 'Meu Vídeo', { log: () => {}, raiz: proj });
+    const d = path.join(proj, 'meu-video');
+    assert.equal(r.nome, 'meu-video');
+    assert.deepEqual(fs.readdirSync(base), []);
+    assert.equal(fs.readFileSync(path.join(d, 'cena1', 'avatar.mp4'), 'utf8'), 'v');
+    assert.equal(fs.existsSync(path.join(d, 'cena2', 'avatar.mp4')), false);
+    assert.ok(fs.existsSync(path.join(d, 'roteiro.md')) && fs.existsSync(path.join(d, 'imagens', 'cena2')));
+    assert.match(fs.readFileSync(path.join(d, 'cena2', 'fala.txt'), 'utf8'), /^Deus passou sozinho/);
+    const ins = JSON.parse(fs.readFileSync(path.join(d, 'cena2', 'insercao.json'), 'utf8'));
+    assert.equal(ins.insercoes[0].prompt_en, 'Fire torch passing between halves');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'cena1', 'folha-mestre.json'), 'utf8')).perfil, 'diadia-v2');
+    fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE);
+    assert.throws(() => preparar(base, 'Meu Vídeo', { log: () => {}, raiz: proj }), /já existe/);
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});

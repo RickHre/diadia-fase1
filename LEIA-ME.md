@@ -56,6 +56,21 @@ o vídeo final (ou o completo de cada cena, se não juntou), os shorts, os `avat
 `saida/` e os completos de cada cena não vão (recriáveis). Só depois de conferir no GitHub cada arquivo, com o mesmo tamanho, a pasta é apagada do PC.
 Para trazer de volta: `gh release download <video> -R <usuário>/diadia-acervo -D projetos/<video>`. Linha de comando: `node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]`.
 
+## 7. Fluxo pela pasta base (vídeo novo)
+
+1. Coloque em `base/` o `script.txt` (formato do vídeo de Abrão: `### CENA N:` + `**Fala do Avatar:**`; imagens com `**NN — Título**`,
+   `**Onde inserir:** Em `trecho falado``, o prompt em bloco ``` e `Negative:` opcional) e os vídeos `cena1.mp4`… (ou "Cena 1.mp4").
+2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha) e `roteiro.md`; a base fica vazia.
+3. `13` transcrever → Whisper do fal.ai (tempo por palavra; US$ 0 hoje) e o corretor troca a grafia pela do script (nomes, acentos,
+   pontuação), mantendo o tempo. Relatório em `cenaN/relatorio-transcricao.txt`. O áudio sobe para o fal e é apagado logo depois.
+4. `10` imagens (por cena) → o prompt do script vai como está (o `Negative` entra como "Avoid: ..."). Confira; para refazer, apague e rode de novo.
+   As imagens entram pelo começo do trecho de "Onde inserir" e ficam no máximo 6 s (`"duracao"` na inserção muda).
+5. Eu edito as folhas das cenas (padrão do Noé) e gero.
+6. `14` revisão → rascunhos no GitHub, sem aprovação, juntados em `renders/<video>-revisao.mp4`: assista no player (não pesa como o preview).
+   Shorts: responda S e eles saem em `cenaN/renders/short-*-rascunho.mp4`.
+7. `15` aprovar tudo (você, depois de assistir) → `16` finalizar: render final das aprovadas em paralelo, junta e apaga os rascunhos.
+8. Shorts: `14`/`15`/`16` respondendo S. Por fim, `11` arquiva no acervo e tira do PC.
+
 ## Regras importantes
 - **Uma Folha Mestre por bloco** importado no Blueprint.
 - **Shorts** são saídas `9:16` com `de`/`ate` (frases da fala). O corte recomeça do zero e as imagens daquele trecho são recortadas para 9:16.

@@ -1,5 +1,5 @@
 import { ocorrencias } from './ancoras.js';
-import { norm } from './texto.js';
+import { norm, tokens } from './texto.js';
 
 // Importa o insercao.json (tempos de b-roll em segundos) para a Folha Mestre como eventos "broll" ancorados em FRASES
 // da fala: assim a imagem continua no lugar certo se a transcrição for refeita/corrigida.
@@ -15,6 +15,26 @@ function trechoDaFala(words, inicio, fim) {
   for (let k = words.length - 1; k >= 0; k--) if (words[k].start < fim - 0.05) { j = k; break; }
   if (i < 0 || j < i) return null;
   return { i, j };
+}
+
+// Trecho pelo texto do script: acha o começo de "onde" (as primeiras 8 palavras, encurtando até 3) e vai até o fim do trecho
+// falado ou até "max" segundos, o que vier antes (o script costuma marcar trechos longos; a imagem não deve cobrir o avatar demais).
+export const DURACAO_MAX = 6;
+export function trechoPelaFrase(words, onde, max = DURACAO_MAX) {
+  const alvo = tokens(onde);
+  for (let n = Math.min(8, alvo.length); n >= Math.min(3, alvo.length); n--) {
+    const oc = ocorrencias(words, alvo.slice(0, n).join(' '));
+    if (!oc.length) continue;
+    const i = oc[0].i;
+    // fim: as palavras do trecho que seguirem casando em sequência (tolerando a fala diferente do script), limitado a "max"
+    let j = oc[0].j;
+    const inteiro = ocorrencias(words, alvo.join(' '), i)[0];
+    if (inteiro?.i === i) j = inteiro.j;
+    else { let k = n; while (k < alvo.length && j + 1 < words.length && norm(words[j + 1].text) === alvo[k]) { j++; k++; } }
+    while (j > i + 2 && words[j].end - words[i].start > max) j--;
+    return { i, j };
+  }
+  return null;
 }
 
 const frase = (words, a, b) => words.slice(a, b + 1).map(w => w.text).join(' ');
@@ -52,10 +72,14 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
   if (!lista.length) throw new Error('insercao.json sem a lista "insercoes".');
   lista.forEach((x, k) => {
     const rot = `Inserção ${k + 1} (${x.nome_arquivo})`;
-    if (!(typeof x.inicio === 'number' && typeof x.fim === 'number' && x.fim > x.inicio)) { avisos.push(`${rot}: "inicio"/"fim" inválidos; ignorada.`); return; }
+    let t;
+    if (x.onde) {                                                      // script: a imagem entra no trecho falado (âncora pelo começo dele)
+      t = trechoPelaFrase(words, x.onde, x.duracao ?? insercao.duracao_max ?? DURACAO_MAX);
+      if (!t) { avisos.push(`${rot}: não achei na fala o começo de "${String(x.onde).slice(0, 60)}"; ignorada.`); return; }
+    } else if (!(typeof x.inicio === 'number' && typeof x.fim === 'number' && x.fim > x.inicio)) { avisos.push(`${rot}: "inicio"/"fim" inválidos; ignorada.`); return; }
     const arq = acharArquivo(x.nome_arquivo, candidatos);
     if (!arq) { avisos.push(`${rot}: imagem não encontrada em imagens/; ignorada.`); return; }
-    const t = trechoDaFala(words, x.inicio, x.fim);
+    t ??= trechoDaFala(words, x.inicio, x.fim);
     const de = t && ancoraDe(words, t.i, t.j);
     if (!t || !de) { avisos.push(`${rot}: não achei a fala entre ${x.inicio} s e ${x.fim} s; ignorada.`); return; }
     const chave = PREFIXO_ASSET + String(x.nome_arquivo).replace(/\.[^.]+$/, '').replace(/^\d+[-_ ]*/, '').slice(0, 40);

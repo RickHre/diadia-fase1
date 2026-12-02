@@ -5,6 +5,7 @@ echo Projetos disponiveis:
 dir /b /ad projetos
 echo.
 echo (video em cenas: digite pasta\cena, ex.: arca-de-noe\cena1)
+echo (opcao 12, video novo da pasta base: digite o nome que o projeto vai ter)
 set /p PROJ=Nome do projeto (pasta em projetos): 
 echo.
 echo  1 = gerar (valida a folha, resolve ancoras, gera as composicoes)
@@ -18,6 +19,12 @@ echo  8 = juntar as cenas renderizadas num video so (digite so a pasta do video,
 echo  9 = importar as imagens do insercao.json para a folha (b-roll)
 echo 10 = gerar por IA (fal.ai) as imagens do insercao.json que faltam
 echo 11 = arquivar o video concluido no acervo privado do GitHub e tirar do PC (digite so a pasta do video)
+echo  --- fluxo pela pasta base (digite so a pasta do video) ---
+echo 12 = preparar: script.txt e cenaN.mp4 da pasta base viram o projeto
+echo 13 = transcrever as cenas (Whisper do fal.ai + correcao pelo script)
+echo 14 = revisao: rascunhos no GitHub, juntados num video para voce assistir
+echo 15 = aprovar tudo (depois de assistir a revisao)
+echo 16 = finalizar: render final das aprovadas, juntar e apagar rascunhos
 set /p ACAO=Acao: 
 if "%ACAO%"=="8" (
   node orquestrador\cli.js juntar "projetos\%PROJ%"
@@ -25,6 +32,17 @@ if "%ACAO%"=="8" (
   goto :eof
 )
 if "%ACAO%"=="10" goto :imagens
+if "%ACAO%"=="12" (
+  node orquestrador\cli.js preparar base "%PROJ%"
+  pause
+  goto :eof
+)
+if "%ACAO%"=="13" (
+  node orquestrador\cli.js transcrever "projetos\%PROJ%"
+  pause
+  goto :eof
+)
+for %%A in (14 15 16) do if "%ACAO%"=="%%A" goto :lote
 if "%ACAO%"=="11" goto :arquivar
 if "%ACAO%"=="9" (
   node orquestrador\cli.js broll "projetos\%PROJ%"
@@ -88,5 +106,16 @@ set "OK="
 set /p OK=Arquivar e apagar do PC? (S/N): 
 if /i not "%OK%"=="S" goto :eof
 node orquestrador\cli.js arquivar "projetos\%PROJ%" --apagar
+pause
+goto :eof
+
+:lote
+set "SH="
+set /p SH=Shorts em vez do video completo? (S/N): 
+set "FLAG="
+if /i "%SH%"=="S" set "FLAG=--shorts"
+if "%ACAO%"=="14" node orquestrador\cli.js revisao "projetos\%PROJ%" %FLAG%
+if "%ACAO%"=="15" node orquestrador\cli.js aprovar-tudo "projetos\%PROJ%" %FLAG%
+if "%ACAO%"=="16" node orquestrador\cli.js finalizar "projetos\%PROJ%" %FLAG%
 pause
 goto :eof

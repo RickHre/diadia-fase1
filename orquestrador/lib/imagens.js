@@ -33,7 +33,11 @@ export function tamanhoDoFormato(formato, cfg = {}) {
 export const megapixels = ({ width, height }) => Math.ceil((width * height) / 1e6);
 
 // Prompt = estilo do canal + descrição da inserção + personagens citados (ajuda a manter o mesmo rosto/roupa) + "sem texto".
+// "prompt_en" (vem pronto do script) vai como está, só com o "Negative" no fim: os modelos do fal usados aqui não têm
+// campo de prompt negativo, então ele entra como "Avoid: ..." no texto.
 export function montarPrompt(item, insercao = {}, cfg = {}) {
+  const evitar = item.negative ? ` Avoid: ${String(item.negative).replace(/[\s.]+$/, '')}.` : '';
+  if (item.prompt_en) return String(item.prompt_en).trim().replace(/[\s.]*$/, '.') + evitar;
   const estilo = insercao.estilo ?? cfg.estilo ?? '';
   const desc = String(item.prompt_en ?? item.descricao ?? item.texto ?? '').trim();
   if (!desc) return null;
@@ -42,7 +46,7 @@ export function montarPrompt(item, insercao = {}, cfg = {}) {
   const citados = Object.entries(pers).filter(([nome]) => onde.includes(norm(nome))).map(([nome, d]) => `${nome}: ${d}`);
   const comp = /1\s*:\s*1/.test(insercao.formato_imagem ?? '1:1') ? (cfg.composicao ?? 'main subject centered, important elements away from the edges') : '';
   return [desc, citados.length ? citados.join('. ') : '', estilo, comp, cfg.semTexto ?? 'no text, no letters, no captions, no watermark']
-    .filter(Boolean).map(s => s.replace(/[\s.]+$/, '')).join('. ') + '.';
+    .filter(Boolean).map(s => s.replace(/[\s.]+$/, '')).join('. ') + '.' + evitar;
 }
 
 // Quais inserções ainda não têm imagem. candidatos: [{ nome }] dos arquivos já na pasta.
