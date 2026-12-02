@@ -71,6 +71,10 @@ Cada paleta tem só acento, fundo e texto; painéis, cartões, véu, karaokê e 
 
 ## 8. Fluxo pela pasta base (vídeo novo)
 
+**Atalho: opção `0` (produzir)** faz os passos 2 a 6 de uma vez e retoma de onde parou (pula o que já foi feito):
+preparar → transcrever → rascunho das folhas → imagens (pergunta se gera; custa centavos) → b-roll → gerar → revisão (completo e shorts).
+Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0` de novo. Aprovar e finalizar continuam com você.
+
 1. Coloque em `base/` o `script.txt` (formato do vídeo de Abrão: `### CENA N:` + `**Fala do Avatar:**`; imagens com `**NN — Título**`,
    `**Onde inserir:** Em `trecho falado``, o prompt em bloco ``` e `Negative:` opcional) e os vídeos `cena1.mp4`… (ou "Cena 1.mp4").
 2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha com a paleta escolhida) e `roteiro.md`; a base fica vazia.
@@ -78,7 +82,10 @@ Cada paleta tem só acento, fundo e texto; painéis, cartões, véu, karaokê e 
    pontuação), mantendo o tempo. Relatório em `cenaN/relatorio-transcricao.txt`. O áudio sobe para o fal e é apagado logo depois.
 4. `10` imagens (por cena) → o prompt do script vai como está (o `Negative` entra como "Avoid: ..."). Confira; para refazer, apague e rode de novo.
    As imagens entram pelo começo do trecho de "Onde inserir" e ficam no máximo 6 s (`"duracao"` na inserção muda).
-5. Eu edito as folhas das cenas (padrão do Noé) e gero.
+5. `17` rascunho → monta os eventos e os shorts de cada folha sozinho (sem IA): gancho, selos de referência, citações (aspas e
+   leituras), listas de 3 (palavras), números, inscrição, encerramento; e, das **Sugestões de edição** do roteiro, o texto do gancho,
+   as frases de efeito e os shorts. Cada evento só entra se a folha continuar válida; o resto vira aviso em `cenaN/relatorio-rascunho.txt`.
+   Não mexe numa folha que já tem eventos (use `--refazer`). Depois: `1` gerar em cada cena (ou `0`).
 6. `14` revisão → rascunhos no GitHub, sem aprovação, juntados em `renders/<video>-revisao.mp4`: assista no player (não pesa como o preview).
    Shorts: responda S e eles saem em `cenaN/renders/short-*-rascunho.mp4`.
 7. `15` aprovar tudo (você, depois de assistir) → `16` finalizar: render final das aprovadas em paralelo, junta e apaga os rascunhos.

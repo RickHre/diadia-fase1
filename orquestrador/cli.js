@@ -11,6 +11,8 @@
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
 //   node orquestrador/cli.js preparar [<pasta-base>] [nome]                          (base/script.txt + cenaN.mp4 -> projetos/<nome>)
 //   node orquestrador/cli.js transcrever <video|cena> [--refazer|--corrigir]       (Whisper do fal + corretor pelo script)
+//   node orquestrador/cli.js rascunho <video|cena> [--refazer]                     (eventos e shorts da folha pela fala + sugestões do roteiro)
+//   node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]        (tudo: preparar ... revisão; retoma de onde parou)
 //   node orquestrador/cli.js revisao <video> [--shorts]                            (rascunhos no GitHub, sem aprovação, juntados)
 //   node orquestrador/cli.js aprovar-tudo <video> [--shorts]                       (VOCÊ aprova tudo depois de revisar)
 //   node orquestrador/cli.js finalizar <video> [--shorts]                          (render final das aprovadas + juntar + apaga rascunhos)
@@ -33,6 +35,7 @@ import { lerRoteiro } from './lib/roteiro.js';
 import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
 import { PALETAS, aplicarPaleta, tomDaCor, escolherPaleta } from './lib/paletas.js';
+import { lerSugestoes, rascunhoDaCena, capituloPrincipal } from './lib/rascunho.js';
 import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -500,7 +503,11 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error(`projetos/${nome} já existe. Escolha outro nome ou arquive/apague o anterior.`);
   const videos = listar(pb, /\.(mp4|mov|webm)$/i).map(f => ({ f, n: Number(/cena\s*[-_]?\s*0*(\d+)/i.exec(f)?.[1]) })).filter(v => v.n);
   const cor = videos.length ? corMediaDoVideo(path.join(pb, videos.sort((a, b) => a.n - b.n)[0].f)) : null, tom = cor ? tomDaCor(cor) : 'neutro';
-  const paleta = escolherPaleta(tom, lerHistoricoPaletas(historico));
+  // paleta: a sugerida pelo roteiro ("**Paleta:**"), se existir e não for uma das 2 últimas; senão, a escolha automática
+  const hist = lerHistoricoPaletas(historico), sugerida = lerSugestoes(texto).paleta, recentes = hist.slice(-2).map(h => h.paleta);
+  let paleta = escolherPaleta(tom, hist), motivo = `cenário ${tom}`;
+  if (sugerida && PALETAS[sugerida] && !recentes.includes(sugerida)) { paleta = sugerida; motivo = 'sugerida pelo roteiro'; }
+  else if (sugerida) motivo += ` (a sugerida "${sugerida}" ${PALETAS[sugerida] ? 'foi usada há pouco' : 'não existe'})`;
   fs.mkdirSync(dest, { recursive: true });
   for (const c of r.cenas) {
     const dir = path.join(dest, `cena${c.n}`);
@@ -517,7 +524,7 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   }
   fs.renameSync(path.join(pb, script), path.join(dest, 'roteiro.md'));
   registrarPaleta(nome, paleta, historico);
-  log(`  Paleta: ${paleta} (${PALETAS[paleta].nome}) · cenário ${tom}${cor ? ` (cor média ${cor.join(',')})` : ''} · troque com: cli.js paleta projetos/${nome} <nome>`);
+  log(`  Paleta: ${paleta} (${PALETAS[paleta].nome}) · ${motivo}${cor ? ` (cor média ${cor.join(',')})` : ''} · troque com: cli.js paleta projetos/${nome} <nome>`);
   for (const a of r.avisos) log('  ! ' + a);
   const sobrou = fs.readdirSync(pb);
   log(`\nProjeto criado: projetos/${nome}${sobrou.length ? ` · ficou na base: ${sobrou.join(', ')}` : ' · a base ficou vazia'}`);
@@ -591,6 +598,79 @@ export async function transcrever(alvo, { refazer = false, corrigir = false, log
       if (up?.enviado && !(await apagarDoFal(up.url, { chave, fetch }))) log(`  ! não consegui apagar o áudio do fal (${up.url}); ele expira sozinho conforme a configuração da sua conta.`);
     }
   }
+}
+
+// produzir: o dia a dia num comando só, retomando de onde parou.
+//   base (script + cenaN.mp4) -> preparar -> transcrever -> rascunho das folhas -> imagens por IA (custa; --sem-imagens pula)
+//   -> b-roll -> gerar -> revisão no GitHub (completo e shorts; --sem-revisao pula). Para antes de aprovar: isso é com você.
+export async function produzir(nome, { imagens = true, revisar = true, log = console.log } = {}) {
+  const raiz = path.join(AQUI, '..', 'projetos'), base = path.join(AQUI, '..', 'base');
+  const temScript = listar(base, /\.(txt|md)$/i).length > 0;
+  let video = nome ? path.join(raiz, tagDoVideo(nome)) : null;
+  const etapa = (t) => log(`\n=== ${t} ===`);
+  if (temScript && !(video && fs.existsSync(video))) { etapa('1/7 preparar'); video = preparar(base, nome, { log }).dest; }
+  else if (!video || !fs.existsSync(video)) throw new Error(nome ? `projetos/${tagDoVideo(nome)} não existe e a pasta base não tem script.` : 'A pasta base não tem script: indique o vídeo (produzir <nome>) para continuar um que já existe.');
+  else log(`Continuando projetos/${path.basename(video)}.`);
+  etapa('2/7 transcrever'); await transcrever(video, { log });
+  etapa('3/7 rascunho das folhas'); rascunho(video, { log });
+  const cenas = cenasDe(video);
+  etapa('4/7 imagens');
+  for (const c of cenas) await gerarImagens(c, { sim: imagens, log });
+  if (!imagens) log('(--sem-imagens: nada foi gerado; ponha as imagens em imagens/cenaN e rode produzir de novo)');
+  etapa('5/7 b-roll'); for (const c of cenas) importarBroll(c, { log });
+  etapa('6/7 gerar');
+  const falhas = cenas.filter(c => !gerar(c, { log: () => {} }).ok);
+  for (const c of cenas) log(`  ${falhas.includes(c) ? '✗' : '✓'} ${path.basename(c)}${falhas.includes(c) ? ` — veja ${path.join(path.basename(c), 'relatorio.txt')}` : ''}`);
+  if (falhas.length) { log('\nCorrija as folhas com erro (relatorio.txt de cada cena) e rode produzir de novo.'); process.exitCode = 1; return { ok: false, video }; }
+  if (!revisar) { log('\n(--sem-revisao) Pronto para revisão: opção 14 do projeto.cmd.'); return { ok: true, video }; }
+  etapa('7/7 revisão no GitHub'); await revisao(video, false); await revisao(video, true);
+  log(`\nAssista ${path.join(path.basename(video), 'renders', `${path.basename(video)}-revisao.mp4`)} e os shorts (cenaN/renders/short-*-rascunho.mp4).`);
+  log('Ajustes: edite a folha-mestre.json da cena e rode produzir de novo. Tudo certo: aprovar-tudo (opção 15) e finalizar (opção 16).');
+  return { ok: true, video };
+}
+
+// rascunho: monta os eventos e os shorts da folha de cada cena a partir da transcrição e das "Sugestões de edição" do roteiro.
+// Não mexe numa folha que já tem eventos (fora os b-rolls) sem --refazer. Os b-rolls (br*) são mantidos.
+export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
+  const b = path.resolve(alvo), umaCena = /^cena\d+$/i.test(path.basename(b));
+  const video = umaCena ? path.dirname(b) : b, todas = cenasDe(video), cenas = umaCena ? [b] : todas;
+  if (!cenas.length) throw new Error(`Nenhuma cena em ${b}.`);
+  const roteiro = path.join(video, 'roteiro.md');
+  const sug = lerSugestoes(fs.existsSync(roteiro) ? fs.readFileSync(roteiro, 'utf8') : '');
+  if (!fs.existsSync(roteiro)) log('! Sem roteiro.md na pasta do vídeo: rascunho só com o que dá para achar na fala.');
+  else if (!sug.frases.length && !sug.shorts.length) log('! O roteiro não tem "### Sugestões de edição" no formato do PROMPT-ROTEIRISTA: sem frases de efeito nem shorts.');
+  const resumo = [], falas = todas.map(c => { try { const f = lerJson(path.join(c, 'folha-mestre.json'), 'a folha'); return palavrasDaTranscricao(lerJson(path.join(c, f.fonte.transcricao), 'a transcrição')); } catch { return null; } }).filter(Boolean);
+  const principal = capituloPrincipal(falas);
+  for (const c of cenas) {
+    const nomeC = path.basename(c), n = parseInt(nomeC.slice(4)), arqF = path.join(c, 'folha-mestre.json');
+    const folha = lerJson(arqF, 'a Folha Mestre');
+    const proprios = (folha.eventos ?? []).filter(e => !/^br\d+$/.test(e.id ?? ''));
+    if (proprios.length && !refazer) { log(`${nomeC}: a folha já tem ${proprios.length} evento(s); pulei (use --refazer para trocar pelo rascunho).`); continue; }
+    if (!fs.existsSync(path.join(c, folha.fonte.transcricao))) { log(`${nomeC}: sem transcrição; rode transcrever antes.`); continue; }
+    const words = palavrasDaTranscricao(lerJson(path.join(c, folha.fonte.transcricao), 'a transcrição'));
+    let perfil = lerJson(path.join(AQUI, 'perfis', `${folha.perfil ?? 'diadia-v2'}.json`), `o perfil "${folha.perfil}"`);
+    perfil = aplicarPaleta(perfil, folha.paleta);
+    const duracaoVideo = fs.existsSync(path.join(c, folha.fonte.video)) ? duracaoPorFfprobe(path.join(c, folha.fonte.video)) : null;
+    const ultima = c === todas.at(-1);
+    const validar = (eventos, saidas) => {
+      const f = { ...folha, eventos, saidas };
+      const v = validarFolha(f, { existe: (rel) => fs.existsSync(path.join(c, rel)) });
+      return v.erros.length ? v.erros : montarPlano(f, words, perfil, { duracaoVideo }).erros;
+    };
+    const brs = (folha.eventos ?? []).filter(e => /^br\d+$/.test(e.id ?? ''));
+    const r = rascunhoDaCena(words, { cena: n, ultima, sugestoes: sug, validar, base: brs, principal });
+    escreverFolha(arqF, { ...folha, saidas: r.saidas, eventos: [...r.eventos, ...brs], transicao: { entrada: true, saida: !ultima } });
+    const linhas = [`Rascunho ${nomeC}: ${r.eventos.length} evento(s), ${r.saidas.length - 1} short(s).`,
+      ...r.eventos.map(e => `  ${e.id.padEnd(4)} ${e.tipo.padEnd(12)} ${e.tipo === 'numero' ? `${e.valor} ${e.rotulo}` : e.texto ?? e.ref ?? (e.linhas ?? e.itens)?.map(x => x.texto).join(' / ') ?? ''}  ← ${e.em ?? `${e.de} … ${e.ate}`}`),
+      ...r.saidas.slice(1).map(s => `  ${s.id}: ${s.de} … ${s.ate}`),
+      ...r.avisos.map(a => '  ! ' + a)];
+    fs.writeFileSync(path.join(c, 'relatorio-rascunho.txt'), linhas.join('\n') + '\n', 'utf8');
+    log(linhas.join('\n'));
+    resumo.push({ cena: nomeC, eventos: r.eventos.length, shorts: r.saidas.length - 1, avisos: r.avisos });
+  }
+  const shortsAchados = cenas.flatMap(c => (lerJson(path.join(c, 'folha-mestre.json'), 'a folha').saidas ?? []).map(s => s.id));
+  for (const s of sug.shorts) if (!shortsAchados.includes(`short-${s.nome}`) && !umaCena) log(`! Short "${s.nome}": o começo \`${s.de}\` não está na fala de nenhuma cena.`);
+  return resumo;
 }
 
 function gravarTranscricao(c, bruta, fala, fim, log) {
@@ -669,6 +749,8 @@ async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
   if (cmd === 'paleta' && projeto) { trocarPaleta(projeto, saida); return; }
   if (cmd === 'preparar') { preparar(projeto || path.join(AQUI, '..', 'base'), saida); return; }
+  if (cmd === 'produzir') { const a = [projeto, saida, ...resto].filter(x => x != null); return produzir(a.find(x => !x.startsWith('--')), { imagens: !a.includes('--sem-imagens'), revisar: !a.includes('--sem-revisao') }); }
+  if (cmd === 'rascunho' && projeto) { rascunho(projeto, { refazer: [saida, ...resto].includes('--refazer') }); return; }
   if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir') });
   if (cmd === 'revisao' && projeto) return revisao(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'aprovar-tudo' && projeto) return aprovarTudo(projeto, [saida, ...resto].includes('--shorts'));
@@ -703,7 +785,7 @@ async function main([cmd, projeto, saida, ...resto]) {
     await npx(['render', '--output', out, '--fps', '30', '--quality', resto.includes('--rascunho') ? 'draft' : 'looks'], dir);
     return console.log(`MP4: ${out} · render em ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
-  console.log('Uso:\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]\n  node orquestrador/cli.js broll <cena>');
+  console.log('Uso:\n  node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]\n  node orquestrador/cli.js rascunho <video|cena> [--refazer]\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]\n  node orquestrador/cli.js broll <cena>');
   process.exitCode = 2;
 }
 

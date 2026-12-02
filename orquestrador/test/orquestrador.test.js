@@ -615,3 +615,53 @@ test('pacote leve: short leva o avatar com os mesmos tempos (preto antes, corta 
   assert.equal(fs.statSync(path.join(m, 'assets', 'avatar.mp4')).size, fs.statSync(path.join(saida, 'assets', 'avatar.mp4')).size);
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+// ---------------- Rascunho automático da folha ----------------
+import { lerSugestoes, referencias, aspas, listas, numeros, rascunhoDaCena, capituloPrincipal } from '../lib/rascunho.js';
+const fala = (txt, passo = 0.4) => txt.split(/\s+/).filter(Boolean).map((t, k) => ({ text: t, start: Math.round(k * passo * 1000) / 1000, end: Math.round((k * passo + passo * 0.9) * 1000) / 1000 }));
+
+test('rascunho: lê as sugestões de edição do roteiro (gancho, paleta, shorts, frases)', () => {
+  const s = lerSugestoes(['### CENA 1: X', 'texto', '---', '### Sugestões de edição', '**Gancho na tela:** E quando a promessa demora?', '**Paleta:** caramelo',
+    '**Shorts:**', '- sinceridade: `E olha a reação,` ... `fora dela.`', '**Frases de efeito:**',
+    '- Cena 2: `Deus não se ofende com a honestidade.` → Deus não se ofende / com a honestidade / realce: honestidade'].join('\n'));
+  assert.equal(s.gancho, 'E quando a promessa demora?');
+  assert.equal(s.paleta, 'caramelo');
+  assert.deepEqual(s.shorts, [{ nome: 'sinceridade', de: 'E olha a reação,', ate: 'fora dela.' }]);
+  assert.deepEqual(s.frases, [{ cena: 2, trecho: 'Deus não se ofende com a honestidade.', linhas: ['Deus não se ofende', 'com a honestidade'], realce: ['honestidade'] }]);
+  assert.deepEqual(lerSugestoes('sem seção').shorts, []);
+});
+
+test('rascunho: referências bíblicas, "versículo N" no capítulo principal e falas entre aspas', () => {
+  const w = fala('encontramos Abrão em Gênesis, capítulo 15. Olha em 2 Coríntios 4:18: nós não fixamos os olhos. E no versículo 6: "Abrão creu no Senhor." Daniel 3 amigos.');
+  const r = referencias(w, { livro: 'Gn', cap: '15' });
+  assert.deepEqual(r.map(x => x.ref), ['Gn 15', '2Co 4:18', 'Gn 15:6']);
+  assert.equal(r[1].leituraDireta, true);
+  assert.deepEqual(capituloPrincipal([w, fala('lembre de Gênesis 15 hoje')]), { livro: 'Gn', cap: '15' });
+  const q = aspas(w);
+  assert.equal(q.length, 1);
+  assert.equal(w[q[0].j].text, 'Senhor."');
+});
+
+test('rascunho: listas de 3 parecidas viram palavras; números grandes falados viram número', () => {
+  const w = fala('Muita gente acha que fé significa nunca ter dúvidas, nunca questionar, ou nunca sentir medo... Mas não. Olhe a conta que não fecha, a porta que não abre, o diagnóstico que não muda. Uma garantia concreta, um sinal visível, e paz.');
+  const l = listas(w).map(t => t.map(s => w.slice(s.i, s.j + 1).map(x => x.text).join(' ')));
+  assert.deepEqual(l, [['nunca ter dúvidas,', 'nunca questionar,', 'nunca sentir medo...'], ['a conta que não fecha,', 'a porta que não abre,', 'o diagnóstico que não muda.']]);
+  const n = numeros(fala('passariam por quatrocentos anos de aflição em terra estranha e dois dias.'));
+  assert.deepEqual(n.map(x => [x.valor, x.rotulo]), [[400, 'anos de aflição']]);
+});
+
+test('rascunho da cena: detecta, ancora sem ambiguidade, numera na ordem e deixa de fora o que a validação recusa', () => {
+  const w = fala('Você já sentiu que a promessa demora? Abrão estava em Gênesis, capítulo 15. Deus disse "Não tema, Abrão, eu sou o seu escudo." Pense nisso por um instante. Sabe o que isso nos ensina hoje? Que Deus não se ofende com a nossa honestidade. Até o próximo vídeo!');
+  const sug = { gancho: 'E quando a promessa demora?', frases: [{ cena: 1, trecho: 'Que Deus não se ofende com a nossa honestidade.', linhas: ['Deus não se ofende', 'com a nossa honestidade'], realce: [] }],
+    shorts: [{ nome: 'escudo', de: 'Deus disse', ate: 'seu escudo."' }] };
+  let r = rascunhoDaCena(w, { cena: 1, ultima: true, sugestoes: sug });
+  const tipos = r.eventos.map(e => `${e.id}:${e.tipo}`);
+  assert.deepEqual(tipos, ['g1:gancho', 'r1:referencia', 'c1:citacao', 'i1:inscricao', 'f1:frase', 'e1:encerramento']);
+  for (const e of [...r.eventos, ...r.saidas.slice(1)]) assert.ok(!resolverQuando(w, e).erro, `${e.id}: ${resolverQuando(w, e).erro}`);
+  assert.equal(r.eventos.find(e => e.tipo === 'frase').realce[0], 'honestidade');
+  assert.deepEqual(r.saidas.map(s => s.id), ['completo', 'short-escudo']);
+  // a validação recusa citações: elas ficam de fora, com aviso
+  r = rascunhoDaCena(w, { cena: 1, ultima: true, sugestoes: sug, validar: (ev) => ev.some(e => e.tipo === 'citacao') ? ['citação recusada'] : [] });
+  assert.ok(!r.eventos.some(e => e.tipo === 'citacao'));
+  assert.ok(r.avisos.some(a => /c1 \(citacao\) ficou de fora: citação recusada/.test(a)));
+});

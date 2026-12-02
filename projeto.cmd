@@ -5,7 +5,7 @@ echo Projetos disponiveis:
 dir /b /ad projetos
 echo.
 echo (video em cenas: digite pasta\cena, ex.: arca-de-noe\cena1)
-echo (opcao 12, video novo da pasta base: digite o nome que o projeto vai ter)
+echo (opcao 12 ou 0 com video novo na pasta base: digite o nome que o projeto vai ter)
 set /p PROJ=Nome do projeto (pasta em projetos): 
 echo.
 echo  1 = gerar (valida a folha, resolve ancoras, gera as composicoes)
@@ -25,6 +25,9 @@ echo 13 = transcrever as cenas (Whisper do fal.ai + correcao pelo script)
 echo 14 = revisao: rascunhos no GitHub, juntados num video para voce assistir
 echo 15 = aprovar tudo (depois de assistir a revisao)
 echo 16 = finalizar: render final das aprovadas, juntar e apagar rascunhos
+echo 17 = rascunho das folhas (eventos e shorts a partir da fala e das sugestoes do roteiro)
+echo  --- tudo de uma vez ---
+echo  0 = produzir: preparar, transcrever, rascunho, imagens, b-roll, gerar e revisao (retoma de onde parou)
 set /p ACAO=Acao: 
 if "%ACAO%"=="8" (
   node orquestrador\cli.js juntar "projetos\%PROJ%"
@@ -32,6 +35,12 @@ if "%ACAO%"=="8" (
   goto :eof
 )
 if "%ACAO%"=="10" goto :imagens
+if "%ACAO%"=="0" goto :produzir
+if "%ACAO%"=="17" (
+  node orquestrador\cli.js rascunho "projetos\%PROJ%"
+  pause
+  goto :eof
+)
 if "%ACAO%"=="12" (
   node orquestrador\cli.js preparar base "%PROJ%"
   pause
@@ -96,6 +105,15 @@ set "OK="
 set /p OK=Gerar agora? (S/N): 
 if /i not "%OK%"=="S" goto :eof
 node orquestrador\cli.js imagens "projetos\%PROJ%" --sim --opcoes %OPC%
+pause
+goto :eof
+
+:produzir
+set "IMG="
+set /p IMG=Gerar as imagens que faltam por IA (fal.ai, custa centavos por imagem)? (S/N): 
+set "FLAG="
+if /i not "%IMG%"=="S" set "FLAG=--sem-imagens"
+node orquestrador\cli.js produzir "%PROJ%" %FLAG%
 pause
 goto :eof
 

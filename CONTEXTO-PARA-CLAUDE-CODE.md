@@ -72,5 +72,8 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    pelo tom do cenário evitando as 2 últimas (`canal/paletas-usadas.json`, fora do git), comando `paleta <video> [nome]`.
    Render remoto de short leva avatar "leve" (preto antes do trecho, mesmos tempos; hash do index.html intacto): 113 → 17 MB.
    Prompt para a IA roteirista: `PROMPT-ROTEIRISTA.md`. `npm test` = 42 testes.
-10. Próximos (combinados com o usuário): rascunho automático das folhas a partir do script ("Sugestões de edição"),
-   comando `produzir` encadeando tudo, CLAUDE.md com o passo a passo para rodar o dia a dia num modelo mais barato.
+10. **Rascunho automático + produzir + CLAUDE.md (02/12)**: `lib/rascunho.js` (sem IA) monta eventos e shorts pela fala e pelas
+   "Sugestões de edição" do roteiro (formato fixo no PROMPT-ROTEIRISTA); cada evento só entra se `montarPlano` continuar sem erro.
+   Testado nas falas de Abrão: sai quase igual às folhas feitas à mão. `produzir` (opção 0) encadeia preparar → revisão e retoma.
+   `preparar` usa a paleta sugerida pelo roteiro se não for uma das 2 últimas. Paleta oliva conferida na tela. `npm test` = 46 testes.
+   O dia a dia está descrito em `CLAUDE.md` (para rodar num modelo mais barato).

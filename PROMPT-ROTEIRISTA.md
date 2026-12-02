@@ -58,9 +58,23 @@ REGRAS PARA AS IMAGENS
   the scene"; em vez de "cross without Jesus", escreva "plain bare wooden cross made of two empty beams".
 - Sem sangue explícito: "animal halves laid in two rows", sem detalhes anatômicos.
 
-NO FIM (depois de um "---" e SEM usar o formato **NN —**)
+NO FIM (depois de um "---" e SEM usar o formato **NN —**), EXATAMENTE neste formato (o programa lê):
 ### Sugestões de edição
-- Shorts: 4–7 trechos de 20–55 s que se sustentam sozinhos (início "..." / fim "...", copiados da fala).
-- Frases de efeito: 1–2 por cena, até 6 palavras cada, com a palavra a destacar.
-- Clima do vídeo, para escolher a paleta: noite-dourado (solene, noturno), caramelo (acolhedor, quente),
-  oliva (natural, esperança), vinho (intenso, sacrifício), petroleo (sereno, reflexivo), grafite (moderno, direto).
+**Gancho na tela:** (pergunta curta, até 6 palavras, que resume o gancho da cena 1)
+**Paleta:** (uma destas, pelo clima do vídeo: noite-dourado = solene, noturno · caramelo = acolhedor, quente ·
+  oliva = natural, esperança · vinho = intenso, sacrifício · petroleo = sereno, reflexivo · grafite = moderno, direto)
+**Shorts:**
+- nome-curto: `primeiras palavras do trecho` ... `últimas palavras do trecho`
+  (4 a 7 shorts de 20–55 s que se sustentam sozinhos; os trechos entre crases copiados da fala, palavra por palavra)
+**Frases de efeito:**
+- Cena N: `trecho falado de até 15 palavras, copiado da fala` → linha 1 / linha 2 / realce: palavra
+  (1 a 2 por cena; cada linha com até 5 palavras; a linha 1 resume o começo do trecho e a linha 2 o fim;
+  "realce" = a palavra ou expressão da linha 2 que fica dourada)
+
+Exemplo:
+**Gancho na tela:** E quando a promessa demora?
+**Paleta:** caramelo
+**Shorts:**
+- sinceridade: `E olha a reação de Abrão,` ... `e não para fora dela.`
+**Frases de efeito:**
+- Cena 1: `Que Deus não se ofende com a nossa honestidade.` → Deus não se ofende / com a nossa honestidade / realce: honestidade
