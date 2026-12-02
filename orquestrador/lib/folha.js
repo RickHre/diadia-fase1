@@ -28,7 +28,7 @@ const TIPOS = {
 };
 export const TIPOS_VALIDOS = Object.keys(TIPOS);
 const COMUNS = ['id', 'tipo', 'em', 'de', 'ate', 'ocorrencia', 't', 'ate_t', 'antes', 'depois', 'nota', 'som'];
-const RAIZ = ['folhaMestre', 'projeto', 'perfil', 'fonte', 'legenda', 'assets', 'saidas', 'eventos', 'nota', 'trilha', 'transicao'];
+const RAIZ = ['folhaMestre', 'projeto', 'perfil', 'fonte', 'legenda', 'assets', 'saidas', 'eventos', 'nota', 'trilha', 'transicao', 'paleta'];
 const EXT_IMG = /\.(png|jpe?g|webp|gif|svg)$/i, EXT_VID = /\.(mp4|webm|mov)$/i, EXT_AUD = /\.(wav|mp3|m4a|ogg)$/i;
 
 export const tipoDoArquivo = (arq) => EXT_IMG.test(arq) ? 'imagem' : EXT_VID.test(arq) ? 'video' : EXT_AUD.test(arq) ? 'audio' : null;

@@ -575,3 +575,43 @@ test('preparar: base -> projetos/<nome> com cenas, fala, insercao, folha e víde
     assert.throws(() => preparar(base, 'Meu Vídeo', { log: () => {}, raiz: proj }), /já existe/);
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
+
+test('paletas: cores derivadas, aplicar no perfil, tom do cenário e escolha que evita as últimas', async () => {
+  const { PALETAS, coresDaPaleta, aplicarPaleta, tomDaCor, escolherPaleta } = await import('../lib/paletas.js');
+  const c = coresDaPaleta(PALETAS.caramelo);
+  assert.equal(c.cartao, 'rgba(42,28,20,.86)');
+  assert.match(c.painelFundo16x9, /rgba\(42,28,20,\.97\)/);
+  const p = aplicarPaleta({ cores: { texto: '#FFF', outra: 1 }, karaoke: { escala: 1.1, cor: '#000' } }, 'vinho');
+  assert.equal(p.cores.acento, '#E3B47A'); assert.equal(p.cores.outra, 1); assert.deepEqual(p.karaoke, { escala: 1.1, cor: '#E3B47A' });
+  assert.throws(() => aplicarPaleta({}, 'roxo'), /não existe/);
+  assert.deepEqual([[180, 120, 80], [60, 90, 130], [70, 110, 60], [100, 100, 100]].map(tomDaCor), ['quente', 'frio', 'verde', 'neutro']);
+  const h = (...l) => l.map((paleta, i) => ({ video: `v${i}`, paleta }));
+  assert.equal(escolherPaleta('quente', h('noite-dourado', 'caramelo')), 'oliva');            // caramelo foi a última: pula
+  assert.equal(escolherPaleta('quente', h('oliva', 'caramelo', 'noite-dourado')), 'vinho');   // nunca usada vem antes
+  assert.equal(escolherPaleta('frio', h('noite-dourado', 'petroleo')), 'grafite');
+  assert.equal(escolherPaleta('frio', []), 'noite-dourado');
+});
+
+test('pacote leve: short leva o avatar com os mesmos tempos (preto antes, corta depois); completo vai inteiro', async () => {
+  const { trechoDoAvatar, montarPacote } = await import('../cli.js');
+  assert.deepEqual(trechoDoAvatar('<video id="avatar" src="assets/avatar.mp4" data-start="0" data-duration="18.2" data-media-start="92.64" playsinline>'),
+    { src: 'assets/avatar.mp4', ini: 92.64, dur: 18.2 });
+  assert.equal(trechoDoAvatar('<div></div>'), null);
+  const { spawnSync } = await import('node:child_process');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pacote-')), saida = path.join(tmp, 'saida', 'short-x');
+  fs.mkdirSync(path.join(saida, 'assets', 'sons'), { recursive: true });
+  const gerou = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x180:r=25:d=30', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=30',
+    '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', path.join(saida, 'assets', 'avatar.mp4')]);
+  if (gerou.status !== 0) return;                                                    // sem ffmpeg: só o teste do parser
+  fs.writeFileSync(path.join(saida, 'assets', 'sons', 'pop.wav'), 'x');
+  const html = (ini, dur) => `<video id="avatar" src="assets/avatar.mp4" data-start="0" data-duration="${dur}" data-media-start="${ini}">`;
+  fs.writeFileSync(path.join(saida, 'index.html'), html(20, 4));
+  const dur = (f) => parseFloat(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout);
+  let m = montarPacote(saida, path.join(tmp, 'envio'), () => {});
+  assert.ok(fs.existsSync(path.join(m, 'index.html')) && fs.existsSync(path.join(m, 'assets', 'sons', 'pop.wav')));
+  assert.ok(Math.abs(dur(path.join(m, 'assets', 'avatar.mp4')) - 24.5) < 0.15);   // 20 + 4 + margem de 0,5 s
+  fs.writeFileSync(path.join(saida, 'index.html'), html(0, 30));
+  m = montarPacote(saida, path.join(tmp, 'envio'), () => {});
+  assert.equal(fs.statSync(path.join(m, 'assets', 'avatar.mp4')).size, fs.statSync(path.join(saida, 'assets', 'avatar.mp4')).size);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});

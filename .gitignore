@@ -22,3 +22,5 @@ canal/identidade/
 .env
 # Pasta de entrada do próximo vídeo (script e vídeos das cenas): só no PC.
 base/
+# Histórico de paletas por vídeo (nome dos vídeos): só no PC.
+canal/paletas-usadas.json

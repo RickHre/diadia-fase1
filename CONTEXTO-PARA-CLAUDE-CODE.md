@@ -63,4 +63,14 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    `revisao` (rascunho remoto SEM aprovação, paralelo, juntado em <video>-revisao.mp4), `aprovar-tudo` (só o usuário roda),
    `finalizar` (final só aprovadas + juntar + apaga rascunhos). Próximo vídeo: Abrão / Gênesis 15 (script em base/; paleta nova
    para combinar com o avatar novo, a definir ao ver o vídeo).
+   **Abrão / Gênesis 15: CONCLUÍDO (02/12)** — `projetos/abrao-genesis-15`: completo 7 min 43 s + 7 shorts finais (paleta caramelo,
+   14 imagens: 8 do script + 6 extras). Falta o usuário publicar e arquivar (opção 11).
+   Lições: Z-Image não tem prompt negativo e "Avoid: X" FAZ X aparecer → só descrições positivas; "Onde inserir" precisa ser literal da fala.
+   O GitHub deixou de listar rascunhos em /releases → workflow busca por `release_id` (commit b85e077).
 8. Efeitos sonoros reais e logo: o usuário vai baixar (Pixabay/Freesound CC0) para `canal/` — ver `canal/LEIA-ME.md`.
+9. **Paletas e shorts leves (02/12)**: biblioteca em `lib/paletas.js` (6 paletas; folha `"paleta"`), escolha automática no `preparar`
+   pelo tom do cenário evitando as 2 últimas (`canal/paletas-usadas.json`, fora do git), comando `paleta <video> [nome]`.
+   Render remoto de short leva avatar "leve" (preto antes do trecho, mesmos tempos; hash do index.html intacto): 113 → 17 MB.
+   Prompt para a IA roteirista: `PROMPT-ROTEIRISTA.md`. `npm test` = 42 testes.
+10. Próximos (combinados com o usuário): rascunho automático das folhas a partir do script ("Sugestões de edição"),
+   comando `produzir` encadeando tudo, CLAUDE.md com o passo a passo para rodar o dia a dia num modelo mais barato.

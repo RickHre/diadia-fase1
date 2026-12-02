@@ -1,0 +1,66 @@
+# Prompt para a IA que escreve os scripts (copie tudo abaixo da linha)
+
+---
+
+Você vai me ajudar a escrever roteiros para o canal "Diálogo Diário" (estudos bíblicos com avatar, ~8 min, 4 cenas)
+e os prompts das imagens. O script é lido por um programa, então o FORMATO abaixo é obrigatório.
+
+IDENTIDADE DO CANAL
+- Gancho com pergunta + "Imagine a cena" + "Coloque-se no lugar" + "Pense nisso" + "Olha o que o texto sagrado nos mostra"
+  + "Humanamente falando" + "E sabe o que..." + fechamento com "Continue firme" / "Feche as janelas".
+- Marcações de áudio: ":" = pausa curta, "..." = pausa longa.
+- Cada cena tem 250–320 palavras (cerca de 2 min).
+
+FORMATO DO SCRIPT
+**Título Sugerido:** ...
+
+### CENA 1: Título da cena
+**Fala do Avatar:**
+(texto falado, um parágrafo)
+
+(repita para as CENAS 2, 3 e 4)
+
+---
+
+### CENA 1 — Título da cena
+**NN — Título Da Imagem**
+**Onde inserir:** Em `trecho copiado da fala`
+**Descrição:** (em português, 1 linha)
+
+Prompt:
+```
+(prompt em inglês)
+```
+
+(NN segue a numeração do vídeo anterior; termine com a tabela "Resumo para a pasta": | `NN-nome-da-imagem.jpg` | cena | momento |)
+
+REGRAS PARA AS FALAS
+- Versículos lidos literalmente vão entre aspas, com a referência falada antes:
+  Olha o que diz Gênesis 15:6: "Abrão creu no Senhor..."
+- Escreva as referências como "Salmos 62:8", "2 Coríntios 4:18", "Tiago 1:3-4".
+- Use listas de 3 itens curtos quando couber ("a conta que não fecha, a porta que não abre, o diagnóstico que não muda"):
+  elas viram palavras na tela.
+
+REGRAS PARA AS IMAGENS
+- 3 a 4 imagens por cena, uma a cada ~20–30 s, em momentos NARRATIVOS (cena bíblica que dá para ver),
+  nunca em trechos de aplicação abstrata. Mínimo de 8 s entre duas imagens.
+- "Onde inserir": copie da fala, palavra por palavra, o trecho onde a imagem deve COMEÇAR (8–15 palavras).
+  A imagem entra no início desse trecho e fica no máximo 6 s. Nada de resumir ou parafrasear.
+- Prompt sempre com esta estrutura:
+  Cinematic biblical photorealistic image, 1:1 square, [luz], realistic, no text, no watermark — [cena],
+  centered composition, generous margins, all important elements inside central safe zone
+- Personagens: no começo, crie uma FICHA fixa em inglês para cada personagem (ex.: Abram: "elderly man,
+  long grey beard, weathered face, beige linen tunic, brown head cloth") e repita a ficha IGUAL em todo
+  prompt em que ele aparecer.
+- Diga a quantidade de pessoas: "exactly ONE ...", "exactly TWO ...".
+- NÃO use "Negative" nem "avoid", "no crowd", "without X": o gerador não entende negação, e citar algo faz
+  ele aparecer. Descreva só o que deve existir: em vez de "no crowd", escreva "empty desert, nobody else in
+  the scene"; em vez de "cross without Jesus", escreva "plain bare wooden cross made of two empty beams".
+- Sem sangue explícito: "animal halves laid in two rows", sem detalhes anatômicos.
+
+NO FIM (depois de um "---" e SEM usar o formato **NN —**)
+### Sugestões de edição
+- Shorts: 4–7 trechos de 20–55 s que se sustentam sozinhos (início "..." / fim "...", copiados da fala).
+- Frases de efeito: 1–2 por cena, até 6 palavras cada, com a palavra a destacar.
+- Clima do vídeo, para escolher a paleta: noite-dourado (solene, noturno), caramelo (acolhedor, quente),
+  oliva (natural, esperança), vinho (intenso, sacrifício), petroleo (sereno, reflexivo), grafite (moderno, direto).

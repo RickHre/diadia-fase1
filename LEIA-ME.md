@@ -30,7 +30,9 @@ Depois: `projeto.cmd` → `6` (final) ou `7` (rascunho) numa saída **aprovada**
 1. empacota só a saída aprovada (`index.html`, `aprovado.sha256`, `assets/`) e sobe como **release rascunho** (invisível ao público);
 2. dispara o workflow `render` (Linux) e acompanha;
 3. baixa o MP4 para `projetos/<nome>/renders/`;
-4. apaga o release, a execução e o artifact. Se o render falhar, o release é apagado e o log fica para diagnóstico
+4. apaga o release, a execução e o artifact.
+
+Num **short**, o pacote leva o avatar "leve": os mesmos tempos do original (o `index.html` aprovado não muda), mas preto e mudo antes do trecho e cortado logo depois. Um short de 18 s numa cena de 111 MB sobe ~17 MB. O GitHub não lista mais releases rascunho, então o comando passa o id do release ao workflow (`release_id`). Se o render falhar, o release é apagado e o log fica para diagnóstico
    (apague a execução na aba Actions depois).
 Nada de `projetos/` vai para o repositório (`.gitignore`).
 
@@ -56,11 +58,22 @@ o vídeo final (ou o completo de cada cena, se não juntou), os shorts, os `avat
 `saida/` e os completos de cada cena não vão (recriáveis). Só depois de conferir no GitHub cada arquivo, com o mesmo tamanho, a pasta é apagada do PC.
 Para trazer de volta: `gh release download <video> -R <usuário>/diadia-acervo -D projetos/<video>`. Linha de comando: `node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]`.
 
-## 7. Fluxo pela pasta base (vídeo novo)
+## 7. Paletas (cada vídeo com a sua)
+
+Para os vídeos não ficarem todos iguais, a folha escolhe uma paleta da biblioteca (`orquestrador/lib/paletas.js`) com `"paleta": "<nome>"`:
+`noite-dourado` (dourado + azul-noite) · `caramelo` (caramelo + café) · `oliva` (dourado + oliva) · `vinho` (âmbar + vinho) · `petroleo` (areia + verde-petróleo) · `grafite` (coral + grafite).
+Cada paleta tem só acento, fundo e texto; painéis, cartões, véu, karaokê e brilho do título saem delas.
+
+- O `preparar` escolhe sozinho: mede a cor média do cenário do avatar (quente, frio, verde ou neutro), fica com uma paleta que combina
+  e evita as 2 últimas usadas (histórico em `canal/paletas-usadas.json`, só no PC).
+- Trocar: `node orquestrador/cli.js paleta projetos/<video> <nome>` (todas as cenas; rode gerar e aprove de novo). Sem nome, lista a biblioteca e os últimos vídeos.
+- Nova paleta: acrescente em `PALETAS` (acento, fundo, texto e os tons de cenário com que combina).
+
+## 8. Fluxo pela pasta base (vídeo novo)
 
 1. Coloque em `base/` o `script.txt` (formato do vídeo de Abrão: `### CENA N:` + `**Fala do Avatar:**`; imagens com `**NN — Título**`,
    `**Onde inserir:** Em `trecho falado``, o prompt em bloco ``` e `Negative:` opcional) e os vídeos `cena1.mp4`… (ou "Cena 1.mp4").
-2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha) e `roteiro.md`; a base fica vazia.
+2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha com a paleta escolhida) e `roteiro.md`; a base fica vazia.
 3. `13` transcrever → Whisper do fal.ai (tempo por palavra; US$ 0 hoje) e o corretor troca a grafia pela do script (nomes, acentos,
    pontuação), mantendo o tempo. Relatório em `cenaN/relatorio-transcricao.txt`. O áudio sobe para o fal e é apagado logo depois.
 4. `10` imagens (por cena) → o prompt do script vai como está (o `Negative` entra como "Avoid: ..."). Confira; para refazer, apague e rode de novo.

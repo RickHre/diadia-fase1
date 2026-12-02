@@ -32,6 +32,7 @@ import { listarParaAcervo, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
 import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
+import { PALETAS, aplicarPaleta, tomDaCor, escolherPaleta } from './lib/paletas.js';
 import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -163,7 +164,8 @@ export function gerar(projeto, { log = console.log } = {}) {
   if (v.erros.length) { fim('ERRO NA VALIDAÇÃO', v.erros, v.avisos); return { ok: false }; }
 
   // 3-5. Resolver âncoras, aplicar perfil, montar plano
-  const perfil = lerJson(path.join(AQUI, 'perfis', `${folha.perfil ?? 'diadia-v1'}.json`), `o perfil "${folha.perfil}"`);
+  let perfil = lerJson(path.join(AQUI, 'perfis', `${folha.perfil ?? 'diadia-v1'}.json`), `o perfil "${folha.perfil}"`);
+  try { perfil = aplicarPaleta(perfil, folha.paleta); } catch (e) { fim('ERRO NA VALIDAÇÃO', [e.message], v.avisos); return { ok: false }; }
   const words = palavrasDaTranscricao(lerJson(path.join(base, folha.fonte.transcricao), 'a transcrição'));
   const duracaoVideo = duracaoPorFfprobe(path.join(base, folha.fonte.video));
   const avisos = [...v.avisos];
@@ -289,6 +291,53 @@ function exigirAprovada(projeto, saida, rascunho = false) {
   return dir;
 }
 
+// Pacote leve para o render remoto. O index.html aprovado não pode mudar (hash), então num short o avatar do pacote
+// mantém os MESMOS tempos: antes do trecho usado ele vira preto e mudo (comprime para quase nada) e termina logo depois.
+// Num vídeo de 2 min, um short de 30 s sobe ~20 MB em vez de ~110 MB.
+export function trechoDoAvatar(html) {
+  const tag = /<video\b[^>]*\bid="avatar"[^>]*>/.exec(html)?.[0];
+  if (!tag) return null;
+  const at = (k) => new RegExp(`\\b${k}="([^"]*)"`).exec(tag)?.[1];
+  const src = at('src'), ini = Number(at('data-media-start') ?? 0), dur = Number(at('data-duration'));
+  return src && Number.isFinite(ini) && Number.isFinite(dur) && dur > 0 ? { src, ini, dur } : null;
+}
+function linkarPasta(origem, destino, pular) {
+  for (const e of fs.readdirSync(origem, { withFileTypes: true })) {
+    const o = path.join(origem, e.name), d = path.join(destino, e.name);
+    if (pular.has(path.resolve(o))) continue;
+    if (e.isDirectory()) linkarPasta(o, d, pular); else ligarOuCopiar(o, d);
+  }
+}
+function midiaDoVideo(arq) {
+  const r = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,width,height,r_frame_rate,sample_rate,channels', '-of', 'json', arq], { encoding: 'utf8' });
+  const s = JSON.parse(r.stdout || '{}').streams ?? [], v = s.find(x => x.codec_type === 'video') ?? {}, a = s.find(x => x.codec_type === 'audio') ?? {};
+  const [n, d] = String(v.r_frame_rate ?? '25/1').split('/').map(Number);
+  return { w: v.width, h: v.height, fps: Math.round((n / (d || 1)) * 1000) / 1000 || 25, ar: Number(a.sample_rate) || 48000, ch: a.channels || 2 };
+}
+export function montarPacote(dir, pasta, log = console.log) {
+  const montagem = path.join(pasta, 'pacote');
+  fs.rmSync(montagem, { recursive: true, force: true });
+  const t = trechoDoAvatar(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'));
+  const orig = t && path.join(dir, t.src), total = orig && fs.existsSync(orig) ? duracaoPorFfprobe(orig) : null;
+  const margem = 0.5, fim = t ? t.ini + t.dur + margem : 0;
+  const leve = total && t.ini > 8 || (total && fim < total - 8);
+  linkarPasta(dir, montagem, new Set(leve ? [path.resolve(orig)] : []));
+  if (leve) {
+    const destino = path.join(montagem, t.src), m = midiaDoVideo(orig);
+    // preto gerado (sem decodificar o começo) + o trecho a partir de um quadro exato, juntos numa passada só (áudio contínuo)
+    const negro = Math.floor(Math.max(0, t.ini - margem) * m.fps) / m.fps, ate = Math.min(fim, total) - negro;
+    fs.mkdirSync(path.dirname(destino), { recursive: true });
+    const entradas = negro > 0 ? ['-f', 'lavfi', '-i', `color=c=black:s=${m.w}x${m.h}:r=${m.fps}:d=${negro.toFixed(4)}`,
+      '-f', 'lavfi', '-i', `anullsrc=r=${m.ar}:cl=${m.ch > 1 ? 'stereo' : 'mono'}:d=${negro.toFixed(4)}`] : [];
+    const grafo = negro > 0 ? ['-filter_complex', `[2:v]setsar=1,format=yuv420p[tv];[0:v]setsar=1,format=yuv420p[pv];[pv][1:a][tv][2:a]concat=n=2:v=1:a=1[v][a]`, '-map', '[v]', '-map', '[a]'] : [];
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...entradas, '-ss', negro.toFixed(4), '-t', ate.toFixed(4), '-i', orig, ...grafo,
+      '-r', String(m.fps), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', destino], { encoding: 'utf8' });
+    if (r.status !== 0) { log(`  ! não consegui encurtar o avatar (${(r.stderr || '').trim().slice(0, 200)}); vai inteiro.`); fs.rmSync(destino, { force: true }); ligarOuCopiar(orig, destino); }
+    else log(`  Avatar leve no pacote: trecho ${t.ini.toFixed(1)}–${(t.ini + t.dur).toFixed(1)} s · ${(fs.statSync(orig).size / 1e6).toFixed(0)} MB → ${(fs.statSync(destino).size / 1e6).toFixed(0)} MB`);
+  }
+  return montagem;
+}
+
 // Render no GitHub Actions: release RASCUNHO com o pacote -> workflow "render" -> baixa o MP4 -> apaga release e execução.
 function gh(args, { saida = 'pipe' } = {}) {
   const r = spawnSync('gh', args, { encoding: 'utf8', stdio: saida === 'pipe' ? ['ignore', 'pipe', 'pipe'] : 'inherit' });
@@ -305,8 +354,9 @@ async function renderRemoto(projeto, saida, rascunho) {
   const tag = `render-${tagDoVideo(path.basename(path.resolve(projeto)))}-${saida}-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}${crypto.randomBytes(2).toString('hex')}`;
   const pasta = path.join(path.dirname(dir), `.envio-${saida}`), pacote = path.join(pasta, `${saida}.tar`);
   fs.mkdirSync(pasta, { recursive: true });
+  const montagem = montarPacote(dir, pasta);
   // caminhos relativos: funciona com o tar do Windows e com o do Git (que confunde "C:" com host remoto)
-  const t = spawnSync('tar', ['-cf', path.relative(dir, pacote).split(path.sep).join('/'), 'index.html', ...(fs.existsSync(path.join(dir, 'aprovado.sha256')) ? ['aprovado.sha256'] : []), 'assets'], { cwd: dir, encoding: 'utf8' });
+  const t = spawnSync('tar', ['-cf', path.relative(montagem, pacote).split(path.sep).join('/'), 'index.html', ...(fs.existsSync(path.join(montagem, 'aprovado.sha256')) ? ['aprovado.sha256'] : []), 'assets'], { cwd: montagem, encoding: 'utf8' });
   if (t.status !== 0) throw new Error(`Não consegui empacotar a saída: ${t.stderr || t.error?.message}`);
   console.log(`Pacote: ${(fs.statSync(pacote).size / 1e6).toFixed(1)} MB. Enviando como release rascunho ${tag}...`);
   let runId = null, baixou = false;
@@ -438,7 +488,9 @@ const lerEnv = () => fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileS
 
 // preparar: base/script.txt + base/cenaN.mp4 -> projetos/<nome>/cenaN (avatar.mp4, fala.txt, insercao.json, folha-mestre.json) + roteiro.md.
 // Os arquivos SAEM da base (movidos), para a base ficar vazia para o próximo vídeo.
-export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI, '..', 'projetos') } = {}) {
+export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI, '..', 'projetos'), historico } = {}) {
+  // histórico de paletas do canal; com outra pasta de projetos (testes), fica nela
+  historico ??= path.resolve(raiz) === path.resolve(AQUI, '..', 'projetos') ? ARQ_PALETAS() : path.join(raiz, 'paletas-usadas.json');
   const pb = path.resolve(base);
   const script = listar(pb, /\.(txt|md)$/i).find(f => /script|roteiro/i.test(f)) ?? listar(pb, /\.(txt|md)$/i)[0];
   if (!script) throw new Error(`Não achei o script (script.txt) em ${pb}.`);
@@ -447,6 +499,8 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   const dest = path.join(raiz, nome);
   if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error(`projetos/${nome} já existe. Escolha outro nome ou arquive/apague o anterior.`);
   const videos = listar(pb, /\.(mp4|mov|webm)$/i).map(f => ({ f, n: Number(/cena\s*[-_]?\s*0*(\d+)/i.exec(f)?.[1]) })).filter(v => v.n);
+  const cor = videos.length ? corMediaDoVideo(path.join(pb, videos.sort((a, b) => a.n - b.n)[0].f)) : null, tom = cor ? tomDaCor(cor) : 'neutro';
+  const paleta = escolherPaleta(tom, lerHistoricoPaletas(historico));
   fs.mkdirSync(dest, { recursive: true });
   for (const c of r.cenas) {
     const dir = path.join(dest, `cena${c.n}`);
@@ -458,14 +512,50 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
     const v = videos.find(x => x.n === c.n);
     if (v) fs.renameSync(path.join(pb, v.f), path.join(dir, 'avatar.mp4'));
     escreverFolha(path.join(dir, 'folha-mestre.json'), { folhaMestre: '0.1', projeto: `${nome}-cena${c.n}`, perfil: 'diadia-v2',
-      fonte: { video: 'avatar.mp4', transcricao: 'transcricao.json' }, legenda: {}, assets: {}, saidas: [{ id: 'completo', formato: '16:9' }], eventos: [] });
+      fonte: { video: 'avatar.mp4', transcricao: 'transcricao.json' }, paleta, legenda: {}, assets: {}, saidas: [{ id: 'completo', formato: '16:9' }], eventos: [] });
     log(`  cena${c.n}: ${c.titulo} · fala ${c.fala ? c.fala.split(/\s+/).length + ' palavras' : 'FALTANDO'} · ${c.imagens.length} imagem(ns) · vídeo ${v ? v.f : 'FALTANDO (ponha cena' + c.n + '.mp4 na base e mova para ' + `cena${c.n}/avatar.mp4)`}`);
   }
   fs.renameSync(path.join(pb, script), path.join(dest, 'roteiro.md'));
+  registrarPaleta(nome, paleta, historico);
+  log(`  Paleta: ${paleta} (${PALETAS[paleta].nome}) · cenário ${tom}${cor ? ` (cor média ${cor.join(',')})` : ''} · troque com: cli.js paleta projetos/${nome} <nome>`);
   for (const a of r.avisos) log('  ! ' + a);
   const sobrou = fs.readdirSync(pb);
   log(`\nProjeto criado: projetos/${nome}${sobrou.length ? ` · ficou na base: ${sobrou.join(', ')}` : ' · a base ficou vazia'}`);
   return { nome, dest, roteiro: r };
+}
+
+// ---------------- Paletas ----------------
+const ARQ_PALETAS = () => path.join(CANAL, 'paletas-usadas.json');
+function lerHistoricoPaletas(arq = ARQ_PALETAS()) { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return []; } }
+function registrarPaleta(video, paleta, arq = ARQ_PALETAS()) {
+  const h = lerHistoricoPaletas(arq).filter(x => x.video !== video);
+  h.push({ video, paleta, data: new Date().toISOString().slice(0, 10) });
+  fs.mkdirSync(path.dirname(arq), { recursive: true });
+  fs.writeFileSync(arq, JSON.stringify(h, null, 1) + '\n', 'utf8');
+}
+// cor média [r, g, b] de um quadro a 25% do vídeo (null se o ffmpeg não conseguir)
+function corMediaDoVideo(arq) {
+  const d = duracaoPorFfprobe(arq) ?? 4;
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-ss', String(d / 4), '-i', arq, '-frames:v', '1', '-vf', 'scale=1:1:flags=area', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1024 });
+  return r.status === 0 && r.stdout?.length >= 3 ? [...r.stdout.subarray(0, 3)] : null;
+}
+// paleta <video> [nome]: sem nome lista a biblioteca; com nome troca em todas as cenas (rode gerar depois).
+function trocarPaleta(video, nome) {
+  const cenas = cenasDe(video), base = path.basename(path.resolve(video)), atual = lerHistoricoPaletas().find(h => h.video === base)?.paleta;
+  if (!nome) {
+    console.log(`Paletas (atual de ${base}: ${atual ?? 'nenhuma registrada'}):`);
+    for (const [k, p] of Object.entries(PALETAS)) console.log(`  ${k.padEnd(14)} ${p.nome.padEnd(24)} acento ${p.acento} · fundo ${p.fundo} · combina com cenário ${p.tons.join('/')}`);
+    console.log('Últimos vídeos: ' + lerHistoricoPaletas().slice(-5).map(h => `${h.video}=${h.paleta}`).join(', '));
+    return;
+  }
+  if (!PALETAS[nome]) throw new Error(`Paleta "${nome}" não existe (use: ${Object.keys(PALETAS).join(', ')}).`);
+  if (!cenas.length) throw new Error(`Nenhuma cena em ${video}.`);
+  for (const c of cenas) {
+    const arq = path.join(c, 'folha-mestre.json'), f = lerJson(arq, 'a Folha Mestre');
+    escreverFolha(arq, { ...f, paleta: nome });
+  }
+  registrarPaleta(base, nome);
+  console.log(`Paleta ${nome} (${PALETAS[nome].nome}) em ${cenas.length} cena(s) de ${base}. Rode gerar de novo (as saídas precisam de nova aprovação).`);
 }
 
 // transcrever: Whisper do fal (tempo por palavra) + corretor pelo fala.txt do script. Aceita uma cena ou o vídeo (todas as cenas).
@@ -577,6 +667,7 @@ export async function finalizar(video, shorts = false) {
 async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
+  if (cmd === 'paleta' && projeto) { trocarPaleta(projeto, saida); return; }
   if (cmd === 'preparar') { preparar(projeto || path.join(AQUI, '..', 'base'), saida); return; }
   if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir') });
   if (cmd === 'revisao' && projeto) return revisao(projeto, [saida, ...resto].includes('--shorts'));
