@@ -121,7 +121,14 @@ export function capitulos(cenas) {
 const humano = (nome) => { const s = String(nome).replace(/[-_]+/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 // Monta o que vai para cada vídeo. arquivos = { completo: caminho|null, shorts: [{ nome, arquivo }] }.
-export function montarEnvios({ video, arquivos, roteiro = {}, publicacao = {}, config, thumbnail = null, duracoesCenas = null }) {
+// Linha do short que leva ao vídeo longo: com o link quando o vídeo completo já foi enviado (senão, só o título).
+export const linhaDoCompleto = (tituloVideo, link) => link ? `Vídeo completo: ${tituloVideo}
+${link}` : `Vídeo completo no canal: ${tituloVideo}`;
+export function comLinkDoCompleto(descricao, link) {
+  return limparDescricao(String(descricao).replace(/^Vídeo completo no canal: (.*)$/m, (_, t) => linhaDoCompleto(t, link)));
+}
+
+export function montarEnvios({ video, arquivos, roteiro = {}, publicacao = {}, config, thumbnail = null, duracoesCenas = null, linkVideo = null }) {
   const tituloVideo = limparTitulo(publicacao.titulo || roteiro.titulo || humano(video));
   const base = publicacao.descricao || tituloVideo;
   const rodape = config.rodape ? `\n\n${config.rodape}` : '';
@@ -138,7 +145,7 @@ export function montarEnvios({ video, arquivos, roteiro = {}, publicacao = {}, c
     let titulo = publicacao.shorts?.[s.nome];
     if (!titulo) { titulo = `${humano(s.nome)} | ${tituloVideo}`; avisos.push(`Short "${s.nome}" sem título na seção Publicação: usei "${limparTitulo(titulo)}".`); }
     envios.push({ chave: path.basename(s.arquivo), tipo: 'short', arquivo: s.arquivo, thumbnail: null,
-      titulo: limparTitulo(titulo), descricao: limparDescricao(`${primeiro}\n\nVídeo completo no canal: ${tituloVideo}\n#Shorts${rodape}`), tags });
+      titulo: limparTitulo(titulo), descricao: limparDescricao(`${primeiro}\n\n${linhaDoCompleto(tituloVideo, linkVideo)}\n#Shorts${rodape}`), tags });
   }
   return { envios, avisos };
 }
@@ -390,11 +397,13 @@ export async function publicarVideo(base, { config, sim = false, agendar: ag = n
   const titulosCenas = roteiro.cenas?.map(c => c.titulo) ?? [];
   const duracoesCenas = arqs.cenas.length && titulosCenas.length === arqs.cenas.length
     ? arqs.cenas.map((c, k) => ({ titulo: titulosCenas[k], duracao: duracao(path.join(base, c, 'renders', 'completo.mp4')) })) : null;
-  const m = montarEnvios({ video, arquivos: escolhidos, roteiro, publicacao: lerPublicacao(textoRoteiro), config, thumbnail: arqs.thumbnail, duracoesCenas });
-  avisos.push(...m.avisos);
-
   const arqReg = path.join(base, 'publicado.json');
   const reg = lerRegistro(arqReg);
+  // os shorts levam o link do vídeo longo: do publicado.json (enviado antes) ou, nesta mesma rodada, logo depois de ele subir
+  let linkVideo = Object.values(reg.enviados).find(x => x.tipo === 'video')?.url ?? null;
+  const m = montarEnvios({ video, arquivos: escolhidos, roteiro, publicacao: lerPublicacao(textoRoteiro), config, thumbnail: arqs.thumbnail, duracoesCenas, linkVideo });
+  avisos.push(...m.avisos);
+  if (!linkVideo && !escolhidos.completo && escolhidos.shorts.length) avisos.push('O vídeo completo ainda não foi enviado: os shorts vão sem o link dele.');
   const jaFoi = m.envios.filter(e => reg.enviados[e.chave]);
   let faltam = m.envios.filter(e => !reg.enviados[e.chave]);
   if (ag) faltam = agendar(faltam, { dia: ag.dia, horaVideo: config.horaVideo, horasShorts: config.horasShorts, agora,
@@ -411,7 +420,8 @@ export async function publicarVideo(base, { config, sim = false, agendar: ag = n
 
   const token = tk ?? sessao(config, { fetch: f });
   const enviados = [];
-  for (const e of faltam) {
+  for (const e0 of faltam) {
+    const e = e0.tipo === 'short' && linkVideo ? { ...e0, descricao: comLinkDoCompleto(e0.descricao, linkVideo) } : e0;
     const t0 = Date.now(); let ultimo = -1;
     const pend = reg.pendentes[e.chave];
     const tamanho = fs.statSync(e.arquivo).size;
@@ -427,6 +437,7 @@ export async function publicarVideo(base, { config, sim = false, agendar: ag = n
       catch (x) { item.avisoMiniatura = x.message; log(`! miniatura não enviada: ${x.message}`); }
     }
     reg.enviados[e.chave] = item; delete reg.pendentes[e.chave]; gravarRegistro(arqReg, reg);
+    if (e.tipo === 'video') linkVideo = item.url;
     enviados.push(item);
     log(`✓ ${e.chave} → ${item.url} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }

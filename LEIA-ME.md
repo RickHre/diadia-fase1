@@ -104,7 +104,9 @@ fica em `publicado.json` (com o link de cada um) e não sobe de novo; se a inter
 **Textos.** Título = `**Título Sugerido:**` do `roteiro.md`. Descrição, tags e títulos dos shorts vêm da seção `### Publicação` do roteiro
 (o `PROMPT-ROTEIRISTA.md` já pede). Sem ela, a descrição vira só o título e o short ganha "Nome | Título do vídeo" (a tela do `18` avisa).
 Dá para editar o `roteiro.md` da pasta do vídeo antes de publicar. A descrição do vídeo ganha capítulos sozinha (título de cada cena
-com o minuto em que começa); a dos shorts leva o 1º parágrafo, "Vídeo completo no canal: ..." e `#Shorts`.
+com o minuto em que começa); a dos shorts leva o 1º parágrafo, "Vídeo completo: título" com o LINK do vídeo longo (o completo sobe primeiro; se ele já
+foi enviado antes, o link vem do `publicado.json`) e `#Shorts`. O "Vídeo relacionado" do short a API não preenche: escolha o vídeo
+longo no YouTube Studio (short → Vídeo relacionado).
 **Miniatura:** ponha `thumbnail.jpg` (ou `.png`, até 2 MB, 1280×720) na pasta do vídeo. Só vale para o vídeo completo (nos shorts o YouTube
 ignora) e exige o canal verificado por telefone (YouTube Studio → Configurações → Canal → Qualificação de recursos).
 

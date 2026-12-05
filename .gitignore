@@ -25,3 +25,5 @@ client_secret*.json
 base/
 # Histórico de paletas por vídeo (nome dos vídeos): só no PC.
 canal/paletas-usadas.json
+# Briefing do canal (estratégia e números): só no PC, o repositório é público.
+BRIEFING-CANAL.md

@@ -224,6 +224,9 @@ test('youtube: publicar envia completo + shorts com miniatura, grava os ids e n�
   assert.deepEqual(r.enviados.map(e => e.id), ['vid1', 'vid2', 'vid3']);
   assert.deepEqual(f.videos.map(v => v.corpo.snippet.title), ['Quando a Promessa Demora', 'Deus aguenta a sua honestidade?', 'Conte as estrelas, se puder']);
   assert.ok(f.videos.every(v => v.corpo.status.privacyStatus === 'private'));
+  assert.match(f.videos[1].corpo.snippet.description, /Vídeo completo: Quando a Promessa Demora\nhttps:\/\/youtu\.be\/vid1\n#Shorts/);   // o short leva ao longo
+  assert.ok(f.videos.slice(1).every(v => v.corpo.snippet.description.includes('https://youtu.be/vid1')));
+  assert.doesNotMatch(f.videos[0].corpo.snippet.description, /youtu\.be/);
   assert.equal(f.videos[0].dados.length, 700);                        // o completo, não a revisão
   assert.equal(f.videos[1].dados.length, 300);                        // o final, não o rascunho
   assert.deepEqual(f.thumbs, [{ videoId: 'vid1', tipo: 'image/jpeg', tamanho: 50 }]);
