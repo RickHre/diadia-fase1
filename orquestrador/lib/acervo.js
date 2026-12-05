@@ -3,7 +3,7 @@ import path from 'node:path';
 
 // Acervo: o que um vídeo concluído leva para o repositório PRIVADO de backup (um release por vídeo).
 //  - vídeo final: <video>/renders/*.mp4 (o juntado); sem ele, o completo de cada cena;
-//  - shorts: cenaN/renders/short-*.mp4 (e renders/short-*.mp4 de projeto avulso);
+//  - shorts e partes do TikTok: cenaN/renders/short-*.mp4 e parte-*.mp4 (e renders/short-*.mp4 de projeto avulso);
 //  - avatares: cenaN/avatar.mp4 -> avatar-cenaN.mp4 (para reeditar no futuro);
 //  - receita: tudo o que não é mídia gerada (folhas, insercao, transcrições, imagens, roteiro) num .zip.
 // Não vai: saida/ (recriada com "gerar"), renders de rascunho, pastas temporárias.
@@ -25,7 +25,7 @@ export function listarParaAcervo(base) {
   for (const c of cenas) {
     const r = path.join(base, c, 'renders');
     for (const f of mp4s(r)) {
-      if (/^short-/i.test(f)) add(path.join(r, f), envios.some(e => e.nome === f) ? `${c}-${f}` : f);
+      if (/^(short|parte)-/i.test(f)) add(path.join(r, f), envios.some(e => e.nome === f) ? `${c}-${f}` : f);
       else if (!finais.length) add(path.join(r, f), `${c}-${f}`);          // sem o vídeo juntado, guarda o de cada cena
     }
     if (fs.existsSync(path.join(base, c, 'avatar.mp4'))) add(path.join(base, c, 'avatar.mp4'), `avatar-${c}.mp4`);

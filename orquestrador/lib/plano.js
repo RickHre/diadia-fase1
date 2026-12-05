@@ -109,7 +109,9 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     const zs = ev.flatMap(zonasDoEvento);
     const painelTrechos = zs.filter(z => z.zona === 'painel' || z.zona === 'centro').map(z => [z.inicio, z.fim]).filter(([a, b]) => b - a > 0);
     const T = perfil.transicao ?? {}, corte = s.de != null;
-    const transicao = { entrada: !corte && (folha.transicao?.entrada ?? T.entrada ?? false), saida: !corte && (folha.transicao?.saida ?? T.saida ?? false) };
+    // a parte do TikTok é um vídeo sozinho: sempre abre e fecha com o fade, mesmo que no vídeo completo as cenas emendem
+    const transicao = s.parte ? { entrada: true, saida: true }
+      : { entrada: !corte && (folha.transicao?.entrada ?? T.entrada ?? false), saida: !corte && (folha.transicao?.saida ?? T.saida ?? false) };
     const paineis = ev.filter(e => e.tipo === 'destaque' || e.tipo === 'referencia').map(e => {
       const p = { id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, texto: e.texto ?? '', ref: e.ref ?? '', posicao: e.posicao ?? 'centro', som: e.som };
       if (e.leitura) p.leitura = { ...e.leitura, paginas: paginasDeLeitura(pal, e.leitura, F.painel.palavrasLeitura ?? 8, D) };
@@ -146,6 +148,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       titulo: tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null),
       sons: perfil.sons ? sinaisSonoros(paineis, elementos, transicao, seg(fim - ini), D, tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null)) : [],
       trilha: trilhaDaSaida(folha, perfil, pal, elementos, seg(fim - ini), ini),
+      ...(s.parte ? { parte: parteDaSaida(s, seg(fim - ini), zs, perfil, avisos, paineis) } : {}),
     });
   }
   for (const e of ok) {
@@ -153,6 +156,26 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     if (!naAlguma) avisos.push(`Evento ${e.id}: fora de todas as saídas (não aparece em nenhum vídeo).`);
   }
   return { plano: { folhaMestre: folha.folhaMestre, projeto: folha.projeto ?? null, perfil: perfil.id, saidas }, erros, avisos, eventos };
+}
+
+// Parte do TikTok: selo "Parte N/T" + história (topo, o vídeo todo) e, menos na última, a chamada "Continua na Parte N+1"
+// nos últimos segundos (só texto, sem gravar). Avisa se algo do centro ou um painel estiver na tela nessa hora.
+export function parteDaSaida(s, duracao, zonas, perfil, avisos, paineis = []) {
+  const P = perfil.parte ?? {}, { n, total } = s.parte;
+  const historia = String(s.parte.historia ?? '').trim();
+  const parte = { n, total, historia, selo: { inicio: seg(Math.min(P.seloEntra ?? 0.8, duracao / 4)) }, chamada: null, cedeAoSelo: [] };
+  // trechos em que o selo da Bíblia está no canto superior esquerdo (do movimento para o canto até sumir), juntando os vizinhos
+  const cantos = paineis.filter(p => p.leitura || p.soSelo).map(p => [Math.max(0, (p.tMove ?? p.inicio) - 0.35), p.fim + 0.1]).sort((a, b) => a[0] - b[0]);
+  for (const [a, b] of cantos) { const u = parte.cedeAoSelo.at(-1); if (u && a <= u[1] + 1.5) u[1] = Math.max(u[1], b); else parte.cedeAoSelo.push([a, b]); }
+  parte.cedeAoSelo = parte.cedeAoSelo.map(([a, b]) => [seg(a), seg(Math.min(duracao, b))]);
+  if (n < total) {
+    const fade = perfil.transicao?.fadeSaida ?? 0.45, d = Math.min(P.chamada ?? 3.4, duracao / 3);
+    const inicio = seg(Math.max(0, duracao - d)), fim = seg(duracao);
+    parte.chamada = { inicio, fim, sai: seg(fim - fade), texto: P.textoChamada ?? 'Continua na', destino: `Parte ${n + 1}` };
+    for (const z of zonas) if (z.fim > inicio + 0.05 && ['centro', 'painel'].includes(z.zona))
+      avisos.push(`Saída ${s.id}: ${z.id} está na tela durante a chamada "Continua na Parte ${n + 1}" (últimos ${fmt(d)}).`);
+  }
+  return parte;
 }
 
 // Páginas de legenda karaokê: grupos curtos de palavras. A legenda some enquanto um painel está na tela.
@@ -291,10 +314,13 @@ export function trilhaDaSaida(folha, perfil, pal, elementos, duracao, inicioDaSa
   const enc = elementos.find(e => e.tipo === 'encerramento');
   // data-volume = nível mais alto (o do final); os pontos são frações dele: pausa = 1/pico, fala = abaixar/pico, final = 1.
   const pico = Math.max(1, folha.trilha?.final ?? cfg.final ?? 1), P = (v) => seg(v / pico);
-  const pts = [{ t: 0, v: P(1) }];
+  // fala colada na borda (cenas cortadas de um vídeo único, ou pausa curta no começo/fim): a música já entra/sai baixa,
+  // sem subir por um instante no corte entre as cenas
+  const pts = [{ t: 0, v: P(falas.length && falas[0][0] < pausa ? baixo : 1) }];
   for (const [a, b] of falas) {
     if (enc && a >= enc.inicio) break;
-    pts.push({ t: seg(Math.max(0, a - rampa)), v: P(1) }, { t: seg(a), v: P(baixo) }, { t: seg(b), v: P(baixo) }, { t: seg(Math.min(duracao, b + rampa)), v: P(1) });
+    const colaFim = !enc && duracao - b < pausa;
+    pts.push({ t: seg(Math.max(0, a - rampa)), v: pts.length === 1 && a < pausa ? P(baixo) : P(1) }, { t: seg(a), v: P(baixo) }, { t: seg(b), v: P(baixo) }, { t: seg(Math.min(duracao, b + rampa)), v: colaFim ? P(baixo) : P(1) });
   }
   if (enc && pico > 1) {                                                         // no encerramento a música sobe um pouco
     const t0 = Math.max(pts.at(-1).t, enc.inicio);

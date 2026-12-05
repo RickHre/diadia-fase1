@@ -77,3 +77,16 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    Testado nas falas de Abrão: sai quase igual às folhas feitas à mão. `produzir` (opção 0) encadeia preparar → revisão e retoma.
    `preparar` usa a paleta sugerida pelo roteiro se não for uma das 2 últimas. Paleta oliva conferida na tela. `npm test` = 46 testes.
    O dia a dia está descrito em `CLAUDE.md` (para rodar num modelo mais barato).
+11. **Publicação no YouTube (02/12)**: `lib/youtube.js` + `cli.js publicar <video>` (opção 18) e `youtube-login` (opção 19).
+   YouTube Data API v3 com OAuth do canal (app para computador, PKCE, servidor em 127.0.0.1; escopos youtube.upload + youtube.readonly),
+   refresh token no `.env` (`YT_*`). Envio "resumable" em pedaços de 8 MB com retomada (sessão salva em `publicado.json` → `pendentes`),
+   ids em `<video>/publicado.json` (vai na receita do acervo). Textos: Título Sugerido + seção `### Publicação` do roteiro (descrição,
+   tags, títulos dos shorts; PROMPT-ROTEIRISTA atualizado); capítulos pelas cenas; agendamento com `publishAt` (vídeo às YT_HORA_VIDEO,
+   shorts depois dele nos YT_HORAS_SHORTS). API conferida em 02/12/2026: upload ≈ 100 unidades, cota própria de envios desde jun/2026;
+   desde 02/11/2026 vídeos de app não verificado NÃO ficam presos em privado. Testes com fetch simulado (test/youtube.test.js), 56 no total.
+   Falta: o usuário criar o projeto no Google Cloud e rodar a opção 19.
+12. **Vídeo único (03/12)**: avatar gravado num arquivo só → `preparar` guarda `video-unico.mp4`; `transcrever` faz 1 Whisper do vídeo
+   inteiro, corrige pelo script todo, `lib/divisao.js` acha o começo de cada cena e corta no meio da pausa (libx264 crf 16; o original
+   tem keyframe a cada 10 s, corte sem recodificar não serve); cada cena ganha avatar.mp4 + transcricao-whisper.json (o resto do fluxo
+   não muda). Encerramento do rascunho aceita "Nos vemos..." ou cai na última frase. 1º caso: Isaque / Gênesis 22 (`projetos/isaque-genesis-22`,
+   paleta vinho sugerida; as sugestões do script vieram no formato antigo e foram convertidas à mão).

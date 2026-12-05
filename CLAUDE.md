@@ -6,6 +6,7 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 
 ## O dia a dia (o normal é só isto)
 1. O usuário põe em `base/` o `script.txt` (feito com `PROMPT-ROTEIRISTA.md`) e `cena1.mp4` … `cena4.mp4`.
+   Ou um vídeo só, de qualquer nome: o `transcrever` divide nas cenas sozinho (corta nas pausas entre as cenas).
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
    Faz preparar → transcrever → rascunho das folhas → imagens por IA → b-roll → gerar → revisão no GitHub.
    Retoma de onde parou: rodar de novo é seguro. `--sem-imagens` não gera imagens (pergunte antes de gastar, se não foi pedido).
@@ -13,6 +14,7 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 4. O usuário assiste `projetos/<video>/renders/<video>-revisao.mp4` e os `cenaN/renders/short-*-rascunho.mp4` e pede ajustes.
 5. Ajustes = editar `cenaN/folha-mestre.json` e rodar `node orquestrador/cli.js gerar projetos/<video>/cenaN`
    (depois `revisao projetos/<video>` de novo, ou `--shorts`).
+   O rascunho também cria `parte-N` em cada cena: a cena inteira em 9:16 para o TikTok ("Parte N/T" + chamada da próxima). Vai junto com os shorts (resposta S).
 6. **Aprovar é do usuário** (`aprovar-tudo`, opção 15). Depois `finalizar` (opção 16, e com S para os shorts) e `arquivar` (opção 11).
 
 ## Regras que não podem quebrar

@@ -33,7 +33,7 @@ export function lerRoteiro(texto) {
       const cab = /^\*\*(\d+)\s*[—–-]\s*([^*]+)\*\*/.exec(it.trim());
       const num = Number(cab[1]), nome = cab[2].trim();
       const onde = /\*\*Onde inserir:\*\*[^`]*`([^`]+)`/i.exec(it)?.[1];
-      const prompt = /```[a-z]*\n([\s\S]*?)```/i.exec(it)?.[1]?.replace(/\s+/g, ' ').trim();
+      const prompt = (/```[a-z]*\n([\s\S]*?)```/i.exec(it)?.[1] ?? /\*\*Prompt:\*\*\s*(.+)/i.exec(it)?.[1])?.replace(/\s+/g, ' ').trim();   // bloco ``` ou "**Prompt:** ..." na linha
       c.imagens.push({
         numero: num,
         nome_arquivo: arquivos[num] ?? `${num}-${slug(nome)}.jpg`,

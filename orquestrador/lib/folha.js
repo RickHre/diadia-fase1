@@ -84,6 +84,13 @@ export function validarFolha(f, { existe = () => true } = {}) {
     if ((s?.de == null) !== (s?.ate == null)) E(`${nome}: um corte precisa de "de" e "ate" juntos.`);
     if (s?.legenda != null && typeof s.legenda !== 'boolean') E(`${nome}: "legenda" deve ser true ou false.`);
     if (s?.id && !/^[a-z0-9][a-z0-9_-]*$/i.test(s.id)) E(`${nome}: use só letras, números, "-" e "_" no id (vira nome de pasta).`);
+    if (s?.parte != null) {                                   // parte do TikTok: a cena inteira em 9:16, com "Parte N/T" e a chamada da próxima
+      const p = s.parte;
+      if (!Number.isInteger(p?.n) || !Number.isInteger(p?.total) || p.n < 1 || p.n > p.total) E(`${nome}: "parte" precisa de "n" e "total" (inteiros, n de 1 a total).`);
+      if (p?.historia != null && typeof p.historia !== 'string') E(`${nome}: "parte.historia" deve ser um texto.`);
+      if (s.formato !== '9:16') E(`${nome}: uma parte é sempre "9:16".`);
+      if (s.de != null) E(`${nome}: uma parte é a cena inteira (sem "de"/"ate").`);
+    }
   }
 
   // eventos

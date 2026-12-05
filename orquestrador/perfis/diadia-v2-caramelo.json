@@ -120,7 +120,7 @@
   "trilha": {
     "ativa": true,
     "pasta": "trilhas",
-    "volume": 0.15,
+    "volume": 0.176,
     "abaixar": 0.45,
     "pausaSobe": 1.2,
     "rampa": 0.35,
@@ -132,7 +132,7 @@
   "sons": {
     "pasta": "sons",
     "volumes": {
-      "biblia-aparece": 0.3,
+      "biblia-aparece": 0.225,
       "biblia-move": 0.35,
       "painel-sobe": 0.35,
       "painel-desce": 0.3,

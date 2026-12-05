@@ -1,5 +1,5 @@
 import { esc } from './texto.js';
-import { compilarElementos, cssLayout, audiosDaSaida, compilarTitulo } from './layout.js';
+import { compilarElementos, cssLayout, audiosDaSaida, compilarTitulo, compilarParte } from './layout.js';
 
 // Plano (uma saída) + perfil -> composição HyperFrames (index.html).
 // O compilador só preenche parâmetros de blocos fixos do perfil; não inventa animação por vídeo.
@@ -128,6 +128,7 @@ export function compilarSaida(s, perfil) {
   html.push(...L2.html); tw.push(...L2.tw);
   if (s.titulo) { const T = compilarTitulo(s, perfil); html.push(...T.html); tw.push(...T.tw); }
   else if (s.identidade?.src) html.push(`<img class="marca" id="marca" src="${esc(s.identidade.src)}" alt="">`);
+  if (s.parte) { const Pt = compilarParte(s, perfil); html.push(...Pt.html); tw.push(...Pt.tw); }
   const TR = perfil.transicao ?? {};
   if (s.transicao?.entrada || s.transicao?.saida) {
     html.push('<div id="preto"></div>');

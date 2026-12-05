@@ -182,14 +182,13 @@ export function numeros(words, ocupado = () => false) {
       if (norm(words[j + 1]?.text) === 'mil' && valor < 1000) { valor *= 1000; j++; }
     }
     if (valor == null || valor < 10 || /[.,;:!?]$/.test(words[j].text)) continue;
-    const rot = [];
-    for (let q = j + 1; q < words.length && rot.length < 3; q++) {
-      const t = limpa(words[q].text); if (!t) break;
-      if (rot.length && ['em', 'que', 'e', 'para', 'quando', 'se'].includes(norm(t))) break;
-      rot.push(t.toLowerCase());
-      if (/[.,;:!?…]$/.test(words[q].text)) break;
-    }
-    if (!rot.length || rot.length === 1 && ARTIGOS.has(norm(rot[0]))) continue;
+    if (norm(words[j + 1]?.text) === 'e') continue;                 // "vinte e poucos": número aproximado, fica de fora
+    // rótulo: o substantivo seguinte, mais "de X" ("anos de aflição")
+    const rot = [], s1 = limpa(words[j + 1]?.text ?? '');
+    if (!s1 || ARTIGOS.has(norm(s1)) || s1.length < 3) continue;
+    rot.push(s1.toLowerCase());
+    if (!/[.,;:!?…]$/.test(words[j + 1].text) && ['de', 'do', 'da', 'dos', 'das'].includes(norm(words[j + 2]?.text)) && limpa(words[j + 3]?.text ?? ''))
+      rot.push(norm(words[j + 2].text), limpa(words[j + 3].text).toLowerCase());
     out.push({ i: k, j: j + rot.length, valor, rotulo: rot.join(' ') });
     k = j + rot.length;
   }
@@ -265,7 +264,7 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     if (!livre(tri[0].i, tri[2].j)) continue;
     const itens = tri.map(s => {
       const ws = words.slice(s.i, s.j + 1).map(w => limpa(w.text)).filter(Boolean);
-      return { texto: cap(ws.slice(0, 5).join(' ')), em: texto(words, s.i, Math.min(s.j, s.i + 2)) };
+      return { texto: cap(ws.slice(0, 6).join(' ')), em: texto(words, s.i, Math.min(s.j, s.i + 2)) };
     });
     cand.push({ prio: 4, ev: { id: id('p'), tipo: 'palavras', ...trecho(tri[0].i, tri[2].j), itens } }); marcar(tri[0].i, tri[2].j);
   }
@@ -278,8 +277,10 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
   const fs_ = frases(words), total = words.at(-1).end;
   if (cena === 1) {
     const f = fs_.find(x => words[x.i].start >= total * 0.4 && MARCAS_MEIO.some(m => tokens(texto(words, x.i, x.i + 3)).join(' ').startsWith(m.replace(/ /g, ' '))));
-    if (f) cand.push({ prio: 3, ev: { id: 'i1', tipo: 'inscricao', em: ancoraDe(words, f.i, 4), duracao: 5.5, texto: 'Está gostando do vídeo?' } });
-    else avisos.push('Inscrição: não achei um "Sabe o que..." / "Pense nisso" depois do meio da cena 1; ficou sem o lembrete.');
+    // sem marca do canal: a 1ª frase que começa entre 45% e 75% da cena e não está coberta por outro evento
+    const g = f ?? fs_.find(x => words[x.i].start >= total * 0.45 && words[x.i].start <= total * 0.75 && livre(x.i, Math.min(x.j, x.i + 8)));
+    if (g) cand.push({ prio: 3, ev: { id: 'i1', tipo: 'inscricao', em: ancoraDe(words, g.i, 4), duracao: 5.5, texto: 'Está gostando do vídeo?' } });
+    else avisos.push('Inscrição: não achei lugar para o lembrete no meio da cena 1; ficou sem.');
   }
   if (ultima) {
     const k = words.findIndex(w => norm(w.text) === 'comentarios');
@@ -287,18 +288,23 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
       const d = words.slice(Math.max(0, k - 5), k).findIndex(w => norm(w.text) === 'deixe');
       cand.push({ prio: 3, ev: { id: cena === 1 ? 'i2' : 'i1', tipo: 'inscricao', em: ancoraDe(words, d >= 0 ? Math.max(0, k - 5) + d : Math.max(0, k - 3), 4), duracao: 5.5, texto: 'Gostou do vídeo?' } });
     }
-    const fimV = ocorrencias(words, 'ate o proximo video')[0];
-    if (fimV) cand.push({ prio: 1, ev: { id: 'e1', tipo: 'encerramento', em: texto(words, fimV.i, fimV.j) } });
-    else avisos.push('Encerramento: não achei "Até o próximo vídeo" na última cena; ficou sem encerramento.');
+    // encerramento: a despedida ("Até o próximo vídeo", "Nos vemos..."); sem ela, a última frase da fala
+    const fimV = ['ate o proximo video', 'nos vemos', 'ate a proxima', 'ate o proximo'].map(f => ocorrencias(words, f).at(-1)).find(Boolean);
+    const ultimaF = frases(words).at(-1);
+    const iEnc = fimV ? fimV.i : ultimaF.i;
+    cand.push({ prio: 1, ev: { id: 'e1', tipo: 'encerramento', em: ancoraDe(words, iEnc, Math.min(3, words.length - iEnc)) ?? texto(words, iEnc, Math.min(words.length - 1, iEnc + 2)) } });
+    if (!fimV) avisos.push(`Encerramento: sem "Até o próximo vídeo" / "Nos vemos"; ficou na última frase (${fala(iEnc, iEnc + 4)}).`);
   }
 
   // shorts das sugestões que caem nesta cena
   const saidas = [{ id: 'completo', formato: '16:9' }];
   for (const s of sugestoes.shorts ?? []) {
-    const a = ocorrencias(words, tokens(s.de).slice(0, 6).join(' '))[0];
+    // tolerante: o avatar às vezes fala uma palavra a mais ou a menos ("registra a luta"); tenta começos e fins mais curtos
+    const iniT = tokens(s.de), fimT = tokens(s.ate);
+    const a = [6, 4, 3].map(n => ocorrencias(words, iniT.slice(0, n).join(' '))).find(o => o.length === 1)?.[0];
     if (!a) continue;
-    const fimT = tokens(s.ate), b = ocorrencias(words, fimT.slice(-5).join(' '), a.i)[0];
-    if (!b) { avisos.push(`Short "${s.nome}": achei o começo na cena ${cena}, mas não o fim \`${s.ate}\` depois dele.`); continue; }
+    const b = [5, 3, 2].map(n => ocorrencias(words, fimT.slice(-n).join(' '), a.i)[0]).find(Boolean);
+    if (!b) continue;                                     // começo parecido numa cena, mas o short não está nela (o rascunho avisa se não achar em nenhuma)
     const dur = words[b.j].end - words[a.i].start;
     if (dur > 60) avisos.push(`Short "${s.nome}": ${dur.toFixed(0)} s (mais de 60 s; o YouTube Shorts aceita até 3 min, mas o ideal é até 55 s).`);
     saidas.push({ id: `short-${s.nome}`, formato: '9:16', ...trecho(a.i, b.j) });

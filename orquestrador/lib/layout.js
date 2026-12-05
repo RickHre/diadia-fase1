@@ -258,8 +258,43 @@ export function cssLayout(s, perfil) {
 .ctit-l{display:inline-block;transform-origin:50% 80%;color:#FFFFFF;text-shadow:0 2px 10px rgba(0,0,0,.55)}
 .ctit-cur{display:inline-block;width:4px;height:.9em;margin-left:4px;vertical-align:-.08em;background:${C.acento};border-radius:2px}
 .marca{position:absolute;z-index:45;top:${px(H * (perfil.identidade?.margem ?? 0.035))};right:${px(W * (perfil.identidade?.margem ?? 0.035))};width:${px(W * (perfil.identidade?.largura ?? 0.07) * (v ? 1.6 : 1))};height:auto;opacity:${perfil.identidade?.opacidade ?? 0.6}}
+.pt{position:absolute;z-index:46;top:${px(H * (v ? 0.03 : 0.04))};left:${px(W * (v ? 0.05 : 0.035))};max-width:${px(W * (v ? 0.46 : 0.3))};display:flex;flex-direction:column;align-items:flex-start;text-align:left;pointer-events:none}
+.pt-n{font-weight:800;font-size:${px(v ? 30 : 26)};letter-spacing:.24em;text-transform:uppercase;color:${C.acento};${sombra}}
+.pt-b{width:${px(56)};height:${px(4)};margin:${px(10)} 0 ${px(8)};background:${C.acento};border-radius:99px;transform-origin:0% 50%}
+.pt-h{font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 44 : 38)};line-height:1.15;letter-spacing:.01em;color:#FFFFFF;opacity:${perfil.titulo?.opacidade ?? 0.55};text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.ch{z-index:42;pointer-events:none}
+.ch-veu{position:absolute;left:0;right:0;top:${px(H * (v ? 0.36 : 0.3))};height:${px(H * (v ? 0.34 : 0.42))};background:radial-gradient(ellipse 70% 50% at 50% 50%, ${fundo}C8 0%, ${fundo}80 45%, ${fundo}00 100%)}
+.ch-cx{position:absolute;left:0;right:0;top:${px(H * (v ? 0.43 : 0.38))};display:flex;flex-direction:column;align-items:center;text-align:center}
+.ch-t{font-weight:500;font-size:${px(v ? 34 : 30)};text-transform:uppercase;letter-spacing:.32em;color:${C.acento};margin-bottom:${px(10)};${sombra}}
+.ch-m{overflow:hidden;padding:0 .1em .08em}
+.ch-d{font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 124 : 104)};line-height:1.08;color:#FFFFFF;filter:drop-shadow(0 4px 18px rgba(0,0,0,.6))}
+.ch-l{width:${px(v ? 150 : 130)};height:${px(5)};margin-top:${px(18)};background:linear-gradient(90deg, ${C.acento}00, ${C.acento}, ${C.acento}00);border-radius:99px}
 #preto{position:absolute;inset:0;z-index:99;background:#000;opacity:0;pointer-events:none}
 `;
+}
+
+// Parte do TikTok: "PARTE N/T" + nome da história no topo à direita (embaixo do título do canal), o vídeo todo;
+// e a chamada "Continua na / Parte N+1", só texto, nos últimos segundos (o fade de saída da parte fecha por cima).
+export function compilarParte(s, perfil) {
+  const P = s.parte, html = [], tw = [], n2 = (x) => Number(Number(x).toFixed(3));
+  html.push(`<div class="pt" id="pt"><div class="pt-n" id="pt-n">Parte ${P.n}/${P.total}</div>${P.historia ? `<div class="pt-b" id="pt-b"></div><div class="pt-h" id="pt-h">${esc(P.historia)}</div>` : ''}</div>`);
+  const t0 = P.selo.inicio;
+  tw.push(`tl.from('#pt-n', { opacity: 0, x: -24, duration: 0.6, ease: 'power3.out' }, ${t0});`);
+  if (P.historia) tw.push(`tl.from('#pt-b', { scaleX: 0, duration: 0.6, ease: 'power3.out' }, ${n2(t0 + 0.2)});`,
+    `tl.from('#pt-h', { opacity: 0, y: -10, duration: 0.6, ease: 'power2.out' }, ${n2(t0 + 0.35)});`);
+  // o selo da Bíblia também vai para o canto superior esquerdo: a parte sai antes dele chegar e volta quando ele sai
+  for (const [a, b] of P.cedeAoSelo ?? []) tw.push(`tl.to('#pt', { opacity: 0, x: -16, duration: 0.35, ease: 'power2.in' }, ${a});`,
+    `tl.to('#pt', { opacity: 1, x: 0, duration: 0.5, ease: 'power2.out' }, ${b});`);
+  const C = P.chamada;
+  if (C) {
+    html.push(`<div id="ch" class="clip ch" data-start="${C.inicio}" data-duration="${n2(C.fim - C.inicio)}" data-track-index="7"><div class="ch-veu" id="ch-veu"></div><div class="ch-cx"><div class="ch-t" id="ch-t">${esc(C.texto)}</div><div class="ch-m"><div class="ch-d" id="ch-d">${esc(C.destino)}</div></div><div class="ch-l" id="ch-l"></div></div></div>`);
+    tw.push(`tl.fromTo('#ch-veu', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'sine.out' }, ${C.inicio});`,
+      `tl.fromTo('#ch-t', { opacity: 0, letterSpacing: '0.7em' }, { opacity: 1, letterSpacing: '0.32em', duration: 0.9, ease: 'power3.out' }, ${n2(C.inicio + 0.1)});`,
+      `tl.from('#ch-d', { yPercent: 105, duration: 0.75, ease: 'expo.out' }, ${n2(C.inicio + 0.35)});`,
+      `tl.from('#ch-l', { scaleX: 0, duration: 0.8, ease: 'power3.inOut' }, ${n2(C.inicio + 0.55)});`,
+      `tl.to('#ch-l', { opacity: 0.45, duration: 0.6, yoyo: true, repeat: 1, ease: 'sine.inOut' }, ${n2(C.inicio + 1.5)});`);
+  }
+  return { html, tw };
 }
 
 // Título do canal (topo à direita). Digitado: cada letra aparece no seu tempo com um cursor dourado; ao fim, um brilho

@@ -26,6 +26,9 @@ echo 14 = revisao: rascunhos no GitHub, juntados num video para voce assistir
 echo 15 = aprovar tudo (depois de assistir a revisao)
 echo 16 = finalizar: render final das aprovadas, juntar e apagar rascunhos
 echo 17 = rascunho das folhas (eventos e shorts a partir da fala e das sugestoes do roteiro)
+echo  --- YouTube (digite so a pasta do video) ---
+echo 18 = publicar no YouTube o video completo e os shorts finais (privado ou agendado)
+echo 19 = conectar ao canal do YouTube (uma vez so; abre o navegador)
 echo  --- tudo de uma vez ---
 echo  0 = produzir: preparar, transcrever, rascunho, imagens, b-roll, gerar e revisao (retoma de onde parou)
 set /p ACAO=Acao: 
@@ -53,6 +56,12 @@ if "%ACAO%"=="13" (
 )
 for %%A in (14 15 16) do if "%ACAO%"=="%%A" goto :lote
 if "%ACAO%"=="11" goto :arquivar
+if "%ACAO%"=="18" goto :publicar
+if "%ACAO%"=="19" (
+  node orquestrador\cli.js youtube-login
+  pause
+  goto :eof
+)
 if "%ACAO%"=="9" (
   node orquestrador\cli.js broll "projetos\%PROJ%"
   pause
@@ -117,6 +126,31 @@ node orquestrador\cli.js produzir "%PROJ%" %FLAG%
 pause
 goto :eof
 
+:publicar
+node orquestrador\cli.js publicar "projetos\%PROJ%" --sim
+if errorlevel 1 (
+  pause
+  goto :eof
+)
+echo.
+echo  P = enviar como PRIVADO (voce confere e publica no YouTube Studio)
+echo  A = AGENDAR (video no horario YT_HORA_VIDEO e shorts nos YT_HORAS_SHORTS do .env)
+echo  N = cancelar
+set "MODO="
+set /p MODO=Como enviar? (P/A/N): 
+if /i "%MODO%"=="P" (
+  node orquestrador\cli.js publicar "projetos\%PROJ%" --privado
+  pause
+  goto :eof
+)
+if /i not "%MODO%"=="A" goto :eof
+set "DIA="
+set /p DIA=Dia do video (Enter = hoje; ou amanha; ou 25/12/2026): 
+if "%DIA%"=="" set "DIA=hoje"
+node orquestrador\cli.js publicar "projetos\%PROJ%" --dia "%DIA%"
+pause
+goto :eof
+
 :arquivar
 echo Vai enviar o video final, os shorts, os avatares e a receita de "%PROJ%" para o acervo privado,
 echo conferir arquivo por arquivo e so entao apagar a pasta do PC.
@@ -129,7 +163,7 @@ goto :eof
 
 :lote
 set "SH="
-set /p SH=Shorts em vez do video completo? (S/N): 
+set /p SH=Shorts e partes do TikTok em vez do video completo? (S/N): 
 set "FLAG="
 if /i "%SH%"=="S" set "FLAG=--shorts"
 if "%ACAO%"=="14" node orquestrador\cli.js revisao "projetos\%PROJ%" %FLAG%

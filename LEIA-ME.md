@@ -77,6 +77,9 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
 
 1. Coloque em `base/` o `script.txt` (formato do vídeo de Abrão: `### CENA N:` + `**Fala do Avatar:**`; imagens com `**NN — Título**`,
    `**Onde inserir:** Em `trecho falado``, o prompt em bloco ``` e `Negative:` opcional) e os vídeos `cena1.mp4`… (ou "Cena 1.mp4").
+   **Ou um vídeo só** (o avatar gravado de uma vez, qualquer nome): o `preparar` guarda como `video-unico.mp4` e o `transcrever`
+   transcreve o vídeo inteiro uma vez, acha o começo de cada cena pela fala do script, corta no meio da pausa entre as cenas
+   (recodifica em alta qualidade para o corte ficar exato; alguns minutos no PC) e segue como se tivessem vindo 4 arquivos.
 2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha com a paleta escolhida) e `roteiro.md`; a base fica vazia.
 3. `13` transcrever → Whisper do fal.ai (tempo por palavra; US$ 0 hoje) e o corretor troca a grafia pela do script (nomes, acentos,
    pontuação), mantendo o tempo. Relatório em `cenaN/relatorio-transcricao.txt`. O áudio sobe para o fal e é apagado logo depois.
@@ -89,10 +92,59 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
 6. `14` revisão → rascunhos no GitHub, sem aprovação, juntados em `renders/<video>-revisao.mp4`: assista no player (não pesa como o preview).
    Shorts: responda S e eles saem em `cenaN/renders/short-*-rascunho.mp4`.
 7. `15` aprovar tudo (você, depois de assistir) → `16` finalizar: render final das aprovadas em paralelo, junta e apaga os rascunhos.
-8. Shorts: `14`/`15`/`16` respondendo S. Por fim, `11` arquiva no acervo e tira do PC.
+8. Shorts e partes do TikTok: `14`/`15`/`16` respondendo S. Depois `18` publica no YouTube (seção 9) e, por fim, `11` arquiva no acervo e tira do PC.
+
+## 9. Publicar no YouTube
+
+Depois do `16` (finalizar, com e sem S): `projeto.cmd` → pasta do vídeo → `18`. Ele mostra o que vai subir (título de cada vídeo) e pergunta:
+**P** = privado (você confere no YouTube Studio e publica) ou **A** = agendar (o vídeo às 18h e os shorts nos horários seguintes).
+Sobe `renders/<video>-completo.mp4` e cada `cenaN/renders/short-*.mp4` (rascunhos não). Rodar de novo é seguro: o que já subiu
+fica em `publicado.json` (com o link de cada um) e não sobe de novo; se a internet cair, ele continua o envio de onde parou.
+
+**Textos.** Título = `**Título Sugerido:**` do `roteiro.md`. Descrição, tags e títulos dos shorts vêm da seção `### Publicação` do roteiro
+(o `PROMPT-ROTEIRISTA.md` já pede). Sem ela, a descrição vira só o título e o short ganha "Nome | Título do vídeo" (a tela do `18` avisa).
+Dá para editar o `roteiro.md` da pasta do vídeo antes de publicar. A descrição do vídeo ganha capítulos sozinha (título de cada cena
+com o minuto em que começa); a dos shorts leva o 1º parágrafo, "Vídeo completo no canal: ..." e `#Shorts`.
+**Miniatura:** ponha `thumbnail.jpg` (ou `.png`, até 2 MB, 1280×720) na pasta do vídeo. Só vale para o vídeo completo (nos shorts o YouTube
+ignora) e exige o canal verificado por telefone (YouTube Studio → Configurações → Canal → Qualificação de recursos).
+
+**Configuração (uma vez só, uns 15 minutos):**
+1. Entre em https://console.cloud.google.com com a conta Google do canal → crie um projeto (ex.: `dialogo-diario`).
+2. "APIs e serviços" → "Biblioteca" → procure **YouTube Data API v3** → **Ativar**.
+3. "Tela de consentimento OAuth" (ou "Google Auth Platform"): tipo **Externo**, nome do app (ex.: Diálogo Diário Envio), seu e-mail
+   nos campos de contato. Em "Público-alvo" → "Usuários de teste", adicione o e-mail da conta do canal.
+   O app fica "Em teste": a permissão **vence a cada 7 dias** (rode o `19` de novo uma vez por semana; 1 minuto).
+   Para não vencer, é preciso **Publicar app** ("Em produção"), e o Google só libera o botão com página inicial e política de
+   privacidade num site seu (ex.: GitHub Pages). Não precisa mandar para verificação: o app é só seu.
+4. "Credenciais" (ou "Clientes") → **Criar ID do cliente OAuth** → tipo **App para computador** → criar → **Baixar JSON**.
+   Salve o arquivo (`client_secret_....json`) aqui na pasta `fase1` (ele nunca vai para o GitHub).
+5. `projeto.cmd` → qualquer nome → `19`. O navegador abre: escolha a conta **do canal** (se o canal é uma conta de marca, escolha o canal);
+   no aviso "O Google não verificou este app" clique em **Avançado → Acessar (não seguro)** e depois em **Continuar/Permitir**.
+   O programa mostra o nome do canal autorizado e guarda a permissão no `.env` (`YT_REFRESH_TOKEN`). Depois pode apagar o JSON baixado.
+6. Opcional, no `.env` (modelo em `.env.exemplo`): `YT_HORA_VIDEO` (18:00), `YT_HORAS_SHORTS` (08:00,10:00,12:00,14:00,16:00,20:00,21:00),
+   `YT_PRIVACIDADE` (privado / nao-listado / publico), `YT_CATEGORIA` (22 Pessoas e blogs; 27 Educação), `YT_RODAPE` (texto no fim de toda descrição).
+
+**Agendamento:** o vídeo entra no dia escolhido às `YT_HORA_VIDEO`; os shorts, um por horário de `YT_HORAS_SHORTS`, sempre DEPOIS do vídeo
+(o resto do dia e o dia seguinte). Com 7 horários e até 7 shorts, os shorts de um vídeo acabam antes dos do vídeo do dia seguinte.
+Agendado fica "privado" até a hora, e o YouTube publica sozinho. Para mudar um horário depois, use o YouTube Studio.
+
+**Limites:** desde 2026 os envios têm cota própria na API (cerca de 100 por dia): 1 vídeo + 7 shorts cabe com folga.
+Se aparecer "limite diário", a cota volta à meia-noite do Pacífico (5h em Brasília); rode de novo depois. Desde 02/11/2026 o Google
+não prende mais em "privado" os vídeos enviados por apps não verificados. Mesmo assim, confira o primeiro envio no Studio.
+Se der "a permissão venceu": rode o `19` de novo (no modo teste isso acontece a cada 7 dias).
+
+**Configuração atual (02/12/2026):** conta do canal no Google Cloud, projeto "My First Project", app "Diálogo Diário Envio" (Externo,
+**em teste**, usuário de teste = a conta do canal), cliente "orquestrador-fase1" (app para computador). A conta tem dois canais:
+no `19`, escolha **Diálogo Diário**.
+
+Linha de comando: `node orquestrador/cli.js publicar <pasta-do-video> [--sim] [--privado|--nao-listado|--publico] [--agendar] [--dia AAAA-MM-DD|amanha] [--so-video|--so-shorts]`
+e `node orquestrador/cli.js youtube-login [client_secret.json]`.
 
 ## Regras importantes
 - **Uma Folha Mestre por bloco** importado no Blueprint.
+- **Partes do TikTok** (`parte-1` … `parte-4`): o rascunho cria uma por cena, a cena INTEIRA em `9:16` com o visual dos shorts, o selo
+  "PARTE N/T" + nome da história (do Título Sugerido) no topo à direita, fade nas duas pontas e, menos na última, a chamada
+  "Continua na Parte N+1" nos últimos ~3 s (só texto). Saem em `cenaN/renders/parte-N.mp4`, vão para o acervo e NÃO vão para o YouTube.
 - **Shorts** são saídas `9:16` com `de`/`ate` (frases da fala). O corte recomeça do zero e as imagens daquele trecho são recortadas para 9:16.
 - **Legenda**: por padrão ligada no 9:16 e desligada no 16:9 (perfil). Vale forçar por folha (`"legenda": { "ativa": false }`) ou por saída (`"legenda": true`). **Sempre some enquanto um painel (destaque ou referência) está na tela.**
 - **Preview obrigatório**: o render só aceita uma saída aprovada; se a composição mudar depois da aprovação, é preciso aprovar de novo.

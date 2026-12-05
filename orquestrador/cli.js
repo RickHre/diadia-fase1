@@ -36,7 +36,9 @@ import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript } from './lib/
 import { corrigirComScript } from './lib/corretor.js';
 import { PALETAS, aplicarPaleta, tomDaCor, escolherPaleta } from './lib/paletas.js';
 import { lerSugestoes, rascunhoDaCena, capituloPrincipal } from './lib/rascunho.js';
+import { cortesDasCenas, trechoDasPalavras } from './lib/divisao.js';
 import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
+import * as yt from './lib/youtube.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const CANAL = process.env.FASE1_CANAL ? path.resolve(process.env.FASE1_CANAL) : path.join(AQUI, '..', 'canal');       // sons, trilhas e identidade do canal (iguais para todos os vídeos)
@@ -223,8 +225,8 @@ function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
       const c = cenaDoVideo(base);
       if (c) {
         s.trilha.inicioNoArquivo = Number((s.trilha.inicioNoArquivo + c.antes).toFixed(3));
-        if (!c.primeira && s.origem.inicio === 0) s.trilha.fadeIn = 0;
-        if (!c.ultima && Math.abs(s.origem.fim - c.duracao) < 0.05) s.trilha.fadeOut = 0;
+        if (!c.primeira && s.origem.inicio === 0 && !s.parte) s.trilha.fadeIn = 0;           // a parte do TikTok é sozinha: tem fade nas duas pontas
+        if (!c.ultima && Math.abs(s.origem.fim - c.duracao) < 0.05 && !s.parte) s.trilha.fadeOut = 0;
       }
       s.trilha.clips = clipsDaTrilha(s.trilha, s.duracao, d, copiar(origem, 'trilha'));
     }
@@ -365,7 +367,12 @@ async function renderRemoto(projeto, saida, rascunho) {
   let runId = null, baixou = false;
   try {
     gh(['release', 'create', tag, pacote, '--draft', '--title', `render ${saida} (temporário)`, '--notes', 'Pacote temporário do render remoto. Apagado automaticamente.']);
-    const releaseId = JSON.parse(gh(['release', 'view', tag, '--json', 'databaseId'])).databaseId;   // o workflow busca o rascunho pelo id
+    // o GitHub às vezes demora a mostrar o rascunho recém-criado ("release not found"): tenta de novo algumas vezes
+    let releaseId = null;
+    for (let k = 0; releaseId == null; k++) {
+      try { releaseId = JSON.parse(gh(['release', 'view', tag, '--json', 'databaseId'])).databaseId; }   // o workflow busca o rascunho pelo id
+      catch (e) { if (k >= 5) throw e; await esperar(5000 * (k + 1)); }
+    }
     gh(['workflow', 'run', 'render.yml', '-f', `release=${tag}`, '-f', `release_id=${releaseId}`, '-f', `saida=${saida}`, '-f', `qualidade=${rascunho ? 'rascunho' : 'final'}`]);
     for (let k = 0; k < 30 && !runId; k++) {
       await esperar(4000);
@@ -501,8 +508,12 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   nome = tagDoVideo(nome || r.titulo || 'video');
   const dest = path.join(raiz, nome);
   if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error(`projetos/${nome} já existe. Escolha outro nome ou arquive/apague o anterior.`);
-  const videos = listar(pb, /\.(mp4|mov|webm)$/i).map(f => ({ f, n: Number(/cena\s*[-_]?\s*0*(\d+)/i.exec(f)?.[1]) })).filter(v => v.n);
-  const cor = videos.length ? corMediaDoVideo(path.join(pb, videos.sort((a, b) => a.n - b.n)[0].f)) : null, tom = cor ? tomDaCor(cor) : 'neutro';
+  const todosVideos = listar(pb, /\.(mp4|mov|webm)$/i);
+  const videos = todosVideos.map(f => ({ f, n: Number(/cena\s*[-_]?\s*0*(\d+)/i.exec(f)?.[1]) })).filter(v => v.n);
+  // vídeo único (um arquivo só, sem "cenaN" no nome, script com várias cenas): vai inteiro para o projeto e o transcrever divide
+  const unico = !videos.length && todosVideos.length === 1 && r.cenas.length > 1 ? todosVideos[0] : null;
+  const primeiro = unico ?? videos.sort((a, b) => a.n - b.n)[0]?.f;
+  const cor = primeiro ? corMediaDoVideo(path.join(pb, primeiro)) : null, tom = cor ? tomDaCor(cor) : 'neutro';
   // paleta: a sugerida pelo roteiro ("**Paleta:**"), se existir e não for uma das 2 últimas; senão, a escolha automática
   const hist = lerHistoricoPaletas(historico), sugerida = lerSugestoes(texto).paleta, recentes = hist.slice(-2).map(h => h.paleta);
   let paleta = escolherPaleta(tom, hist), motivo = `cenário ${tom}`;
@@ -520,8 +531,9 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
     if (v) fs.renameSync(path.join(pb, v.f), path.join(dir, 'avatar.mp4'));
     escreverFolha(path.join(dir, 'folha-mestre.json'), { folhaMestre: '0.1', projeto: `${nome}-cena${c.n}`, perfil: 'diadia-v2',
       fonte: { video: 'avatar.mp4', transcricao: 'transcricao.json' }, paleta, legenda: {}, assets: {}, saidas: [{ id: 'completo', formato: '16:9' }], eventos: [] });
-    log(`  cena${c.n}: ${c.titulo} · fala ${c.fala ? c.fala.split(/\s+/).length + ' palavras' : 'FALTANDO'} · ${c.imagens.length} imagem(ns) · vídeo ${v ? v.f : 'FALTANDO (ponha cena' + c.n + '.mp4 na base e mova para ' + `cena${c.n}/avatar.mp4)`}`);
+    log(`  cena${c.n}: ${c.titulo} · fala ${c.fala ? c.fala.split(/\s+/).length + ' palavras' : 'FALTANDO'} · ${c.imagens.length} imagem(ns) · vídeo ${v ? v.f : unico ? '(do vídeo único)' : 'FALTANDO (ponha cena' + c.n + '.mp4 na base e mova para ' + `cena${c.n}/avatar.mp4)`}`);
   }
+  if (unico) { fs.renameSync(path.join(pb, unico), path.join(dest, VIDEO_UNICO)); log(`  Vídeo único: ${unico} → ${VIDEO_UNICO} (o transcrever divide nas ${r.cenas.length} cenas, cortando nas pausas da fala)`); }
   fs.renameSync(path.join(pb, script), path.join(dest, 'roteiro.md'));
   registrarPaleta(nome, paleta, historico);
   log(`  Paleta: ${paleta} (${PALETAS[paleta].nome}) · ${motivo}${cor ? ` (cor média ${cor.join(',')})` : ''} · troque com: cli.js paleta projetos/${nome} <nome>`);
@@ -571,6 +583,9 @@ export async function transcrever(alvo, { refazer = false, corrigir = false, log
   if (!cenas.length) throw new Error(`Nenhuma cena em ${b}.`);
   const chave = corrigir ? null : lerChave(lerEnv());
   if (!corrigir && !chave) throw new Error('Falta a chave do fal.ai (FAL_KEY no arquivo .env).');
+  const video = /^cena\d+$/i.test(path.basename(b)) ? path.dirname(b) : b;
+  if (fs.existsSync(path.join(video, VIDEO_UNICO)) && cenasDe(video).some(c => !fs.existsSync(path.join(c, 'avatar.mp4'))))
+    await dividirVideoUnico(video, { chave, fetch, log });
   for (const c of cenas) {
     const nomeC = path.basename(c), arq = path.join(c, 'transcricao.json');
     const fala = fs.existsSync(path.join(c, 'fala.txt')) ? fs.readFileSync(path.join(c, 'fala.txt'), 'utf8') : null;
@@ -583,21 +598,62 @@ export async function transcrever(alvo, { refazer = false, corrigir = false, log
     }
     if (fs.existsSync(arq) && !refazer) { log(`${nomeC}: já tem transcricao.json (use --refazer para refazer ou --corrigir para só corrigir de novo).`); continue; }
     if (!fs.existsSync(path.join(c, 'avatar.mp4'))) { log(`${nomeC}: sem avatar.mp4; pulei.`); continue; }
-    const audio = path.join(c, '.audio.mp3');
-    const x = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', path.join(c, 'avatar.mp4'), '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audio], { encoding: 'utf8' });
-    if (x.status !== 0) throw new Error(`ffmpeg não extraiu o áudio de ${nomeC}: ${x.stderr}`);
-    let up;
-    try {
-      log(`${nomeC}: enviando o áudio (${(fs.statSync(audio).size / 1e6).toFixed(1)} MB) e transcrevendo...`);
-      up = await subirNoFal(fs.readFileSync(audio), `${tagDoVideo(path.basename(path.dirname(c)))}-${nomeC}.mp3`, 'audio/mpeg', { chave, fetch });
-      const bruta = await transcreverNoFal(up.url, { chave, dica: nomesDoScript(fala), fetch });
-      fs.writeFileSync(path.join(c, 'transcricao-whisper.json'), JSON.stringify({ words: bruta }), 'utf8');
-      gravarTranscricao(c, bruta, fala, fim, log);
-    } finally {
-      fs.rmSync(audio, { force: true });
-      if (up?.enviado && !(await apagarDoFal(up.url, { chave, fetch }))) log(`  ! não consegui apagar o áudio do fal (${up.url}); ele expira sozinho conforme a configuração da sua conta.`);
-    }
+    const bruto = path.join(c, 'transcricao-whisper.json');
+    if (!refazer && fs.existsSync(bruto)) { gravarTranscricao(c, JSON.parse(fs.readFileSync(bruto, 'utf8')).words, fala, fim, log); continue; }   // veio da divisão do vídeo único
+    log(`${nomeC}: transcrevendo...`);
+    const bruta = await whisperDoArquivo(path.join(c, 'avatar.mp4'), `${tagDoVideo(path.basename(path.dirname(c)))}-${nomeC}`, fala, { chave, fetch, log });
+    fs.writeFileSync(bruto, JSON.stringify({ words: bruta }), 'utf8');
+    gravarTranscricao(c, bruta, fala, fim, log);
   }
+}
+
+// Áudio do vídeo -> fal (Whisper, tempo por palavra) -> palavras. O áudio é apagado do PC e do fal no fim.
+async function whisperDoArquivo(arqVideo, nome, fala, { chave, fetch, log }) {
+  const audio = path.join(path.dirname(arqVideo), `.audio-${process.pid}.mp3`);
+  const x = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', arqVideo, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audio], { encoding: 'utf8' });
+  if (x.status !== 0) throw new Error(`ffmpeg não extraiu o áudio de ${arqVideo}: ${x.stderr}`);
+  let up;
+  try {
+    log(`  enviando o áudio (${(fs.statSync(audio).size / 1e6).toFixed(1)} MB) para o Whisper do fal...`);
+    up = await subirNoFal(fs.readFileSync(audio), `${nome}.mp3`, 'audio/mpeg', { chave, fetch });
+    return await transcreverNoFal(up.url, { chave, dica: nomesDoScript(fala), fetch });
+  } finally {
+    fs.rmSync(audio, { force: true });
+    if (up?.enviado && !(await apagarDoFal(up.url, { chave, fetch }))) log(`  ! não consegui apagar o áudio do fal (${up.url}); ele expira sozinho conforme a configuração da sua conta.`);
+  }
+}
+
+// Vídeo único: transcreve o vídeo inteiro (uma vez), acha o começo de cada cena pela fala do script e corta no meio da pausa
+// entre as cenas. Cada cena ganha avatar.mp4 (recodificado em alta qualidade: o corte fica exato) e o seu transcricao-whisper.json.
+const VIDEO_UNICO = 'video-unico.mp4';
+async function dividirVideoUnico(video, { chave, fetch, log }) {
+  const arqV = path.join(video, VIDEO_UNICO), cenas = cenasDe(video), bruto = path.join(video, 'transcricao-whisper.json');
+  const falas = cenas.map(c => fs.existsSync(path.join(c, 'fala.txt')) ? fs.readFileSync(path.join(c, 'fala.txt'), 'utf8').trim() : '');
+  if (falas.some(f => !f)) throw new Error('Vídeo único: toda cena precisa do fala.txt (do script) para achar onde cortar.');
+  let words;
+  if (fs.existsSync(bruto)) words = JSON.parse(fs.readFileSync(bruto, 'utf8')).words;
+  else {
+    if (!chave) throw new Error('Vídeo único ainda não transcrito: rode transcrever sem --corrigir (precisa da FAL_KEY).');
+    log(`Vídeo único: transcrevendo o vídeo inteiro (${fmt(duracaoPorFfprobe(arqV) ?? 0)})...`);
+    words = await whisperDoArquivo(arqV, tagDoVideo(path.basename(video)), falas.join(' '), { chave, fetch, log });
+    fs.writeFileSync(bruto, JSON.stringify({ words }), 'utf8');
+  }
+  const total = duracaoPorFfprobe(arqV) ?? words.at(-1).end + 1;
+  const corr = corrigirComScript(words, falas.join(' '), { fim: total }).words;
+  const r = cortesDasCenas(corr, falas);
+  if (r.erro) throw new Error(`Vídeo único: ${r.erro}. Confira se o vídeo segue o script.`);
+  const lim = [0, ...r.cortes, total];
+  log(`Vídeo único: cortes em ${r.cortes.map(fmt).join(' · ')} (no meio da pausa entre as cenas). Recodificando ${cenas.length} cenas...`);
+  for (const [k, c] of cenas.entries()) {
+    const ini = lim[k], fim = lim[k + 1], tmp = path.join(c, '.avatar-cortando.mp4'), t0 = Date.now();
+    const x = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(ini), '-i', arqV, '-t', String(fim - ini), '-map', '0:v:0', '-map', '0:a:0',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '16', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmp], { encoding: 'utf8' });
+    if (x.status !== 0) { fs.rmSync(tmp, { force: true }); throw new Error(`ffmpeg não cortou ${path.basename(c)}: ${x.stderr}`); }
+    fs.renameSync(tmp, path.join(c, 'avatar.mp4'));
+    fs.writeFileSync(path.join(c, 'transcricao-whisper.json'), JSON.stringify({ words: trechoDasPalavras(words, ini, fim) }), 'utf8');
+    log(`  ${path.basename(c)}: ${fmt(ini)} → ${fmt(fim)} (${fmt(fim - ini)}) · ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+  log(`O vídeo inteiro continua em ${VIDEO_UNICO} (pode apagar depois de conferir; o arquivar guarda as cenas).`);
 }
 
 // produzir: o dia a dia num comando só, retomando de onde parou.
@@ -624,9 +680,15 @@ export async function produzir(nome, { imagens = true, revisar = true, log = con
   if (falhas.length) { log('\nCorrija as folhas com erro (relatorio.txt de cada cena) e rode produzir de novo.'); process.exitCode = 1; return { ok: false, video }; }
   if (!revisar) { log('\n(--sem-revisao) Pronto para revisão: opção 14 do projeto.cmd.'); return { ok: true, video }; }
   etapa('7/7 revisão no GitHub'); await revisao(video, false); await revisao(video, true);
-  log(`\nAssista ${path.join(path.basename(video), 'renders', `${path.basename(video)}-revisao.mp4`)} e os shorts (cenaN/renders/short-*-rascunho.mp4).`);
+  log(`\nAssista ${path.join(path.basename(video), 'renders', `${path.basename(video)}-revisao.mp4`)}, os shorts e as partes do TikTok (cenaN/renders/short-*-rascunho.mp4 e parte-*-rascunho.mp4).`);
   log('Ajustes: edite a folha-mestre.json da cena e rode produzir de novo. Tudo certo: aprovar-tudo (opção 15) e finalizar (opção 16).');
   return { ok: true, video };
+}
+
+// Nome da história para o selo das partes do TikTok: o "Título Sugerido" sem o " | Gênesis 22" (ou o gancho).
+export function historiaDoRoteiro(texto) {
+  const t = /\*\*T[íi]tulo[^*]*:\*\*\s*(.+)/i.exec(String(texto ?? ''))?.[1] ?? lerSugestoes(texto ?? '').gancho ?? '';
+  return t.split('|')[0].replace(/\*\*/g, '').trim() || null;
 }
 
 // rascunho: monta os eventos e os shorts da folha de cada cena a partir da transcrição e das "Sugestões de edição" do roteiro.
@@ -636,7 +698,8 @@ export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
   const video = umaCena ? path.dirname(b) : b, todas = cenasDe(video), cenas = umaCena ? [b] : todas;
   if (!cenas.length) throw new Error(`Nenhuma cena em ${b}.`);
   const roteiro = path.join(video, 'roteiro.md');
-  const sug = lerSugestoes(fs.existsSync(roteiro) ? fs.readFileSync(roteiro, 'utf8') : '');
+  const textoRoteiro = fs.existsSync(roteiro) ? fs.readFileSync(roteiro, 'utf8') : '';
+  const sug = lerSugestoes(textoRoteiro);
   if (!fs.existsSync(roteiro)) log('! Sem roteiro.md na pasta do vídeo: rascunho só com o que dá para achar na fala.');
   else if (!sug.frases.length && !sug.shorts.length) log('! O roteiro não tem "### Sugestões de edição" no formato do PROMPT-ROTEIRISTA: sem frases de efeito nem shorts.');
   const resumo = [], falas = todas.map(c => { try { const f = lerJson(path.join(c, 'folha-mestre.json'), 'a folha'); return palavrasDaTranscricao(lerJson(path.join(c, f.fonte.transcricao), 'a transcrição')); } catch { return null; } }).filter(Boolean);
@@ -659,14 +722,19 @@ export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
     };
     const brs = (folha.eventos ?? []).filter(e => /^br\d+$/.test(e.id ?? ''));
     const r = rascunhoDaCena(words, { cena: n, ultima, sugestoes: sug, validar, base: brs, principal });
-    escreverFolha(arqF, { ...folha, saidas: r.saidas, eventos: [...r.eventos, ...brs], transicao: { entrada: true, saida: !ultima } });
-    const linhas = [`Rascunho ${nomeC}: ${r.eventos.length} evento(s), ${r.saidas.length - 1} short(s).`,
+    // TikTok: a cena inteira em 9:16 como "Parte N/T" da história (o mesmo visual dos shorts)
+    if (todas.length > 1) r.saidas.push({ id: `parte-${todas.indexOf(c) + 1}`, formato: '9:16', parte: { n: todas.indexOf(c) + 1, total: todas.length, historia: historiaDoRoteiro(textoRoteiro) } });
+    escreverFolha(arqF, { ...folha, saidas: r.saidas, eventos: [...r.eventos, ...brs], transicao: fs.existsSync(path.join(video, VIDEO_UNICO))
+      ? { entrada: c === todas[0], saida: false }          // vídeo único: a fala é contínua, as cenas emendam sem escurecer
+      : { entrada: true, saida: !ultima } });
+    const shortsC = r.saidas.filter(s => s.id.startsWith('short-'));
+    const linhas = [`Rascunho ${nomeC}: ${r.eventos.length} evento(s), ${shortsC.length} short(s)${r.saidas.some(s => s.parte) ? ', 1 parte do TikTok' : ''}.`,
       ...r.eventos.map(e => `  ${e.id.padEnd(4)} ${e.tipo.padEnd(12)} ${e.tipo === 'numero' ? `${e.valor} ${e.rotulo}` : e.texto ?? e.ref ?? (e.linhas ?? e.itens)?.map(x => x.texto).join(' / ') ?? ''}  ← ${e.em ?? `${e.de} … ${e.ate}`}`),
-      ...r.saidas.slice(1).map(s => `  ${s.id}: ${s.de} … ${s.ate}`),
+      ...shortsC.map(s => `  ${s.id}: ${s.de} … ${s.ate}`),
       ...r.avisos.map(a => '  ! ' + a)];
     fs.writeFileSync(path.join(c, 'relatorio-rascunho.txt'), linhas.join('\n') + '\n', 'utf8');
     log(linhas.join('\n'));
-    resumo.push({ cena: nomeC, eventos: r.eventos.length, shorts: r.saidas.length - 1, avisos: r.avisos });
+    resumo.push({ cena: nomeC, eventos: r.eventos.length, shorts: shortsC.length, avisos: r.avisos });
   }
   const shortsAchados = cenas.flatMap(c => (lerJson(path.join(c, 'folha-mestre.json'), 'a folha').saidas ?? []).map(s => s.id));
   for (const s of sug.shorts) if (!shortsAchados.includes(`short-${s.nome}`) && !umaCena) log(`! Short "${s.nome}": o começo \`${s.de}\` não está na fala de nenhuma cena.`);
@@ -703,7 +771,7 @@ async function emParalelo(video, tarefas) {
 }
 
 function saidasDoVideo(video, shorts) {
-  return cenasDe(video).flatMap(c => listarDirs(path.join(c, 'saida')).filter(s => shorts ? /^short-/i.test(s) : s === 'completo').map(s => ({ cena: c, saida: s })));
+  return cenasDe(video).flatMap(c => listarDirs(path.join(c, 'saida')).filter(s => shorts ? /^(short|parte)-/i.test(s) : s === 'completo').map(s => ({ cena: c, saida: s })));
 }
 
 // revisao: renderiza no GitHub, em RASCUNHO e sem aprovação, as saídas de todas as cenas e (completo) junta num vídeo de revisão.
@@ -713,7 +781,7 @@ export async function revisao(video, shorts = false) {
   console.log(`Rascunhos de revisão no GitHub (${lista.length}, em paralelo):`);
   const r = await emParalelo(video, lista.map(x => ({ rotulo: `${path.basename(x.cena)}/${x.saida}`, args: ['render-remoto', x.cena, x.saida, '--rascunho'] })));
   if (r.some(x => !x.ok)) throw new Error('Algum rascunho falhou (veja o log em .logs). Os que deram certo estão em cenaN/renders.');
-  if (shorts) return console.log('\nShorts de revisão: cenaN/renders/short-*-rascunho.mp4');
+  if (shorts) return console.log('\nShorts e partes do TikTok de revisão: cenaN/renders/short-*-rascunho.mp4 e parte-*-rascunho.mp4');
   const juntado = juntarCenas(video, 'completo', true), dest = path.join(path.dirname(juntado), `${path.basename(path.resolve(video))}-revisao.mp4`);
   fs.rmSync(dest, { force: true }); fs.renameSync(juntado, dest);
   console.log(`\nVídeo de revisão: ${dest}`);
@@ -732,8 +800,13 @@ export async function finalizar(video, shorts = false) {
   const faltam = lista.filter(x => { try { exigirAprovada(x.cena, x.saida); return false; } catch { return true; } });
   if (!lista.length) throw new Error('Nenhuma saída gerada.');
   if (faltam.length) throw new Error(`Ainda não aprovadas (ou mudaram depois): ${faltam.map(x => `${path.basename(x.cena)}/${x.saida}`).join(', ')}.`);
-  console.log(`Render final no GitHub (${lista.length}, em paralelo):`);
-  const r = await emParalelo(video, lista.map(x => ({ rotulo: `${path.basename(x.cena)}/${x.saida}`, args: ['render-remoto', x.cena, x.saida] })));
+  // rodar de novo depois de uma falha: pula o que já tem o MP4 final feito depois da aprovação
+  const prontas = lista.filter(x => { const mp4 = path.join(x.cena, 'renders', `${x.saida}.mp4`), ap = path.join(x.cena, 'saida', x.saida, 'aprovado.sha256');
+    return fs.existsSync(mp4) && fs.statSync(mp4).mtimeMs > fs.statSync(ap).mtimeMs; });
+  for (const x of prontas) console.log(`  = ${path.basename(x.cena)}/${x.saida} já está pronta (renders/${x.saida}.mp4)`);
+  const pendentes = lista.filter(x => !prontas.includes(x));
+  console.log(`Render final no GitHub (${pendentes.length}, em paralelo):`);
+  const r = await emParalelo(video, pendentes.map(x => ({ rotulo: `${path.basename(x.cena)}/${x.saida}`, args: ['render-remoto', x.cena, x.saida] })));
   if (r.some(x => !x.ok)) throw new Error('Algum render falhou (veja o log em .logs). Rode finalizar de novo depois de corrigir.');
   if (!shorts) {
     juntarCenas(video, 'completo', false);
@@ -742,6 +815,51 @@ export async function finalizar(video, shorts = false) {
     console.log('Rascunhos de revisão apagados.');
   }
   fs.rmSync(path.join(path.resolve(video), '.logs'), { recursive: true, force: true });
+}
+
+// ---------------- YouTube ----------------
+const ARQ_ENV = path.join(AQUI, '..', '.env');
+
+// youtube-login: autoriza o canal uma vez (abre o navegador) e guarda o refresh token no .env.
+// Aceita o JSON da credencial baixado do Google Cloud (ou acha um client_secret*.json na pasta fase1).
+async function youtubeLogin(arqCredencial) {
+  let env = lerEnv(), cfg = yt.lerConfigYoutube(env);
+  const achado = arqCredencial ?? listar(path.join(AQUI, '..'), /^client_secret.*\.json$/i).map(f => path.join(AQUI, '..', f))[0];
+  if (achado) {
+    const c = yt.lerClientSecret(fs.readFileSync(achado, 'utf8'));
+    env = yt.gravarNoEnv(env, { YT_CLIENT_ID: c.clientId, YT_CLIENT_SECRET: c.clientSecret }); fs.writeFileSync(ARQ_ENV, env);
+    cfg = yt.lerConfigYoutube(env);
+    console.log(`Credencial lida de ${path.basename(achado)} e guardada no .env. Pode apagar esse arquivo JSON.`);
+  }
+  if (!cfg.clientId || !cfg.clientSecret) throw new Error('Falta a credencial do Google: baixe o JSON do "ID do cliente OAuth" (app para computador) para a pasta fase1 e rode de novo. Passo a passo no LEIA-ME, seção YouTube.');
+  const { verificador, desafio, estado } = yt.novoPkce();
+  const srv = await yt.receberCodigo(estado);
+  const url = yt.urlDeAutorizacao({ clientId: cfg.clientId, redirect: srv.redirect, estado, desafio });
+  console.log('Abrindo o navegador. Entre na conta DO CANAL e clique em Permitir.');
+  console.log('Se aparecer "O Google não verificou este app": Avançado → Acessar (não seguro). É o seu próprio app.');
+  console.log(`Se o navegador não abrir, copie este endereço:\n${url}\n`);
+  if (process.platform === 'win32') spawn('rundll32', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore' }).unref();
+  const codigo = await srv.codigo;
+  const t = await yt.trocarCodigo({ clientId: cfg.clientId, clientSecret: cfg.clientSecret, codigo, redirect: srv.redirect, verificador });
+  fs.writeFileSync(ARQ_ENV, yt.gravarNoEnv(lerEnv(), { YT_REFRESH_TOKEN: t.refreshToken }));
+  const canal = await yt.canalAutorizado(yt.sessao({ ...cfg, refreshToken: t.refreshToken })).catch(() => null);
+  console.log(canal ? `Pronto: autorizado o canal "${canal.titulo}". Confira se é o Diálogo Diário.` : 'Pronto: autorização guardada no .env.');
+}
+
+// publicar: envia o completo e os shorts finais ao YouTube (privado, ou agendado com --agendar [--dia AAAA-MM-DD]).
+async function publicar(video, args) {
+  const base = path.resolve(video), val = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
+  if (!fs.existsSync(base)) throw new Error(`Pasta não encontrada: ${base}`);
+  const roteiroArq = path.join(base, 'roteiro.md'), texto = fs.existsSync(roteiroArq) ? fs.readFileSync(roteiroArq, 'utf8') : '';
+  if (!texto) console.log('! Sem roteiro.md na pasta do vídeo: título e descrição padrão.');
+  let roteiro = {};
+  try { if (texto) roteiro = lerRoteiro(texto); } catch { roteiro = { titulo: /\*\*T[íi]tulo[^*]*:\*\*\s*(.+)/i.exec(texto)?.[1]?.trim() }; }   // sem cenas: só o título
+  const priv = args.includes('--publico') ? 'public' : args.includes('--nao-listado') ? 'unlisted' : args.includes('--privado') ? 'private' : null;
+  const agendar = args.includes('--agendar') || val('--dia') ? { dia: yt.lerDia(val('--dia')) } : null;
+  const r = await yt.publicarVideo(base, { config: yt.lerConfigYoutube(lerEnv()), sim: args.includes('--sim'), agendar, privacidade: priv,
+    so: args.includes('--so-video') ? 'video' : args.includes('--so-shorts') ? 'shorts' : null, roteiro, textoRoteiro: texto, duracao: duracaoPorFfprobe });
+  if (args.includes('--sim') && !r.plano) process.exitCode = 3;          // nada a enviar: o projeto.cmd não pergunta nada
+  if (!args.includes('--sim') && r.enviados?.length) console.log(`\n${r.enviados.length} enviado(s). Registro em ${path.join(base, 'publicado.json')}.\nConfira no YouTube Studio: https://studio.youtube.com (aba Conteúdo).`);
 }
 
 async function main([cmd, projeto, saida, ...resto]) {
@@ -755,6 +873,8 @@ async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'revisao' && projeto) return revisao(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'aprovar-tudo' && projeto) return aprovarTudo(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'finalizar' && projeto) return finalizar(projeto, [saida, ...resto].includes('--shorts'));
+  if (cmd === 'publicar' && projeto) return publicar(projeto, [saida, ...resto].filter(x => x != null));
+  if (cmd === 'youtube-login') return youtubeLogin(projeto);
   if (cmd === 'arquivar' && projeto) return arquivar(projeto, [saida, ...resto].includes('--apagar'));
   if (cmd === 'imagens' && projeto) {
     const a = [saida, ...resto].filter(x => x != null), val = (f) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };

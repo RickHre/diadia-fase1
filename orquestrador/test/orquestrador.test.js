@@ -206,7 +206,8 @@ test('v2: sons na ordem da Bíblia (aparece, vai para o canto, painel sobe, pain
   assert.equal(s.sons.at(-1).cat, 'transicao');
   const T2 = perfil2.trilha, r3 = (x) => Math.round(x * 1000) / 1000;
   assert.equal(s.trilha.volume, r3(T2.volume * T2.final), 'data-volume = nível do final');
-  assert.deepEqual(s.trilha.pontos[0], { t: 0, v: r3(1 / T2.final) }, 'pausa = volume do perfil');
+  // a fala começa logo no início (< pausaSobe): a música já entra no nível da fala; nas pausas sobe ao volume do perfil
+  assert.deepEqual(s.trilha.pontos[0], { t: 0, v: r3(T2.abaixar / T2.final) }, 'fala colada no início = abaixar');
   assert.ok(s.trilha.pontos.some(p => p.v === r3(T2.abaixar / T2.final)), 'fala = abaixar');
   for (let k = 1; k < s.trilha.pontos.length; k++) assert.ok(s.trilha.pontos[k].t >= s.trilha.pontos[k - 1].t);
   assert.equal(s.deslocar.length, 1, 'no 16:9 o avatar desliza enquanto o painel da leitura está aberto');
@@ -664,4 +665,62 @@ test('rascunho da cena: detecta, ancora sem ambiguidade, numera na ordem e deixa
   r = rascunhoDaCena(w, { cena: 1, ultima: true, sugestoes: sug, validar: (ev) => ev.some(e => e.tipo === 'citacao') ? ['citação recusada'] : [] });
   assert.ok(!r.eventos.some(e => e.tipo === 'citacao'));
   assert.ok(r.avisos.some(a => /c1 \(citacao\) ficou de fora: citação recusada/.test(a)));
+});
+
+// ---------------- Vídeo único: onde cortar as cenas ----------------
+import { cortesDasCenas, trechoDasPalavras } from '../lib/divisao.js';
+test('vídeo único: corta no meio da pausa antes do começo de cada cena; trecho volta a contar do zero', () => {
+  const falas = ['Deus chamou Abraão de madrugada. Ele obedeceu.', 'Três dias de silêncio no caminho. Ele obedeceu.', 'E Deus proverá o cordeiro.'];
+  const w = fala(falas.join(' '));
+  w.slice(7).forEach(x => { x.start += 2; x.end += 2; });                       // pausa de 2 s antes da cena 2
+  const r = cortesDasCenas(w, falas);
+  assert.deepEqual(r.inicios, [0, 7, 15]);
+  assert.equal(r.cortes[0], Math.round(((w[6].end + w[7].start) / 2) * 1000) / 1000);
+  const t = trechoDasPalavras(w, r.cortes[0], r.cortes[1]);
+  assert.equal(t[0].text, 'Três');
+  assert.ok(t[0].start > 0 && t[0].start < 1.5);
+  assert.match(cortesDasCenas(w, [falas[0], 'Uma cena que não foi gravada.']).erro, /cena 2/);
+});
+
+import { trilhaDaSaida } from '../lib/plano.js';
+test('trilha: fala colada nas bordas (cenas de vídeo único) não faz a música subir no corte; pausa no meio sobe', () => {
+  const T = perfil2.trilha, r3 = (x) => Math.round(x * 1000) / 1000, baixo = r3(T.abaixar / T.final), alto = r3(1 / T.final);
+  const pal = [{ inicio: 0.2, fim: 4 }, { inicio: 8, fim: 11.8 }];          // pausa de 4 s no meio; termina 0,2 s antes do corte
+  const t = trilhaDaSaida({}, perfil2, pal, [], 12, 0);
+  assert.equal(t.pontos[0].v, baixo, 'entra baixa');
+  assert.ok(t.pontos.some(p => p.t > 4 && p.t < 8 && p.v === alto), 'sobe na pausa');
+  assert.equal(t.pontos.at(-1).v, baixo, 'sai baixa');
+  const normal = trilhaDaSaida({}, perfil2, [{ inicio: 3, fim: 6 }], [], 12, 0);
+  assert.equal(normal.pontos[0].v, alto, 'com silêncio no começo, entra no volume do perfil');
+});
+
+// Partes do TikTok: a cena inteira em 9:16 com "Parte N/T", fade nas duas pontas e a chamada da próxima (menos na última).
+import { historiaDoRoteiro } from '../cli.js';
+test('parte do TikTok: selo, chamada da próxima e fades', () => {
+  const parte = (n) => ({ id: `parte-${n}`, formato: '9:16', parte: { n, total: 4, historia: 'Por que Isaque não fugiu do altar?' } });
+  const f = { ...folhaV2([]), saidas: [{ id: 'completo', formato: '16:9' }, parte(2), parte(4)], transicao: { entrada: false, saida: false } };
+  assert.deepEqual(validarFolha(f).erros, []);
+  const r = montarPlano(f, words, perfil2, {});
+  assert.deepEqual(r.erros, []);
+  const [completo, p2, p4] = r.plano.saidas;
+  assert.equal(completo.parte, undefined);
+  assert.deepEqual(completo.transicao, { entrada: false, saida: false }, 'o completo segue a folha (cenas emendadas)');
+  assert.deepEqual(p2.transicao, { entrada: true, saida: true }, 'a parte abre e fecha com fade');
+  assert.equal(p2.duracao, completo.duracao, 'a parte é a cena inteira');
+  assert.equal(p2.parte.chamada.destino, 'Parte 3');
+  assert.ok(Math.abs(p2.parte.chamada.fim - p2.duracao) < 0.01 && p2.parte.chamada.inicio < p2.duracao - 2);
+  assert.equal(p4.parte.chamada, null, 'a última parte não chama a próxima');
+  const html = compilarSaida(p2, perfil2);
+  assert.match(html, /Parte 2\/4/); assert.match(html, /Por que Isaque não fugiu do altar\?/); assert.match(html, /Continua na/);
+  assert.doesNotMatch(compilarSaida(p4, perfil2), /id="ch"/);
+  const comSelo = { ...f, saidas: [parte(1)], eventos: [{ id: 'r1', tipo: 'referencia', de: 'aqui em Gênesis capítulo 24,', ate: 'Senhor, Deus do meu Senhor Abraão,', ref: 'Gn 24:12', painel: false }] };
+  const ps = montarPlano(comSelo, words, perfil2, {}).plano.saidas[0];
+  assert.equal(ps.parte.cedeAoSelo.length, 1, 'a parte sai do canto enquanto o selo da Bíblia está lá');
+  assert.ok(ps.parte.cedeAoSelo[0][1] > ps.paineis[0].fim, 'e volta depois que ele some');
+  const ruim = { ...f, saidas: [{ id: 'parte-1', formato: '16:9', parte: { n: 5, total: 4 } }] };
+  assert.equal(validarFolha(ruim).erros.length, 2);
+});
+test('nome da história para as partes vem do título sugerido', () => {
+  assert.equal(historiaDoRoteiro('**Título Sugerido:** Por que Isaque não fugiu do altar? | Gênesis 22\n'), 'Por que Isaque não fugiu do altar?');
+  assert.equal(historiaDoRoteiro('### Sugestões de edição\n**Gancho na tela:** E quando a promessa demora?\n'), 'E quando a promessa demora?');
 });
