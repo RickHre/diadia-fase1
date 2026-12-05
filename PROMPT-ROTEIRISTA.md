@@ -71,6 +71,15 @@ NO FIM (depois de um "---" e SEM usar o formato **NN —**), EXATAMENTE neste fo
   (1 a 2 por cena; cada linha com até 5 palavras; a linha 1 resume o começo do trecho e a linha 2 o fim;
   "realce" = a palavra ou expressão da linha 2 que fica dourada)
 
+E, por último, os textos do YouTube, EXATAMENTE neste formato:
+### Publicação
+**Descrição:**
+(2 a 4 parágrafos curtos para a descrição do vídeo: do que o estudo trata, as passagens bíblicas citadas
+e um convite para comentar e se inscrever; sem links, sem "<" ou ">"; até 1.500 caracteres)
+**Tags:** (8 a 15 tags separadas por vírgula: personagens, livro e capítulo, temas; ex.: Abrão, Gênesis 15, fé, promessa de Deus, estudo bíblico)
+**Títulos dos shorts:**
+- nome-curto: Título do short (o MESMO nome-curto da lista de Shorts acima; até 70 caracteres, que dê vontade de assistir)
+
 Exemplo:
 **Gancho na tela:** E quando a promessa demora?
 **Paleta:** caramelo
@@ -78,3 +87,14 @@ Exemplo:
 - sinceridade: `E olha a reação de Abrão,` ... `e não para fora dela.`
 **Frases de efeito:**
 - Cena 1: `Que Deus não se ofende com a nossa honestidade.` → Deus não se ofende / com a nossa honestidade / realce: honestidade
+
+### Publicação
+**Descrição:**
+Abrão tinha a promessa, mas os anos passavam e o filho não vinha. Em Gênesis 15, Deus leva Abrão para fora da tenda e manda contar as estrelas.
+
+Neste estudo vemos o que fazer quando a promessa demora, com Gênesis 15:1-6, Romanos 4:20-21 e Salmos 62:8.
+
+Deixe nos comentários: qual promessa você ainda está esperando?
+**Tags:** Abrão, Gênesis 15, fé, promessa de Deus, esperar em Deus, estudo bíblico, Diálogo Diário
+**Títulos dos shorts:**
+- sinceridade: Deus aguenta a sua honestidade?

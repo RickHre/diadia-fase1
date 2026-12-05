@@ -18,8 +18,9 @@ node_modules/
 canal/sons/
 canal/trilhas/
 canal/identidade/
-# Chaves de API (fal.ai etc.): só no PC.
+# Chaves de API (fal.ai, YouTube etc.): só no PC.
 .env
+client_secret*.json
 # Pasta de entrada do próximo vídeo (script e vídeos das cenas): só no PC.
 base/
 # Histórico de paletas por vídeo (nome dos vídeos): só no PC.
