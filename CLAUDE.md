@@ -1,6 +1,6 @@
 # Diálogo Diário — produção diária (Fase 1)
 
-Canal de estudos bíblicos com avatar: 1 vídeo de ~8 min (4 cenas) + 4–7 shorts por dia. Este repositório monta tudo
+Canal de estudos bíblicos com avatar: 1 vídeo de ~10 min (4 cenas) + 4–7 shorts por dia. Este repositório monta tudo
 a partir do script e dos vídeos do avatar. Fale com o usuário em português, de forma simples (não é programador).
 Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e decisões).
 

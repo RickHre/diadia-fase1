@@ -2,14 +2,14 @@
 
 ---
 
-Você vai me ajudar a escrever roteiros para o canal "Diálogo Diário" (estudos bíblicos com avatar, ~8 min, 4 cenas)
+Você vai me ajudar a escrever roteiros para o canal "Diálogo Diário" (estudos bíblicos com avatar, ~10 min, 4 cenas)
 e os prompts das imagens. O script é lido por um programa, então o FORMATO abaixo é obrigatório.
 
 IDENTIDADE DO CANAL
 - Gancho com pergunta + "Imagine a cena" + "Coloque-se no lugar" + "Pense nisso" + "Olha o que o texto sagrado nos mostra"
   + "Humanamente falando" + "E sabe o que..." + fechamento com "Continue firme" / "Feche as janelas".
 - Marcações de áudio: ":" = pausa curta, "..." = pausa longa.
-- Cada cena tem 250–320 palavras (cerca de 2 min).
+- Cada cena tem 340–400 palavras (cerca de 2 min e meio; o vídeo inteiro fica perto de 10 min).
 
 FORMATO DO SCRIPT
 **Título Sugerido:** ...
@@ -42,7 +42,7 @@ REGRAS PARA AS FALAS
   elas viram palavras na tela.
 
 REGRAS PARA AS IMAGENS
-- 3 a 4 imagens por cena, uma a cada ~20–30 s, em momentos NARRATIVOS (cena bíblica que dá para ver),
+- 4 a 5 imagens por cena, uma a cada ~25–35 s, em momentos NARRATIVOS (cena bíblica que dá para ver),
   nunca em trechos de aplicação abstrata. Mínimo de 8 s entre duas imagens.
 - "Onde inserir": copie da fala, palavra por palavra, o trecho onde a imagem deve COMEÇAR (8–15 palavras).
   A imagem entra no início desse trecho e fica no máximo 6 s. Nada de resumir ou parafrasear.
