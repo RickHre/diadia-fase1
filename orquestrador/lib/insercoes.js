@@ -19,7 +19,7 @@ function trechoDaFala(words, inicio, fim) {
 
 // Trecho pelo texto do script: acha o começo de "onde" (as primeiras 8 palavras, encurtando até 3) e vai até o fim do trecho
 // falado ou até "max" segundos, o que vier antes (o script costuma marcar trechos longos; a imagem não deve cobrir o avatar demais).
-export const DURACAO_MAX = 6;
+export const DURACAO_MAX = 6, DURACAO_MIN = 4;
 export function trechoPelaFrase(words, onde, max = DURACAO_MAX) {
   const alvo = tokens(onde);
   for (let n = Math.min(8, alvo.length); n >= Math.min(3, alvo.length); n--) {
@@ -32,6 +32,9 @@ export function trechoPelaFrase(words, onde, max = DURACAO_MAX) {
     if (inteiro?.i === i) j = inteiro.j;
     else { let k = n; while (k < alvo.length && j + 1 < words.length && norm(words[j + 1].text) === alvo[k]) { j++; k++; } }
     while (j > i + 2 && words[j].end - words[i].start > max) j--;
+    // o avatar falou diferente do script logo no começo ("lança a mão" para "lança mão") e o casamento parou cedo:
+    // a imagem fica pelo menos MIN segundos (sem passar de max)
+    while (j + 1 < words.length && words[j].end - words[i].start < Math.min(DURACAO_MIN, max) && words[j + 1].end - words[i].start <= max) j++;
     return { i, j };
   }
   return null;
@@ -84,7 +87,8 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
     if (!t || !de) { avisos.push(`${rot}: não achei a fala entre ${x.inicio} s e ${x.fim} s; ignorada.`); return; }
     const chave = PREFIXO_ASSET + String(x.nome_arquivo).replace(/\.[^.]+$/, '').replace(/^\d+[-_ ]*/, '').slice(0, 40);
     assets[chave] = { arquivo: arq.rel };
-    eventos.push({ id: '', tipo: 'broll', de, ate: ancoraAte(words, t.i, t.j), asset: chave, inicio: words[t.i].start, fim: words[t.j].end, texto: x.texto });
+    eventos.push({ id: '', tipo: 'broll', de, ate: ancoraAte(words, t.i, t.j), asset: chave, inicio: words[t.i].start, fim: words[t.j].end, texto: x.texto,
+      ...(Array.isArray(x.foco) ? { foco: x.foco } : {}), ...(x.movimento ? { movimento: x.movimento } : {}) });   // ajuste por imagem
   });
   // Dois b-rolls não podem se sobrepor: corta o anterior onde o próximo começa. Colados = corte seco entre eles (sem piscar o avatar).
   const final = [];
@@ -94,7 +98,7 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
     if (ant && e.inicio < ant.fim - 0.01) { avisos.push(`${ant.asset} e ${e.asset} se sobrepõem; mantive só a primeira inserção nesse trecho.`); return; }
     const colado = ant && e.inicio - ant.fim < 0.3;
     if (colado) ant.saida = 'corte';
-    final.push({ ...e, id: `${PREFIXO_EV}${final.length + 1}`, movimento: MOVIMENTOS[final.length % 2], ...(colado ? { entrada: 'corte' } : {}) });
+    final.push({ ...e, id: `${PREFIXO_EV}${final.length + 1}`, movimento: e.movimento ?? MOVIMENTOS[final.length % 2], ...(colado ? { entrada: 'corte' } : {}) });
   });
   const limpos = final.map(({ inicio, fim, texto, ...ev }) => ev);
   const outrosEv = (folha.eventos ?? []).filter(e => !(e.tipo === 'broll' && new RegExp(`^${PREFIXO_EV}\\d+$`).test(e.id)));

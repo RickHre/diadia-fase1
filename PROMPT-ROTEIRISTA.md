@@ -70,6 +70,22 @@ NO FIM (depois de um "---" e SEM usar o formato **NN —**), EXATAMENTE neste fo
 - Cena N: `trecho falado de até 15 palavras, copiado da fala` → linha 1 / linha 2 / realce: palavra
   (1 a 2 por cena; cada linha com até 5 palavras; a linha 1 resume o começo do trecho e a linha 2 o fim;
   "realce" = a palavra ou expressão da linha 2 que fica dourada)
+**Destaques:**
+- Cena N · texto: `trecho copiado da fala` → Item 1 / Item 2 / Item 3
+- Cena N · painel: `trecho copiado da fala` → linha 1 / linha 2 / realce: palavra / rótulo: Repare
+- Cena N · grave: `trecho copiado da fala`
+  (regra do canal: no máximo 7 s sem nenhum estímulo na tela. Marque destaques em TODA a fala, um a cada 7–12 s, nos
+  trechos sem imagem e sem versículo lido; cerca de 10 a 14 por cena. Tipos:
+  texto = palavras no terço inferior, SÓ para listas de EXATAMENTE 3 itens curtos (até 5 palavras cada; cada item
+    aparece quando é falado). É o padrão do canal: o espectador aprende que ali embaixo vêm 3 destaques;
+    com 1 ou 2 itens (repetições como "Ló demorava. A mulher demorava.", contrastes, perguntas, "1º detalhe")
+    o programa mostra como painel com o texto em destaque; "1º detalhe", "2º detalhe"... também viram painel, com o
+    número como rótulo em cima (ex.: → 1º detalhe / O corpo dela saiu / porque foi puxado);
+  painel = frase em painel lateral que desloca o avatar (2 linhas de até 5 palavras; "rótulo" opcional, acima);
+    use nas ideias mais fortes e nos pares;
+  grave = som grave com aproximação leve, sem texto; use em revelações curtas e viradas ("o Senhor vai destruir este lugar"),
+    no máximo 3 por cena;
+  os trechos entre crases são copiados da fala, palavra por palavra, e não podem se sobrepor)
 
 E, por último, os textos do YouTube, EXATAMENTE neste formato:
 ### Publicação
@@ -87,6 +103,10 @@ Exemplo:
 - sinceridade: `E olha a reação de Abrão,` ... `e não para fora dela.`
 **Frases de efeito:**
 - Cena 1: `Que Deus não se ofende com a nossa honestidade.` → Deus não se ofende / com a nossa honestidade / realce: honestidade
+**Destaques:**
+- Cena 1 · texto: `a conta que não fecha, a porta que não abre, o diagnóstico que não muda.` → A conta que não fecha / A porta que não abre / O diagnóstico
+- Cena 1 · painel: `Abrão creu no Senhor, e isso lhe foi imputado como justiça.` → Abrão creu / e isso bastou / realce: creu
+- Cena 1 · grave: `e Deus não respondeu.`
 
 ### Publicação
 **Descrição:**

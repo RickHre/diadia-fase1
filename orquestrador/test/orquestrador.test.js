@@ -279,7 +279,7 @@ test('v2: frase — linhas entram quando faladas, realce dourado, no máximo 7 s
   assert.match(html, /class="fr-w ouro" id="f1-l1w1">Rebeca/);
   assert.doesNotMatch(html, /letterSpacing/);
   const sf = s.sons.filter(x => x.id === 'f1').map(x => x.cat);
-  assert.equal(sf[0], 'painel-sobe'); assert.equal(sf.at(-1), 'painel-desce'); assert.ok(sf.includes('pop'), 'pop na 2ª linha');
+  assert.deepEqual(sf.slice(0, 2), ['impacto', 'painel-sobe']); assert.equal(sf.at(-1), 'painel-desce');   // frase de efeito = grave + whoosh assert.ok(sf.includes('pop'), 'pop na 2ª linha');
   assert.ok(validarFolha(folhaV2([{ id: 'x', tipo: 'frase', em: 'Rebeca' }])).erros.length, 'sem texto nem linhas é erro');
   const longa = montarPlano(folhaV2([{ id: 'f2', tipo: 'frase', de: 'Antes de entender', ate: 'esposa para', linhas: ['A', { texto: 'B', em: 'esposa para' }] }]), words, perfil2, { duracaoVideo: 69.5 });
   assert.match(longa.erros.join(' '), /f2: a linha "B" é falada/, 'linha depois da saída da frase é erro');
@@ -531,6 +531,95 @@ test('whisper: sobe o áudio (initiate + PUT), transcreve com tempo por palavra 
   assert.match((await subirNoFal(Buffer.from('mp3'), 'a.mp3', 'audio/mpeg', { chave: 'K', fetch: recusa })).url, /^data:audio\/mpeg;base64,/);   // sem upload: data URI
 });
 
+test('whisper: Groq recebe o áudio direto, devolve palavras com tempo e repete no limite por minuto', async () => {
+  const { transcreverNaGroq, lerChaveGroq, GROQ_ENDPOINT } = await import('../lib/whisper.js');
+  assert.equal(lerChaveGroq('FAL_KEY=x\nGROQ_API_KEY= "gsk_abc"\n', {}), 'gsk_abc');
+  assert.equal(lerChaveGroq('GROQ_API_KEY=\n', {}), null);
+  const pedidos = [], esperas = [];
+  const respostas = [
+    { ok: false, status: 429, headers: { get: () => '2' }, text: async () => '{"error":{"message":"rate"}}' },
+    { ok: true, status: 200, text: async () => '{"text":"Abrão creu.","words":[{"word":"Abrão","start":0.5,"end":0.9},{"word":"creu","start":1,"end":1},{"word":" ","start":2,"end":2.1}]}' },
+  ];
+  const fetch = async (url, o) => { pedidos.push({ url, auth: o.headers.Authorization, campos: Object.fromEntries([...o.body.entries()].filter(([k]) => k !== 'file')), arq: o.body.get('file') }); return respostas.shift(); };
+  const p = await transcreverNaGroq(Buffer.from('mp3'), 'a.mp3', 'audio/mpeg', { chave: 'gsk_K', dica: 'Abrão', fetch, esperar: async ms => esperas.push(ms) });
+  assert.deepEqual(p, [{ text: 'Abrão', start: 0.5, end: 0.9 }, { text: 'creu', start: 1, end: 1.3 }]);
+  assert.deepEqual(esperas, [2000]);
+  assert.equal(pedidos.length, 2);
+  assert.equal(pedidos[1].url, GROQ_ENDPOINT);
+  assert.equal(pedidos[1].auth, 'Bearer gsk_K');
+  assert.deepEqual(pedidos[1].campos, { model: 'whisper-large-v3', response_format: 'verbose_json', 'timestamp_granularities[]': 'word', temperature: '0', language: 'pt', prompt: 'Abrão' });
+  assert.equal(pedidos[1].arq.name, 'a.mp3');
+  const recusa = async () => ({ ok: false, status: 401, text: async () => '{}' });
+  await assert.rejects(transcreverNaGroq(Buffer.from('mp3'), 'a.mp3', 'audio/mpeg', { chave: 'x', fetch: recusa }), /GROQ_API_KEY/);
+});
+
+test('whisper: Groq com integridade — trecho de fala sem palavra é retranscrito e emendado', async () => {
+  const { transcreverComIntegridade, wavDe } = await import('../lib/whisper.js');
+  const wav = wavDe(new Float32Array([0, 1, -1]));
+  assert.equal(wav.length, 50); assert.equal(wav.toString('ascii', 0, 4), 'RIFF'); assert.equal(wav.readInt16LE(46), 32767);
+  // áudio sintético: fala em 1–3 s e em 4–8 s; a 1ª resposta "esquece" a segunda fala inteira
+  const sr = 16000, x = new Float32Array(10 * sr); let s = 7;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 * 2 - 1; };
+  for (let i = 0; i < x.length; i++) x[i] = rnd() * 0.0003;
+  for (const [a, b] of [[1, 3], [4, 8]]) for (let i = a * sr; i < b * sr; i++) x[i] = rnd() * 0.2;
+  const pedidos = [];
+  const fetch = async (url, o) => {
+    const arq = o.body.get('file'); pedidos.push({ nome: arq.name, modelo: o.body.get('model') });
+    if (pedidos.length === 1) return { ok: true, status: 200, text: async () => JSON.stringify({ words: [{ word: 'Ela', start: 1, end: 1.9 }, { word: 'olhou', start: 1.9, end: 3 }] }) };
+    const dur = (arq.size - 44) / 2 / sr, desde = 10 - dur;                    // a janela termina no fim do áudio (4 s de cauda)
+    const w = []; for (let t = 4; t < 8; t += 0.5) w.push({ word: 'para' + t, start: t - desde, end: t - desde + 0.45 });
+    return { ok: true, status: 200, text: async () => JSON.stringify({ words: [{ word: 'olhou', start: 1.9 - desde, end: 3 - desde }, ...w].filter(p => p.start >= 0) }) };
+  };
+  const logs = [];
+  const r = await transcreverComIntegridade({ audio: Buffer.from('mp3'), nome: 'a.mp3', samples: x, chave: 'K', fetch, log: m => logs.push(m) });
+  assert.equal(pedidos[0].nome, 'a.mp3'); assert.equal(pedidos[1].nome, 'trecho.wav'); assert.equal(pedidos[1].modelo, 'whisper-large-v3');
+  assert.equal(r.integridade.lacunas, 1); assert.equal(r.integridade.recuperadas, 1);
+  assert.ok(r.words.some(w => w.text === 'para4' && Math.abs(w.start - 4) < 0.01), JSON.stringify(r.words));
+  assert.ok(logs.some(l => /recuperado\(s\) 4/.test(l)), logs.join('\n'));
+  // sem amostras: só a transcrição, sem verificação
+  pedidos.length = 0;
+  const so = await transcreverComIntegridade({ audio: Buffer.from('mp3'), nome: 'a.mp3', samples: null, chave: 'K', fetch });
+  assert.equal(pedidos.length, 1); assert.equal(so.integridade.verificada, false); assert.equal(so.words.length, 2);
+});
+
+test('corretor: ordem trocada pelo Whisper ("chama E Isaac." -> "chama Isaque. E") não duplica a palavra', async () => {
+  const { corrigirComScript } = await import('../lib/corretor.js');
+  const W = (text, start) => ({ text, start, end: start + 0.15 });
+  const r = corrigirComScript([W('e', 104.21), W('chama', 104.41), W('E', 104.59), W('Isaac.', 104.67), W('começa', 105.87)], 'e chama Isaque. E começa');
+  assert.deepEqual(r.words.map(w => [w.text, w.start]), [['e', 104.21], ['chama', 104.41], ['Isaque.', 104.59], ['E', 104.67], ['começa', 105.87]]);
+  assert.deepEqual(r.relatorio.extras, []); assert.deepEqual(r.relatorio.faltando, []);
+  assert.match(r.relatorio.corrigidas[0], /trocou a ordem/);
+});
+
+test('corretor: palavras puladas ocupam o tempo da vizinha "esticada" (não ficam espremidas)', async () => {
+  const { corrigirComScript } = await import('../lib/corretor.js');
+  const r = corrigirComScript([{ text: 'para', start: 89.68, end: 89.92 }, { text: 'o', start: 89.92, end: 90.06 }, { text: 'Três', start: 90.08, end: 92.84 }],
+    'para o monte, para que não pereças." Três');
+  const t = Object.fromEntries(r.words.map(w => [w.text, w]));
+  assert.equal(t['o'].end, 90.06);                                            // a anterior não encolhe
+  assert.ok(Math.abs(t['Três'].start - 92.44) < 1e-9);                        // a esticada fica com 0,4 s
+  assert.ok(t['monte,'].start >= 90.06 && t['pereças."'].end <= 92.44 + 1e-9);
+  assert.ok(r.words.slice(2, 7).every(w => w.end - w.start > 0.4));          // ~0,48 s por palavra
+  // nenhuma vizinha longa: continua dividindo a anterior
+  const r2 = corrigirComScript([{ text: 'a', start: 1, end: 1.4 }, { text: 'c', start: 1.5, end: 1.8 }], 'a b c');
+  assert.deepEqual(r2.words.map(w => [w.text, w.start, w.end]), [['a', 1, 1.2], ['b', 1.2, 1.4], ['c', 1.5, 1.8]]);
+});
+
+test('respiro: nenhum trecho com mais de 7 s sem estímulo; começa em frase; frase curta e forte é destaque', async () => {
+  const { respiros } = await import('../lib/plano.js');
+  // fala contínua de 0 a 30 s, uma palavra a cada 0,5 s; frases terminam a cada 8 palavras (4 s); a de 8 s é curta e forte
+  const pal = []; for (let k = 0; k < 60; k++) pal.push({ text: k === 17 ? 'riram.' : (k + 1) % 8 === 0 ? 'fim.' : 'p', inicio: k * 0.5, fim: k * 0.5 + 0.45 });
+  pal[16].text = 'Eles';
+  const r = respiros(30, [[0, 3], [27, 30]], pal);
+  assert.ok(r.length >= 2, JSON.stringify(r));
+  const marcas = [[0, 3], ...r.map(x => [x.inicio, x.fim]), [27, 30]].sort((a, b) => a[0] - b[0]);
+  for (let k = 1; k < marcas.length; k++) assert.ok(marcas[k][0] - marcas[k - 1][1] <= 7 + 1e-9, `vazio de ${marcas[k][0] - marcas[k - 1][1]} s`);
+  for (const x of r) assert.ok(pal.some((w, k) => w.inicio === x.inicio && (k === 0 || /\.$/.test(pal[k - 1].text))), 'começa numa frase');
+  assert.ok(r.every(x => x.fim - x.inicio >= 2.5 - 1e-9 && x.fim - x.inicio <= 4.5 + 1e-9));
+  assert.ok(r.some(x => x.inicio === 8 && x.enfase), '"Eles riram." é destaque: ' + JSON.stringify(r));
+  assert.deepEqual(respiros(10, [[0, 4], [6, 10]], pal), [], 'sem vazio longo, nada entra');
+});
+
 test('corretor: grafia e pontuação do script com o tempo do Whisper; palavra não ouvida entra, extra fica', async () => {
   const { corrigirComScript } = await import('../lib/corretor.js');
   const ouvido = 'abraao creu no senhor e isso foi creditado como justica ta'.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.8 }));
@@ -723,4 +812,76 @@ test('parte do TikTok: selo, chamada da próxima e fades', () => {
 test('nome da história para as partes vem do título sugerido', () => {
   assert.equal(historiaDoRoteiro('**Título Sugerido:** Por que Isaque não fugiu do altar? | Gênesis 22\n'), 'Por que Isaque não fugiu do altar?');
   assert.equal(historiaDoRoteiro('### Sugestões de edição\n**Gancho na tela:** E quando a promessa demora?\n'), 'E quando a promessa demora?');
+});
+
+test('insercoes: fala diferente do script logo no começo não deixa a imagem com 1 s (mínimo de 4 s)', async () => {
+  const { trechoPelaFrase } = await import('../lib/insercoes.js');
+  const ws = 'Ninguém, que lança a mão do arado e olha para trás, é apto para o reino de Deus.'.split(' ').map((text, k) => ({ text, start: k * 0.4, end: k * 0.4 + 0.35 }));
+  const t = trechoPelaFrase(ws, '"Ninguém, que lança mão do arado e olha para trás,');
+  assert.equal(t.i, 0);
+  assert.ok(ws[t.j].end - ws[t.i].start >= 4 && ws[t.j].end - ws[t.i].start <= 6, `${ws[t.j].end - ws[t.i].start} s`);
+});
+
+test('rascunho: destaques do roteiro (texto, painel com rótulo, grave) e rede de segurança (contagem, anáfora)', async () => {
+  const { lerSugestoes, rascunhoDaCena, contagens, anaforas } = await import('../lib/rascunho.js');
+  const fala = 'Coloque-se no lugar dessa família. Ló demorava. A mulher demorava. E Deus, por misericórdia, puxou cada um deles para fora. ' +
+    'Dentro da casa estão dois visitantes que não são homens comuns. São anjos. Três ordens: não olhe, não pare, suba o monte. E a família começa a andar.';
+  const words = fala.split(' ').map((text, k) => ({ text, start: k * 0.4, end: k * 0.4 + 0.35 }));
+  const sug = lerSugestoes(['### Sugestões de edição', '**Destaques:**',
+    '- Cena 2 · texto: `Dentro da casa estão dois visitantes que não são homens comuns. São anjos.` → Não são homens comuns / São anjos',
+    '- Cena 2 · painel: `Ló demorava. A mulher demorava.` → Ló demorava / A mulher demorava / realce: A mulher demorava / rótulo: Repare',
+    '- Cena 2 · grave: `E Deus, por misericórdia, puxou cada um deles para fora.`'].join('\n'));
+  assert.equal(sug.destaques.length, 2); assert.equal(sug.frases[0].rotulo, 'Repare');
+  const r = rascunhoDaCena(words, { cena: 2, sugestoes: sug });
+  const por = (t) => r.eventos.filter(e => e.tipo === t);
+  assert.deepEqual(por('frase')[0].linhas.map(l => l.texto), ['Ló demorava', 'A mulher demorava']); assert.equal(por('frase')[0].rotulo, 'Repare');
+  assert.equal(por('camera')[0].som, 'impacto'); assert.equal(por('camera')[0].movimento, 'aproximar');
+  // 2 itens: painel com o texto em destaque (o terço inferior é só para listas de 3), sem o grave
+  const p = por('frase').find(e => e.linhas[0].texto === 'Não são homens comuns');
+  assert.ok(p.linhas[1].em.startsWith('São anjos.'), 'a linha entra no "São" logo antes de "anjos" (não no de "não são homens")');
+  assert.equal(p.som, 'painel-sobe'); assert.deepEqual(p.realce, ['anjos']);
+  assert.ok(por('palavras').every(e => e.itens.length === 3), 'palavras só com 3 itens');
+  assert.ok(por('palavras').some(e => e.itens.map(i => i.texto).join('|') === 'Não olhe|Não pare|Suba o monte'), 'contagem anunciada vira lista');
+  assert.deepEqual(contagens('com suas duas filhas, sendo-lhe o Senhor misericordioso, e tiraram-no, e foi.'.split(' ').map((text, k) => ({ text, start: k, end: k + 0.5 }))), [], 'só quando a contagem abre a frase');
+  assert.deepEqual(anaforas(words).map(a => a.itens.map(i => i.texto)), [['Ló demorava', 'A mulher demorava']]);
+});
+
+test('citação: no máximo 3 linhas por vez (páginas cortadas de preferência na pontuação)', async () => {
+  const { paginasDeCitacao } = await import('../lib/plano.js');
+  const fala = 'Ele, porém, demorava-se, e aqueles varões lhe pegaram pela mão, e pela mão de sua mulher e de suas duas filhas, sendo-lhe o Senhor misericordioso, e tiraram-no, e puseram-no fora da cidade.';
+  const ps = fala.split(' ').map((text, k) => ({ text, inicio: k * 0.4, fim: k * 0.4 + 0.35 }));
+  const pgs = paginasDeCitacao(ps, 96);
+  assert.ok(pgs.length >= 2);
+  for (const p of pgs) assert.ok(ps.slice(p.de, p.ate + 1).map(w => w.text).join(' ').length <= 96);
+  assert.equal(pgs[0].de, 0); assert.equal(pgs.at(-1).ate, ps.length - 1);
+  pgs.slice(1).forEach((p, k) => { assert.equal(p.de, pgs[k].ate + 1); assert.equal(p.inicio, ps[p.de].inicio); });
+  assert.ok(pgs.slice(0, -1).every(p => /[,;:.!?]$/.test(ps[p.ate].text)), 'corta na pontuação');
+});
+
+test('rascunho: a Bíblia só aparece antes de uma leitura; inscrição perto do fim das cenas 3 e 4', async () => {
+  const { rascunhoDaCena } = await import('../lib/rascunho.js');
+  const base = 'Olha o que diz Gênesis 19:17: "Escapa-te por tua vida; não olhes para trás." Quando o versículo 26 conta o que aconteceu, ele mostra onde ela estava. ';
+  const fala = base + Array.from({ length: 30 }, (_, k) => `Esta é a frase número ${k} da cena.`).join(' ');
+  const words = fala.split(' ').map((text, k) => ({ text, start: k * 0.4, end: k * 0.4 + 0.35 }));
+  const r = rascunhoDaCena(words, { cena: 3, sugestoes: {} });
+  const refs = r.eventos.filter(e => e.tipo === 'referencia');
+  assert.equal(refs.length, 1, 'só a referência lida ganha a Bíblia'); assert.equal(refs[0].ref, 'Gn 19:17');
+  const total = words.at(-1).end, ins = r.eventos.find(e => e.tipo === 'inscricao');
+  assert.ok(ins, 'cena 3 tem inscrição');
+  const t = words.find(w => fala.indexOf(ins.em) >= 0 && w.text === ins.em.split(' ')[0] && w.start >= total * 0.65)?.start;
+  assert.ok(t >= total * 0.65 && t + 5.5 <= total - 15);
+});
+
+test('plano: o short não pega a fala vizinha e a parte do TikTok não tem inscrição', () => {
+  const pv2 = ler('../perfis/diadia-v2.json');
+  const fala = 'Foi um susto, uma olhadinha inocente? Muita gente aprendeu essa história assim. E segue a fala até o fim da cena agora.';
+  const ws = fala.split(' ').map((text, k) => ({ text, start: k * 0.4, end: k * 0.4 + 0.4 }));   // sem pausa entre as palavras (como o Whisper)
+  const f = { folhaMestre: '0.1', perfil: 'diadia-v2', fonte: { video: 'avatar.mp4', transcricao: 't.json' }, assets: {},
+    saidas: [{ id: 'short-a', formato: '9:16', de: 'Foi um susto,', ate: 'olhadinha inocente?' }, { id: 'parte-1', formato: '9:16', parte: { n: 1, total: 2, historia: 'X' } }],
+    eventos: [{ id: 'i1', tipo: 'inscricao', em: 'Muita gente aprendeu', duracao: 5.5, texto: 'Está gostando do vídeo?' }] };
+  const { plano, erros } = montarPlano(f, ws, pv2, { duracaoVideo: ws.at(-1).end + 0.5 });
+  assert.deepEqual(erros, []);
+  const sh = plano.saidas.find(x => x.id === 'short-a'), muita = ws.find(w => w.text === 'Muita');
+  assert.ok(sh.origem.fim < muita.start, 'termina antes de "Muita"');
+  assert.ok(!plano.saidas.find(x => x.id === 'parte-1').elementos.some(e => e.tipo === 'inscricao'), 'parte sem inscrição');
 });

@@ -21,6 +21,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { validarFolha } from './lib/folha.js';
@@ -32,7 +33,7 @@ import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
 import { listarParaAcervo, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
-import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript } from './lib/whisper.js';
+import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript, lerChaveGroq, transcreverComIntegridade, GROQ_MODELO } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
 import { PALETAS, aplicarPaleta, tomDaCor, escolherPaleta } from './lib/paletas.js';
 import { lerSugestoes, rascunhoDaCena, capituloPrincipal } from './lib/rascunho.js';
@@ -336,7 +337,7 @@ export function montarPacote(dir, pasta, log = console.log) {
       '-f', 'lavfi', '-i', `anullsrc=r=${m.ar}:cl=${m.ch > 1 ? 'stereo' : 'mono'}:d=${negro.toFixed(4)}`] : [];
     const grafo = negro > 0 ? ['-filter_complex', `[2:v]setsar=1,format=yuv420p[tv];[0:v]setsar=1,format=yuv420p[pv];[pv][1:a][tv][2:a]concat=n=2:v=1:a=1[v][a]`, '-map', '[v]', '-map', '[a]'] : [];
     const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...entradas, '-ss', negro.toFixed(4), '-t', ate.toFixed(4), '-i', orig, ...grafo,
-      '-r', String(m.fps), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', destino], { encoding: 'utf8' });
+      '-r', String(m.fps), '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', destino], { encoding: 'utf8' });
     if (r.status !== 0) { log(`  ! não consegui encurtar o avatar (${(r.stderr || '').trim().slice(0, 200)}); vai inteiro.`); fs.rmSync(destino, { force: true }); ligarOuCopiar(orig, destino); }
     else log(`  Avatar leve no pacote: trecho ${t.ini.toFixed(1)}–${(t.ini + t.dur).toFixed(1)} s · ${(fs.statSync(orig).size / 1e6).toFixed(0)} MB → ${(fs.statSync(destino).size / 1e6).toFixed(0)} MB`);
   }
@@ -382,8 +383,20 @@ async function renderRemoto(projeto, saida, rascunho) {
     if (!runId) throw new Error('O workflow não apareceu no GitHub. Confira a aba Actions do repositório.');
     console.log(`Render rodando no GitHub (execução ${runId}). Acompanhando...`);
     const t0 = Date.now();
-    const w = spawnSync('gh', ['run', 'watch', String(runId), '--exit-status', '--interval', '20'], { stdio: 'inherit' });
-    if (w.status !== 0) throw new Error(`O render remoto falhou. Veja o log com: gh run view ${runId} --log-failed`);
+    // "gh run watch" também sai com erro quando a API do GitHub falha por um instante (HTTP 502) com o render ainda rodando
+    // ou já concluído: antes de dar como falha, pergunta o resultado da execução (e volta a acompanhar se ainda roda).
+    for (let rodada = 0; ; rodada++) {
+      const w = spawnSync('gh', ['run', 'watch', String(runId), '--exit-status', '--interval', '20'], { stdio: 'inherit' });
+      if (w.status === 0) break;
+      let r = null;
+      for (let k = 0; k < 6 && !r; k++) {
+        try { r = JSON.parse(gh(['run', 'view', String(runId), '--json', 'status,conclusion'])); }
+        catch { await esperar(10000 * (k + 1)); }
+      }
+      if (r?.status === 'completed' && r.conclusion === 'success') { console.log('(o acompanhamento falhou por um instante, mas o render terminou bem)'); break; }
+      if (r && r.status !== 'completed' && rodada < 5) { console.log('(o acompanhamento falhou por um instante; o render continua, acompanhando de novo...)'); continue; }
+      throw new Error(`O render remoto falhou${r ? ` (${r.conclusion || r.status})` : ''}. Veja o log com: gh run view ${runId} --log-failed`);
+    }
     const destino = path.join(path.resolve(projeto), 'renders');
     fs.mkdirSync(destino, { recursive: true });
     baixarRender(runId, saida, destino);
@@ -577,12 +590,13 @@ function trocarPaleta(video, nome) {
   console.log(`Paleta ${nome} (${PALETAS[nome].nome}) em ${cenas.length} cena(s) de ${base}. Rode gerar de novo (as saídas precisam de nova aprovação).`);
 }
 
-// transcrever: Whisper do fal (tempo por palavra) + corretor pelo fala.txt do script. Aceita uma cena ou o vídeo (todas as cenas).
+// transcrever: Whisper da Groq (grátis, se houver GROQ_API_KEY) ou do fal (tempo por palavra) + corretor pelo fala.txt do script. Aceita uma cena ou o vídeo (todas as cenas).
 export async function transcrever(alvo, { refazer = false, corrigir = false, log = console.log, fetch } = {}) {
   const b = path.resolve(alvo), cenas = /^cena\d+$/i.test(path.basename(b)) ? [b] : cenasDe(b);
   if (!cenas.length) throw new Error(`Nenhuma cena em ${b}.`);
-  const chave = corrigir ? null : lerChave(lerEnv());
-  if (!corrigir && !chave) throw new Error('Falta a chave do fal.ai (FAL_KEY no arquivo .env).');
+  const env = corrigir ? '' : lerEnv();
+  const chave = corrigir ? null : { groq: lerChaveGroq(env), fal: lerChave(env), modeloGroq: /^\s*GROQ_MODELO\s*=\s*(\S+)/m.exec(env)?.[1] };
+  if (!corrigir && !chave.groq && !chave.fal) throw new Error('Falta a chave da Groq (GROQ_API_KEY) ou do fal.ai (FAL_KEY) no arquivo .env.');
   const video = /^cena\d+$/i.test(path.basename(b)) ? path.dirname(b) : b;
   if (fs.existsSync(path.join(video, VIDEO_UNICO)) && cenasDe(video).some(c => !fs.existsSync(path.join(c, 'avatar.mp4'))))
     await dividirVideoUnico(video, { chave, fetch, log });
@@ -607,19 +621,29 @@ export async function transcrever(alvo, { refazer = false, corrigir = false, log
   }
 }
 
-// Áudio do vídeo -> fal (Whisper, tempo por palavra) -> palavras. O áudio é apagado do PC e do fal no fim.
+// Áudio do vídeo -> Whisper (Groq, ou fal se não houver chave da Groq; tempo por palavra) -> palavras.
+// O áudio é apagado do PC no fim (e do fal, quando foi para lá).
 async function whisperDoArquivo(arqVideo, nome, fala, { chave, fetch, log }) {
   const audio = path.join(path.dirname(arqVideo), `.audio-${process.pid}.mp3`);
   const x = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', arqVideo, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audio], { encoding: 'utf8' });
   if (x.status !== 0) throw new Error(`ffmpeg não extraiu o áudio de ${arqVideo}: ${x.stderr}`);
   let up;
   try {
+    if (chave.groq) {
+      const modelo = chave.modeloGroq || GROQ_MODELO;
+      log(`  enviando o áudio (${(fs.statSync(audio).size / 1e6).toFixed(1)} MB) para o Whisper da Groq (${modelo})...`);
+      // o mesmo áudio em amostras (16 kHz mono) para a verificação de integridade
+      const pcm = spawnSync('ffmpeg', ['-v', 'error', '-i', arqVideo, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', 'pipe:1'], { maxBuffer: 1 << 30 });
+      const samples = pcm.status === 0 ? new Float32Array(Uint8Array.from(pcm.stdout.subarray(0, pcm.stdout.length - (pcm.stdout.length % 4))).buffer) : null;
+      if (!samples) log('  ! não consegui ler o áudio para a verificação de integridade; sigo sem ela.');
+      return (await transcreverComIntegridade({ audio: fs.readFileSync(audio), nome: `${nome}.mp3`, samples, chave: chave.groq, modelo, dica: nomesDoScript(fala), fetch, log })).words;
+    }
     log(`  enviando o áudio (${(fs.statSync(audio).size / 1e6).toFixed(1)} MB) para o Whisper do fal...`);
-    up = await subirNoFal(fs.readFileSync(audio), `${nome}.mp3`, 'audio/mpeg', { chave, fetch });
-    return await transcreverNoFal(up.url, { chave, dica: nomesDoScript(fala), fetch });
+    up = await subirNoFal(fs.readFileSync(audio), `${nome}.mp3`, 'audio/mpeg', { chave: chave.fal, fetch });
+    return await transcreverNoFal(up.url, { chave: chave.fal, dica: nomesDoScript(fala), fetch });
   } finally {
     fs.rmSync(audio, { force: true });
-    if (up?.enviado && !(await apagarDoFal(up.url, { chave, fetch }))) log(`  ! não consegui apagar o áudio do fal (${up.url}); ele expira sozinho conforme a configuração da sua conta.`);
+    if (up?.enviado && !(await apagarDoFal(up.url, { chave: chave.fal, fetch }))) log(`  ! não consegui apagar o áudio do fal (${up.url}); ele expira sozinho conforme a configuração da sua conta.`);
   }
 }
 
@@ -633,7 +657,7 @@ async function dividirVideoUnico(video, { chave, fetch, log }) {
   let words;
   if (fs.existsSync(bruto)) words = JSON.parse(fs.readFileSync(bruto, 'utf8')).words;
   else {
-    if (!chave) throw new Error('Vídeo único ainda não transcrito: rode transcrever sem --corrigir (precisa da FAL_KEY).');
+    if (!chave) throw new Error('Vídeo único ainda não transcrito: rode transcrever sem --corrigir (precisa da GROQ_API_KEY ou da FAL_KEY).');
     log(`Vídeo único: transcrevendo o vídeo inteiro (${fmt(duracaoPorFfprobe(arqV) ?? 0)})...`);
     words = await whisperDoArquivo(arqV, tagDoVideo(path.basename(video)), falas.join(' '), { chave, fetch, log });
     fs.writeFileSync(bruto, JSON.stringify({ words }), 'utf8');
@@ -679,9 +703,11 @@ export async function produzir(nome, { imagens = true, revisar = true, log = con
   for (const c of cenas) log(`  ${falhas.includes(c) ? '✗' : '✓'} ${path.basename(c)}${falhas.includes(c) ? ` — veja ${path.join(path.basename(c), 'relatorio.txt')}` : ''}`);
   if (falhas.length) { log('\nCorrija as folhas com erro (relatorio.txt de cada cena) e rode produzir de novo.'); process.exitCode = 1; return { ok: false, video }; }
   if (!revisar) { log('\n(--sem-revisao) Pronto para revisão: opção 14 do projeto.cmd.'); return { ok: true, video }; }
-  etapa('7/7 revisão no GitHub'); await revisao(video, false); await revisao(video, true);
-  log(`\nAssista ${path.join(path.basename(video), 'renders', `${path.basename(video)}-revisao.mp4`)}, os shorts e as partes do TikTok (cenaN/renders/short-*-rascunho.mp4 e parte-*-rascunho.mp4).`);
-  log('Ajustes: edite a folha-mestre.json da cena e rode produzir de novo. Tudo certo: aprovar-tudo (opção 15) e finalizar (opção 16).');
+  // padrão do canal: primeiro só as 4 cenas; shorts, partes e render final só depois que as 4 forem aprovadas
+  etapa('7/7 revisão no GitHub (as 4 cenas)'); await revisao(video, false);
+  log(`\nAssista ${path.join(path.basename(video), 'renders', `${path.basename(video)}-revisao.mp4`)}.`);
+  log('Ajustes: edite a folha-mestre.json da cena e rode produzir de novo.');
+  log('As 4 cenas certas: aprovar-tudo (opção 15, N). Só então: revisão dos shorts e partes (opção 14, S), aprovar (15, S) e finalizar (16).');
   return { ok: true, video };
 }
 
@@ -743,7 +769,7 @@ export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
 
 function gravarTranscricao(c, bruta, fala, fim, log) {
   const nomeC = path.basename(c);
-  let words = bruta, linhas = [`Transcrição ${nomeC}: ${bruta.length} palavras do Whisper (fal-ai/whisper).`];
+  let words = bruta, linhas = [`Transcrição ${nomeC}: ${bruta.length} palavras do Whisper.`];
   if (fala) {
     const r = corrigirComScript(bruta, fala, { fim }), R = r.relatorio;
     words = r.words;
@@ -764,10 +790,19 @@ async function emParalelo(video, tarefas) {
     const arq = path.join(logs, `${t.rotulo.replace(/[\\/]/g, '-')}.log`), out = fs.openSync(arq, 'w');
     console.log(`  → ${t.rotulo}`);
     const p = spawn(process.execPath, [fileURLToPath(import.meta.url), ...t.args], { stdio: ['ignore', out, out] });
+    // prioridade baixa: o recorte do avatar (ffmpeg) e o empacotamento herdam e não travam o PC enquanto vários rodam juntos
+    try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* sem permissão: segue normal */ }
     p.on('exit', (code) => { fs.closeSync(out); const txt = fs.readFileSync(arq, 'utf8'); const erro = /ERRO:.*$/m.exec(txt)?.[0];
       console.log(`  ${code === 0 ? '✓' : '✗'} ${t.rotulo}${erro ? ` — ${erro}` : ''}`); ok({ ...t, ok: code === 0, log: arq }); });
   }, k * 8000));                                                   // escalonado: o GitHub acha cada execução pelo nome
   return Promise.all(tarefas.map(rodar));
+}
+
+// Padrão do canal: shorts e partes só depois que as cenas (completo) estiverem todas aprovadas.
+function exigirCenasAprovadas(video) {
+  const lista = saidasDoVideo(video, false);
+  const faltam = lista.filter(x => { try { exigirAprovada(x.cena, x.saida); return false; } catch { return true; } });
+  if (!lista.length || faltam.length) throw new Error(`Primeiro aprove as cenas (opção 15, sem shorts): ${faltam.length ? `faltam ${faltam.map(x => path.basename(x.cena)).join(', ')}` : 'nenhuma cena gerada'}. Os shorts e as partes vêm depois.`);
 }
 
 function saidasDoVideo(video, shorts) {
@@ -776,6 +811,7 @@ function saidasDoVideo(video, shorts) {
 
 // revisao: renderiza no GitHub, em RASCUNHO e sem aprovação, as saídas de todas as cenas e (completo) junta num vídeo de revisão.
 export async function revisao(video, shorts = false) {
+  if (shorts) exigirCenasAprovadas(video);
   const lista = saidasDoVideo(video, shorts);
   if (!lista.length) throw new Error(`Nenhuma saída ${shorts ? 'short-*' : '"completo"'} gerada nas cenas de ${video}. Rode gerar nas cenas primeiro.`);
   console.log(`Rascunhos de revisão no GitHub (${lista.length}, em paralelo):`);
@@ -789,6 +825,7 @@ export async function revisao(video, shorts = false) {
 
 // aprovar-tudo: aprova de uma vez as saídas completo (ou os shorts) de todas as cenas. Quem roda é VOCÊ, depois de revisar.
 function aprovarTudo(video, shorts) {
+  if (shorts) exigirCenasAprovadas(video);
   const lista = saidasDoVideo(video, shorts);
   if (!lista.length) throw new Error('Nada para aprovar.');
   for (const x of lista) { const dir = path.join(x.cena, 'saida', x.saida); fs.writeFileSync(path.join(dir, 'aprovado.sha256'), hash(path.join(dir, 'index.html'))); console.log(`  ✓ ${path.basename(x.cena)}/${x.saida} aprovada`); }

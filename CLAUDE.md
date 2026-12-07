@@ -11,16 +11,21 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
    Faz preparar → transcrever → rascunho das folhas → imagens por IA → b-roll → gerar → revisão no GitHub.
    Retoma de onde parou: rodar de novo é seguro. `--sem-imagens` não gera imagens (pergunte antes de gastar, se não foi pedido).
 3. Ler os avisos: `projetos/<video>/cenaN/relatorio-rascunho.txt`, `relatorio.txt`, `relatorio-transcricao.txt`.
-4. O usuário assiste `projetos/<video>/renders/<video>-revisao.mp4` e os `cenaN/renders/short-*-rascunho.mp4` e pede ajustes.
+4. O usuário assiste `projetos/<video>/renders/<video>-revisao.mp4` (as 4 cenas) e pede ajustes.
 5. Ajustes = editar `cenaN/folha-mestre.json` e rodar `node orquestrador/cli.js gerar projetos/<video>/cenaN`
-   (depois `revisao projetos/<video>` de novo, ou `--shorts`).
+   (depois `revisao projetos/<video>` de novo; `--shorts` só depois das 4 cenas aprovadas).
    O rascunho também cria `parte-N` em cada cena: a cena inteira em 9:16 para o TikTok ("Parte N/T" + chamada da próxima). Vai junto com os shorts (resposta S).
-6. **Aprovar é do usuário** (`aprovar-tudo`, opção 15). Depois `finalizar` (opção 16, e com S para os shorts) e `arquivar` (opção 11).
+6. **Aprovar é do usuário**, em duas etapas (padrão do canal): primeiro as 4 cenas (`aprovar-tudo`, opção 15 com N).
+   Só com as 4 aprovadas: revisão dos shorts e partes (opção 14 com S), aprovar (15 com S), `finalizar` (16, N e S) e `arquivar` (11).
+   O `produzir` renderiza só as 4 cenas; o programa recusa shorts/partes antes das cenas aprovadas.
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).
 - Nunca edite `transcricao.json` à mão; para refazer a correção sem custo: `transcrever <video> --corrigir`.
 - Âncoras (`em`, `de`, `ate`) são trechos LITERAIS da fala; precisam ser únicos (senão use `"ocorrencia"`). O `ate` é procurado depois do `de`.
+- Regra dos 7 s: no máximo ~7 s sem estímulo na tela. Os destaques vêm do roteiro ("**Destaques:**": texto com 3 itens = `palavras`
+  no terço inferior (só listas de 3, padrão do canal); texto com 1, 2 ou 4 itens e painel = `frase`; grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que
+  ainda sobrar vazio ganha uma aproximação leve do avatar no `gerar` (respiro). Valide pela cena 1 antes das outras.
 - Uma `frase` dura no máximo 7 s; zonas da tela não podem se sobrepor (o `gerar` diz quem conflita, pelo `id`).
 - Prompts de imagem: só descrições positivas (o gerador Z-Image não entende "avoid"/"no X": citar X faz X aparecer).
 - Commit/push só quando o usuário pedir. `canal/paletas-usadas.json` e `projetos/` ficam fora do git.

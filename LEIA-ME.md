@@ -81,8 +81,10 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
    transcreve o vídeo inteiro uma vez, acha o começo de cada cena pela fala do script, corta no meio da pausa entre as cenas
    (recodifica em alta qualidade para o corte ficar exato; alguns minutos no PC) e segue como se tivessem vindo 4 arquivos.
 2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha com a paleta escolhida) e `roteiro.md`; a base fica vazia.
-3. `13` transcrever → Whisper do fal.ai (tempo por palavra; US$ 0 hoje) e o corretor troca a grafia pela do script (nomes, acentos,
-   pontuação), mantendo o tempo. Relatório em `cenaN/relatorio-transcricao.txt`. O áudio sobe para o fal e é apagado logo depois.
+3. `13` transcrever → Whisper da Groq (grátis; precisa de `GROQ_API_KEY` no `.env`) ou, sem essa chave, do fal.ai (cobrado, ~US$ 0,02 por cena),
+   com tempo por palavra. Na Groq há também a verificação de integridade do Blueprint: trecho com fala e sem palavra
+   (o Whisper às vezes pula uma frase) é retranscrito com contexto e emendado. Depois, o corretor troca a grafia pela do script (nomes, acentos, pontuação), mantendo o tempo.
+   Relatório em `cenaN/relatorio-transcricao.txt`. No fal, o áudio sobe e é apagado logo depois.
 4. `10` imagens (por cena) → o prompt do script vai como está (o `Negative` entra como "Avoid: ..."). Confira; para refazer, apague e rode de novo.
    As imagens entram pelo começo do trecho de "Onde inserir" e ficam no máximo 6 s (`"duracao"` na inserção muda).
 5. `17` rascunho → monta os eventos e os shorts de cada folha sozinho (sem IA): gancho, selos de referência, citações (aspas e
@@ -90,9 +92,10 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
    as frases de efeito e os shorts. Cada evento só entra se a folha continuar válida; o resto vira aviso em `cenaN/relatorio-rascunho.txt`.
    Não mexe numa folha que já tem eventos (use `--refazer`). Depois: `1` gerar em cada cena (ou `0`).
 6. `14` revisão → rascunhos no GitHub, sem aprovação, juntados em `renders/<video>-revisao.mp4`: assista no player (não pesa como o preview).
-   Shorts: responda S e eles saem em `cenaN/renders/short-*-rascunho.mp4`.
-7. `15` aprovar tudo (você, depois de assistir) → `16` finalizar: render final das aprovadas em paralelo, junta e apaga os rascunhos.
-8. Shorts e partes do TikTok: `14`/`15`/`16` respondendo S. Depois `18` publica no YouTube (seção 9) e, por fim, `11` arquiva no acervo e tira do PC.
+   Primeiro só as 4 cenas (responda N).
+7. `15` aprovar tudo, com N (você, depois de assistir): aprova as 4 cenas. **Padrão do canal: nada de shorts antes disso.**
+8. Shorts e partes do TikTok, só com as 4 cenas aprovadas: `14` com S (rascunhos em `cenaN/renders/short-*-rascunho.mp4`),
+   `15` com S, e `16` finalizar (N para o vídeo completo, S para os shorts): render final das aprovadas, junta e apaga os rascunhos. Depois `18` publica no YouTube (seção 9) e, por fim, `11` arquiva no acervo e tira do PC.
 
 ## 9. Publicar no YouTube
 
@@ -109,6 +112,13 @@ foi enviado antes, o link vem do `publicado.json`) e `#Shorts`. O "Vídeo relaci
 longo no YouTube Studio (short → Vídeo relacionado).
 **Miniatura:** ponha `thumbnail.jpg` (ou `.png`, até 2 MB, 1280×720) na pasta do vídeo. Só vale para o vídeo completo (nos shorts o YouTube
 ignora) e exige o canal verificado por telefone (YouTube Studio → Configurações → Canal → Qualificação de recursos).
+**Playlist dos shorts:** cada vídeo ganha uma playlist só com os shorts dele, **"Shorts | <título do vídeo>"** (pública, com o link
+do vídeo completo na descrição). O próximo vídeo cria a dele. O link fica no `publicado.json` ("playlist").
+No `.env`: `YT_PLAYLIST_SHORTS` muda o modelo do nome (`{titulo}` = título do vídeo; sem `{titulo}`, vira uma playlist só para todos);
+`YT_PLAYLIST_PRIVACIDADE` (publico / nao-listado / privado); `YT_PLAYLIST_SHORTS=nenhuma` desliga. Se a playlist falhar, os vídeos não
+se perdem: rode o `18` de novo e ele só põe na playlist o que faltou. Short agendado entra na playlist já, mas só aparece lá quando for publicado.
+**Feito com IA:** todo vídeo vai com a marcação do YouTube "conteúdo alterado ou sintético" (avatar e imagens feitos por IA).
+Para desligar: `YT_GERADO_POR_IA=nao`.
 
 **Configuração (uma vez só, uns 15 minutos):**
 1. Entre em https://console.cloud.google.com com a conta Google do canal → crie um projeto (ex.: `dialogo-diario`).
@@ -134,6 +144,8 @@ Agendado fica "privado" até a hora, e o YouTube publica sozinho. Para mudar um 
 Se aparecer "limite diário", a cota volta à meia-noite do Pacífico (5h em Brasília); rode de novo depois. Desde 02/11/2026 o Google
 não prende mais em "privado" os vídeos enviados por apps não verificados. Mesmo assim, confira o primeiro envio no Studio.
 Se der "a permissão venceu": rode o `19` de novo (no modo teste isso acontece a cada 7 dias).
+Se der "a permissão guardada é antiga e não deixa mexer em playlists": rode o `19` de novo (desde 07/12/2026 ele pede a permissão
+"gerenciar sua conta do YouTube", que inclui enviar e mexer em playlists).
 
 **Configuração atual (02/12/2026):** conta do canal no Google Cloud, projeto "My First Project", app "Diálogo Diário Envio" (Externo,
 **em teste**, usuário de teste = a conta do canal), cliente "orquestrador-fase1" (app para computador). A conta tem dois canais:

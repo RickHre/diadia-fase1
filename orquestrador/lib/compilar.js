@@ -29,6 +29,8 @@ export function compilarSaida(s, perfil) {
   }
   const CA = perfil.cameraAuto;
   for (const c of s.cameraAuto ?? []) {
+    // respiro: aproximação lenta durante toda a frase (sem tranco), e volta suave
+    if (c.respiro) { tw.push(`tl.to('#cam', { scale: ${1 + CA.escala}, duration: ${n(c.fim - c.inicio)}, ease: 'sine.inOut' }, ${c.inicio});`, `tl.to('#cam', { scale: 1, duration: ${CA.saida}, ease: 'sine.inOut' }, ${c.fim});`); continue; }
     tw.push(`tl.to('#cam', { scale: ${1 + CA.escala}, duration: ${CA.entrada}, ease: 'power2.out' }, ${c.inicio});`, `tl.to('#cam', { scale: 1, duration: ${CA.saida}, ease: 'sine.inOut' }, ${c.fim});`);
   }
   for (const c of s.camera) {

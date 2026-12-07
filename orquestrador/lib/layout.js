@@ -64,10 +64,16 @@ export function compilarElementos(s, perfil) {
     }
 
     if (e.tipo === 'citacao') {
-      const corpo = e.palavras?.length
-        ? e.palavras.map((w, i) => `<span id="${e.id}-w${i}" class="w">${esc(w.text)}</span>`).join('')
-        : palavrasSoltas(e.id, e.texto ?? '');
-      clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="cit" id="${e.id}-cx"><div class="aspas" id="${e.id}-a">“</div><div class="cit-t">${corpo}</div></div>`, 6);
+      // com a fala: páginas de até 3 linhas, uma por vez, no mesmo lugar (a próxima entra quando a 1ª palavra dela é falada)
+      const pgs = e.palavras?.length ? (e.paginas?.length ? e.paginas : [{ de: 0, ate: e.palavras.length - 1, inicio: null }]) : null;
+      const corpo = pgs
+        ? `<div class="cit-pgs">${pgs.map((p, k) => `<div class="cit-t" id="${e.id}-pg${k}">${e.palavras.slice(p.de, p.ate + 1).map((w, i) => `<span id="${e.id}-w${p.de + i}" class="w">${esc(w.text)}</span>`).join('')}</div>`).join('')}</div>`
+        : `<div class="cit-t">${palavrasSoltas(e.id, e.texto ?? '')}</div>`;
+      clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="cit" id="${e.id}-cx"><div class="aspas" id="${e.id}-a">“</div>${corpo}</div>`, 6);
+      if (pgs) pgs.forEach((p, k) => {
+        if (k > 0) tw.push(`tl.set('#${e.id}-pg${k}', { opacity: 0 }, ${e.inicio});`, `tl.fromTo('#${e.id}-pg${k}', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, ${p.inicio});`);
+        if (pgs[k + 1]) tw.push(`tl.to('#${e.id}-pg${k}', { opacity: 0, duration: 0.2, ease: 'none' }, ${n(Math.max(e.inicio, pgs[k + 1].inicio - 0.2))});`);
+      });
       tw.push(`tl.from('#${e.id}-veu', { opacity: 0, duration: 0.4, ease: 'none' }, ${e.inicio});`,
         `tl.from('#${e.id}-a', { opacity: 0, scale: 0.6, duration: 0.5, ease: 'back.out(1.6)' }, ${n(e.inicio + 0.05)});`);
       if (e.palavras?.length) e.palavras.forEach((w, i) => {
@@ -216,6 +222,7 @@ export function cssLayout(s, perfil) {
 .aspas{font-family:${serif};font-size:${px(v ? 220 : 200)};line-height:.6;color:${C.acento};height:${px(v ? 110 : 100)}}
 .cit-t{display:flex;flex-wrap:wrap;justify-content:center;column-gap:.32em;font-family:${serif};font-style:italic;font-weight:500;font-size:${px(v ? 70 : 72)};line-height:1.25;${sombra}}
 .cit-t .w{font-family:inherit}
+.cit-pgs{display:grid}.cit-pgs>.cit-t{grid-area:1/1;align-content:center}
 .pal-l{font-weight:500;font-size:${px(P.fonteTexto * 0.7)};letter-spacing:.14em;text-transform:uppercase;color:${C.acento}}
 .pal-t{font-weight:800;font-size:${px(P.fonteRef * 1.05)};line-height:1.05}
 .pal-o{font-family:${serif};font-style:italic;font-size:${px(P.fonteTexto * 1.15)};color:${C.acento}}

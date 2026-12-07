@@ -6,8 +6,8 @@ import path from 'node:path';
 import * as yt from '../lib/youtube.js';
 
 // ---------- YouTube de mentira (fetch simulado) ----------
-function youtubeFalso({ falharPedaco = null, quota = false, thumbErro = null } = {}) {
-  const s = { chamadas: [], sessoes: {}, videos: [], thumbs: [], tokens: 0, falhou: false, nId: 0 };
+function youtubeFalso({ falharPedaco = null, quota = false, thumbErro = null, playlists = [], semEscopo = false } = {}) {
+  const s = { chamadas: [], sessoes: {}, videos: [], thumbs: [], tokens: 0, falhou: false, nId: 0, playlists: [...playlists], itens: [] };
   s.fetch = async (url, op = {}) => {
     const u = new URL(url), h = Object.fromEntries(Object.entries(op.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     s.chamadas.push({ url, metodo: op.method ?? 'GET', h, corpo: typeof op.body === 'string' ? op.body : null });
@@ -50,6 +50,20 @@ function youtubeFalso({ falharPedaco = null, quota = false, thumbErro = null } =
       if (thumbErro) return Response.json({ error: { message: 'proibido', errors: [{ reason: 'forbidden' }] } }, { status: 403 });
       s.thumbs.push({ videoId: u.searchParams.get('videoId'), tipo: h['content-type'], tamanho: op.body.length });
       return Response.json({ items: [{}] });
+    }
+    if (u.pathname === '/youtube/v3/playlists' && (op.method ?? 'GET') === 'GET') {
+      if (semEscopo) return Response.json({ error: { code: 403, message: 'Request had insufficient authentication scopes.', errors: [{ reason: 'insufficientPermissions' }] } }, { status: 403 });
+      const ini = Number(u.searchParams.get('pageToken') ?? 0), pag = s.playlists.slice(ini, ini + 2);     // 2 por página: testa a paginação
+      return Response.json({ items: pag.map(p => ({ id: p.id, snippet: { title: p.titulo } })), ...(ini + 2 < s.playlists.length ? { nextPageToken: String(ini + 2) } : {}) });
+    }
+    if (u.pathname === '/youtube/v3/playlists' && op.method === 'POST') {
+      const b = JSON.parse(op.body), p = { id: `PL${s.playlists.length + 1}`, titulo: b.snippet.title, privacidade: b.status.privacyStatus };
+      s.playlists.push(p); return Response.json({ id: p.id });
+    }
+    if (u.pathname === '/youtube/v3/playlistItems' && op.method === 'POST') {
+      const b = JSON.parse(op.body).snippet;
+      if (!s.playlists.some(p => p.id === b.playlistId)) return Response.json({ error: { code: 404, message: 'playlist', errors: [{ reason: 'playlistNotFound' }] } }, { status: 404 });
+      s.itens.push({ playlistId: b.playlistId, videoId: b.resourceId.videoId }); return Response.json({ id: `IT${s.itens.length}` });
     }
     if (u.pathname === '/youtube/v3/channels') return Response.json({ items: [{ id: 'UC1', snippet: { title: 'Diálogo Diário' } }] });
     return new Response('?', { status: 404 });
@@ -268,7 +282,7 @@ test('youtube: login — endereço do Google com PKCE, servidor local recebe o c
   const u = new URL(yt.urlDeAutorizacao({ clientId: 'cid', redirect: srv.redirect, estado, desafio }));
   assert.equal(u.searchParams.get('access_type'), 'offline');
   assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
-  assert.match(u.searchParams.get('scope'), /youtube\.upload/);
+  assert.equal(u.searchParams.get('scope'), 'https://www.googleapis.com/auth/youtube');    // envio + playlists
   assert.match(srv.redirect, /^http:\/\/127\.0\.0\.1:\d+$/);
   const pag = await fetch(`${srv.redirect}/?state=${estado}&code=abc`);
   assert.match(await pag.text(), /Pronto/);
@@ -279,4 +293,79 @@ test('youtube: login — endereço do Google com PKCE, servidor local recebe o c
   assert.equal(new URLSearchParams(f.chamadas[0].corpo).get('code_verifier'), verificador);
   const canal = await yt.canalAutorizado(yt.sessao(config(), { fetch: f.fetch }), { fetch: f.fetch });
   assert.equal(canal.titulo, 'Diálogo Diário');
+});
+
+// ---------- playlist e IA ----------
+test('youtube: cada vídeo ganha uma playlist só com os seus shorts; todo vídeo vai marcado como feito com IA', async () => {
+  const base = pastaVideo();
+  const f = youtubeFalso({ playlists: [{ id: 'PLa', titulo: 'Estudos' }, { id: 'PLb', titulo: 'Outra' }, { id: 'PLc', titulo: 'Fé' }] });
+  const logs = [];
+  const opc = { config: config(), roteiro: { titulo: 'Quando a Promessa Demora' }, textoRoteiro: ROTEIRO, fetch: f.fetch, esperar: semEsperar, log: (m) => logs.push(m) };
+  await yt.publicarVideo(base, { ...opc, sim: true });
+  assert.ok(logs.some(l => l.includes('playlist "Shorts | Quando a Promessa Demora"')));
+  assert.ok(logs.some(l => /conteúdo alterado ou sintético/.test(l)));
+  assert.equal(f.chamadas.length, 0);
+
+  await yt.publicarVideo(base, opc);
+  assert.ok(f.videos.every(v => v.corpo.status.containsSyntheticMedia === true));
+  assert.deepEqual(f.playlists.at(-1), { id: 'PL4', titulo: 'Shorts | Quando a Promessa Demora', privacidade: 'public' });   // procurou (2 páginas) e criou
+  const criar = JSON.parse(f.chamadas.find(c => c.metodo === 'POST' && c.url.includes('/youtube/v3/playlists')).corpo);
+  assert.match(criar.snippet.description, /Vídeo completo: https:\/\/youtu\.be\/vid1/);
+  assert.deepEqual(f.itens, [{ playlistId: 'PL4', videoId: 'vid2' }, { playlistId: 'PL4', videoId: 'vid3' }]);    // só os shorts
+  const reg = JSON.parse(fs.readFileSync(path.join(base, 'publicado.json'), 'utf8'));
+  assert.deepEqual(reg.playlist, { id: 'PL4', titulo: 'Shorts | Quando a Promessa Demora', url: 'https://youtube.com/playlist?list=PL4' });
+  assert.equal(reg.enviados['short-estrelas.mp4'].playlist, 'PL4');
+  assert.equal(reg.enviados['abrao-completo.mp4'].playlist, undefined);
+
+  // o próximo vídeo cria a playlist DELE
+  const base2 = path.join(path.dirname(pastaVideo({ completo: false, shorts: [] })), 'noe');
+  fs.mkdirSync(path.join(base2, 'cena1', 'renders'), { recursive: true });
+  fs.writeFileSync(path.join(base2, 'cena1', 'renders', 'short-arca.mp4'), Buffer.alloc(10, 1));
+  await yt.publicarVideo(base2, { ...opc, roteiro: { titulo: 'A Arca de Noé' }, textoRoteiro: '' });
+  assert.deepEqual(f.playlists.map(p => p.titulo).slice(3), ['Shorts | Quando a Promessa Demora', 'Shorts | A Arca de Noé']);
+  assert.deepEqual(f.itens.at(-1), { playlistId: 'PL5', videoId: 'vid4' });
+
+  // modelo sem {titulo} = uma playlist só para todos (achada pelo nome); privacidade configurável
+  const f4 = youtubeFalso({ playlists: [{ id: 'PLtodos', titulo: 'Todos os shorts' }] });
+  await yt.publicarVideo(pastaVideo({ completo: false, shorts: ['y'] }), { config: config({ playlistShorts: 'Todos os Shorts' }), textoRoteiro: '', fetch: f4.fetch, log: mudo });
+  assert.deepEqual(f4.itens, [{ playlistId: 'PLtodos', videoId: 'vid1' }]);
+  assert.equal(yt.lerConfigYoutube('YT_PLAYLIST_PRIVACIDADE=nao-listado', {}).playlistPrivacidade, 'unlisted');
+  assert.equal(yt.nomeDaPlaylist('Shorts | {titulo}', 'x'.repeat(200)).length, 100);
+
+  // desligados no .env
+  const f3 = youtubeFalso();
+  const c3 = yt.lerConfigYoutube('YT_CLIENT_ID=c\nYT_CLIENT_SECRET=s\nYT_REFRESH_TOKEN=r\nYT_GERADO_POR_IA=nao\nYT_PLAYLIST_SHORTS=nenhuma\n', {});
+  await yt.publicarVideo(pastaVideo({ completo: false, shorts: ['x'] }), { config: c3, textoRoteiro: '', fetch: f3.fetch, log: mudo });
+  assert.equal(f3.videos[0].corpo.status.containsSyntheticMedia, false);
+  assert.equal(f3.chamadas.filter(c => /playlist/.test(c.url)).length, 0);
+});
+
+test('youtube: permissão antiga (sem playlists) não perde o envio; depois de rodar a 19, completa só a playlist', async () => {
+  const base = pastaVideo({ completo: false });
+  const f = youtubeFalso({ semEscopo: true });
+  const logs = [];
+  const opc = { config: config(), textoRoteiro: ROTEIRO, fetch: f.fetch, esperar: semEsperar, log: (m) => logs.push(m) };
+  const r = await yt.publicarVideo(base, opc);
+  assert.equal(r.enviados.length, 2);                                   // os shorts subiram
+  assert.ok(logs.some(l => /opção 19/.test(l)));
+  let reg = JSON.parse(fs.readFileSync(path.join(base, 'publicado.json'), 'utf8'));
+  assert.match(reg.enviados['short-sinceridade.mp4'].avisoPlaylist, /opção 19/);
+  assert.equal(reg.playlist, undefined);
+
+  // --sim ainda mostra que falta a playlist (o projeto.cmd pergunta), sem reenviar vídeo
+  const sim = await yt.publicarVideo(base, { ...opc, sim: true });
+  assert.deepEqual(sim.plano, []);
+
+  // com a permissão nova: nenhum vídeo sobe de novo; cria a playlist do vídeo e põe os dois
+  const f2 = youtubeFalso();
+  const r2 = await yt.publicarVideo(base, { ...opc, fetch: f2.fetch });
+  assert.equal(r2.enviados.length, 0);
+  assert.equal(f2.videos.length, 0);
+  assert.deepEqual(f2.itens.map(i => i.videoId), ['vid1', 'vid2']);
+  reg = JSON.parse(fs.readFileSync(path.join(base, 'publicado.json'), 'utf8'));
+  assert.equal(reg.enviados['short-sinceridade.mp4'].avisoPlaylist, undefined);
+  const antes = f2.chamadas.length;
+  await yt.publicarVideo(base, { ...opc, fetch: f2.fetch });
+  assert.equal(f2.chamadas.length, antes);                              // tudo feito: nada mais
+  assert.equal(f2.playlists.length, 1);
 });

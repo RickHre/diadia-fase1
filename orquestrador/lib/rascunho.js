@@ -19,18 +19,28 @@ import { norm, tokens } from './texto.js';
 export function lerSugestoes(texto) {
   const t = String(texto ?? '').replace(/\r\n/g, '\n');
   const ini = t.search(/^#{2,4}\s*Sugest[õo]es de edi[çc][ãa]o/im);
-  const s = { gancho: null, paleta: null, shorts: [], frases: [] };
+  const s = { gancho: null, paleta: null, shorts: [], frases: [], destaques: [] };
   if (ini < 0) return s;
   const bloco = t.slice(ini);
   s.gancho = /\*\*Gancho[^*]*:\*\*\s*(.+)/i.exec(bloco)?.[1]?.replace(/^["“`]|["”`]$/g, '').trim() || null;
   s.paleta = /\*\*Paleta[^*]*:\*\*\s*`?([\w-]+)/i.exec(bloco)?.[1]?.toLowerCase() ?? null;
   for (const m of bloco.matchAll(/^\s*[-*]\s*(?:short-)?([\w-]+)\s*:\s*`([^`]+)`\s*(?:\.\.\.|…|→|->|até|a)\s*`([^`]+)`/gim))
     if (!/^cena$/i.test(m[1])) s.shorts.push({ nome: m[1].toLowerCase(), de: m[2].trim(), ate: m[3].trim() });
+  const partesDe = (txt) => {
+    const partes = String(txt ?? '').split('/').map(x => x.trim()).filter(Boolean), tira = (p) => p.replace(/^["“]|["”]$/g, '');
+    const campo = (nome) => partes.filter(p => new RegExp(`^${nome}\\s*:`, 'i').test(p)).map(p => tira(p.replace(new RegExp(`^${nome}\\s*:\\s*`, 'i'), '')));
+    return { realce: campo('realce'), rotulo: campo('r[óo]tulo')[0] ?? null, itens: partes.filter(p => !/^(realce|r[óo]tulo)\s*:/i.test(p)).map(tira) };
+  };
   for (const m of bloco.matchAll(/^\s*[-*]\s*Cena\s*(\d+)\s*:\s*`([^`]+)`\s*(?:→|->|=>)\s*(.+)$/gim)) {
-    const partes = m[3].split('/').map(x => x.trim()).filter(Boolean);
-    const realce = partes.filter(p => /^realce\s*:/i.test(p)).map(p => p.replace(/^realce\s*:\s*/i, '').replace(/^["“]|["”]$/g, ''));
-    const linhas = partes.filter(p => !/^realce\s*:/i.test(p)).map(p => p.replace(/^["“]|["”]$/g, '')).slice(0, 2);
-    if (linhas.length) s.frases.push({ cena: Number(m[1]), trecho: m[2].trim(), linhas, realce });
+    const { realce, rotulo, itens } = partesDe(m[3]), linhas = itens.slice(0, 2);
+    if (linhas.length) s.frases.push({ cena: Number(m[1]), trecho: m[2].trim(), linhas, realce, ...(rotulo ? { rotulo } : {}) });
+  }
+  // Destaques na tela (a regra dos 7 s): "- Cena 1 · texto: `trecho` → Item / Item", "· painel: `trecho` → linha / linha / realce: x / rótulo: y",
+  // "· grave: `trecho`" (som grave com aproximação leve).
+  for (const m of bloco.matchAll(/^\s*[-*]\s*Cena\s*(\d+)\s*[·•:,\-–]\s*(texto|painel|grave)\s*:\s*`([^`]+)`(?:\s*(?:→|->|=>)\s*(.+))?\s*$/gim)) {
+    const tipo = m[2].toLowerCase(), { realce, rotulo, itens } = partesDe(m[4]);
+    if (tipo === 'painel') { if (itens.length) s.frases.push({ cena: Number(m[1]), trecho: m[3].trim(), linhas: itens.slice(0, 2), realce, ...(rotulo ? { rotulo } : {}) }); }
+    else s.destaques.push({ cena: Number(m[1]), tipo, trecho: m[3].trim(), itens: itens.slice(0, 4) });
   }
   return s;
 }
@@ -195,6 +205,65 @@ export function numeros(words, ocupado = () => false) {
   return out;
 }
 
+// Itens de um destaque de texto: cada item aparece quando a 1ª palavra forte dele é falada (em ordem, dentro do trecho);
+// sem palavra igual, os itens se distribuem pelo trecho.
+export function itensNoTrecho(words, i, j, itens) {
+  let cur = i;
+  return itens.map((tx, n) => {
+    // a palavra mais longa do item é a mais segura ("São anjos": "anjos", não o "são" de "não são homens");
+    // achada, volta até onde o item começa, se as palavras de antes também batem
+    const tk = tokens(tx), chaves = tk.filter(t => t.length > 2 && !ARTIGOS.has(t)).sort((a, b) => b.length - a.length);
+    let k = -1;
+    for (const c of chaves) {
+      k = words.findIndex((w, x) => x >= cur && x <= j && norm(w.text) === c);
+      if (k < 0) continue;
+      const pos = tk.indexOf(c);
+      for (let v = pos; v > 0; v--) if (k - v >= cur && tk.slice(0, v).every((t, q) => norm(words[k - v + q].text) === t)) { k -= v; break; }
+      break;
+    }
+    if (k < 0) k = Math.min(j, Math.max(cur, i + Math.round((j - i) * n / itens.length)));
+    cur = k + 1;
+    return { texto: tx, em: texto(words, k, Math.min(j, k + 2)) };
+  });
+}
+
+// Contagem anunciada seguida da lista: "Três ordens: não olhe, não pare, suba o monte." -> palavras com os itens.
+const CONTA = { dois: 2, duas: 2, tres: 3, quatro: 4 };
+export function contagens(words) {
+  const out = [];
+  for (let k = 0; k + 2 < words.length; k++) {
+    const n = CONTA[norm(words[k].text)];
+    if (!n || !/[:,]$/.test(words[k + 1].text)) continue;
+    if (k > 0 && !/[.?!:…]["”]?$/.test(words[k - 1].text)) continue;            // a contagem abre a frase ("Três ordens:", não "suas duas filhas,")
+    const itens = []; let a = k + 2, x = a;
+    for (; x < words.length && itens.length < n; x++) {
+      if (/[,;.!?…]["”]?$/.test(words[x].text) || x === words.length - 1) { itens.push({ i: a, j: x }); a = x + 1; if (fimForte(words[x].text)) break; }
+    }
+    if (itens.length !== n || itens.some(t => t.j - t.i + 1 > 5)) continue;
+    out.push({ i: k, j: itens.at(-1).j, itens: itens.map(t => ({ texto: cap(limpa(texto(words, t.i, t.j)).replace(/[,;]/g, '')), em: texto(words, t.i, Math.min(t.j, t.i + 2)) })) });
+    k = itens.at(-1).j;
+  }
+  return out;
+}
+
+// Dois trechos curtos seguidos (até 5 palavras, separados por ponto ou dois-pontos) que começam ou terminam com a mesma palavra.
+export function anaforas(words) {
+  const segs = []; let a = 0;
+  for (let k = 0; k < words.length; k++) if (/[.!?:;…]["”]?$/.test(words[k].text) || k === words.length - 1) { segs.push({ i: a, j: k }); a = k + 1; }
+  // dentro de um trecho, a última oração depois de vírgula também vale ("..., mas que muda tudo, alguém naquela casa está demorando.")
+  const fimDe = (s) => { let i = s.i; for (let k = s.j - 1; k >= s.i; k--) if (/[,]$/.test(words[k].text)) { i = k + 1; break; } return { i, j: s.j }; };
+  const pal = (s) => words.slice(s.i, s.j + 1).map(w => norm(w.text)).filter(x => x && !['e', 'mas', 'a', 'o'].includes(x));
+  const out = [];
+  for (let x = 0; x + 1 < segs.length; x++) {
+    const A = fimDe(segs[x]), B = segs[x + 1], pa = pal(A), pb = pal(B);
+    if (pa.length < 2 || pb.length < 2 || pa.length > 5 || pb.length > 5) continue;
+    if (!(pa[0] === pb[0] || pa.at(-1) === pb.at(-1))) continue;
+    const it = (s) => ({ texto: cap(limpa(texto(words, s.i, s.j)).replace(/[,;:]/g, '')), em: texto(words, s.i, Math.min(s.j, s.i + 2)) });
+    out.push({ i: A.i, j: B.j, itens: [it(A), it(B)] }); x++;
+  }
+  return out;
+}
+
 const MARCAS_MEIO = ['sabe o que', 'e sabe', 'pense nisso', 'humanamente falando', 'preste atencao', 'perceba'];
 
 // ---------------- Rascunho ----------------
@@ -225,7 +294,9 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     if (!r.versiculo && capituloSo++) continue;              // "Gênesis 15" sem versículo: só o 1º selo da cena
     let leitura = qs.find(q => q.i > r.j && q.i - r.j <= 6);
     if (!leitura && r.leituraDireta) leitura = { i: r.j + 1, j: fimDaFrase(words, r.j + 1) };
-    const fimSelo = leitura ? leitura.j : Math.min(fimDaFrase(words, r.j), r.j + 12);
+    // padrão do canal: a Bíblia (selo) só aparece antes de uma leitura explícita; citar o livro/versículo sem ler não chama a Bíblia
+    if (!leitura) { marcar(r.i, r.j); continue; }
+    const fimSelo = leitura.j;
     cand.push({ prio: 2, ev: { id: id('r'), tipo: 'referencia', painel: false, ...trecho(r.i, fimSelo), ref: r.ref } });
     if (leitura && leitura.j - leitura.i >= 2 && leitura.j - leitura.i <= 45) {
       cand.push({ prio: 2, ev: { id: id('c'), tipo: 'citacao', ...trecho(leitura.i, leitura.j) } });
@@ -236,16 +307,58 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
   // falas entre aspas sem referência: citação
   for (const q of qs) if (!q.usada && q.j - q.i >= 3 && q.j - q.i <= 45 && livre(q.i, q.j)) { cand.push({ prio: 3, ev: { id: id('c'), tipo: 'citacao', ...trecho(q.i, q.j) } }); marcar(q.i, q.j); }
 
+  // trecho do roteiro na fala: inteiro, ou pelo começo (4 palavras) e fim (3 palavras)
+  const acharTrecho = (t) => {
+    const alvo = tokens(t);
+    let oc = ocorrencias(words, alvo.join(' ')).find(o => livre(o.i, o.j)) ?? ocorrencias(words, alvo.join(' '))[0];
+    if (!oc) { const a = ocorrencias(words, alvo.slice(0, 4).join(' '))[0], b = a && ocorrencias(words, alvo.slice(-3).join(' '), a.i)[0]; if (a && b) oc = { i: a.i, j: b.j }; }
+    return oc ?? null;
+  };
+
+  // Padrão do canal: o terço inferior (palavras) é só para listas de 3 ("As amigas / A casa / Uma vida inteira");
+  // 1, 2 ou 4 itens viram painel com o texto em destaque (desloca o avatar), sem o grave (que fica para as viradas).
+  const painelDeItens = (i, j, itens, prio, rotulo = null) => {
+    const jFala = j;                                                                     // a fala do destaque (o resto só segura a tela)
+    const linhas = itens.length > 2 ? [itens.slice(0, 2).join(' / '), itens.slice(2).join(' / ')] : itens;
+    const tx = (x) => typeof x === 'string' ? x : x.texto;
+    // frase: no máximo ~7 s; corta o começo do trecho (até a 1ª linha), depois o fim
+    const k0 = ocorrencias(words, itensNoTrecho(words, i, j, linhas.map(tx))[0].em, i)[0]?.i ?? i;
+    while (i < k0 && words[j].end - words[i + 1].start >= 3 && words[j].end - words[i].start > 6.5) i++;
+    while (j > i + 2 && words[j].end - words[i].start > 6.5) j--;
+    let ls = itensNoTrecho(words, i, j, linhas.map(tx));
+    // a última linha precisa ficar um pouco na tela: o painel segura até ~1,8 s depois dela (dentro dos 7 s)
+    const kU = ocorrencias(words, ls.at(-1).em, i)[0]?.i;              // só segura a tela: não toma a fala seguinte
+    if (kU != null) { while (j + 1 < words.length && words[j].end - words[kU].start < 1.8 && words[j + 1].end - words[i].start <= 6.5) j++; ls = itensNoTrecho(words, i, j, linhas.map(tx)); }
+    const realce = [tx(linhas.at(-1)).split(/\s+/).map(limpa).sort((a, b) => b.length - a.length)[0]];
+    cand.push({ prio, ev: { id: id('f'), tipo: 'frase', ...trecho(i, j), ...(rotulo ? { rotulo } : {}), som: 'painel-sobe', linhas: ls, realce } }); marcar(i, jFala);
+  };
+
+  // destaques do roteiro (regra dos 7 s): texto = palavras no terço inferior; grave = som grave + aproximação leve
+  for (const d of (sugestoes.destaques ?? []).filter(x => x.cena === cena)) {
+    const oc = acharTrecho(d.trecho);
+    if (!oc) { avisos.push(`Destaque (${d.tipo}): o trecho \`${d.trecho}\` não está na fala da cena ${cena}.`); continue; }
+    let { i, j } = oc;
+    if (d.tipo === 'grave') {
+      while (j > i + 1 && words[j].end - words[i].start > 4.5) j--;
+      cand.push({ prio: 2, ev: { id: id('k'), tipo: 'camera', ...trecho(i, j), movimento: 'aproximar', som: 'impacto' } });
+      continue;
+    }
+    while (j + 1 < words.length && words[j].end - words[i].start < 3) j++;          // texto na tela por pelo menos ~3 s
+    const itens = (d.itens.length ? d.itens : [limpa(texto(words, i, j))]).slice(0, 4);
+    // "1º detalhe", "2º detalhe"...: sempre painel, com o número como rótulo acima ("1º detalhe" / O corpo saiu / porque foi puxado)
+    if (/^\d+\s*[º°ª]/.test(itens[0]) && itens.length > 1) { painelDeItens(i, j, itens.slice(1), 2, itens[0].replace('°', 'º')); continue; }
+    if (itens.length === 3 && !/^\d+\s*[º°ª]/.test(itens[0])) { cand.push({ prio: 2, ev: { id: id('p'), tipo: 'palavras', ...trecho(i, j), itens: itensNoTrecho(words, i, j, itens) } }); marcar(i, j); }
+    else painelDeItens(i, j, itens, 2);
+  }
+
   // frases de efeito das sugestões (painel com 2 linhas, no máximo ~6,5 s)
   for (const f of (sugestoes.frases ?? []).filter(x => x.cena === cena)) {
-    const alvo = tokens(f.trecho);
-    let oc = ocorrencias(words, alvo.join(' '))[0];
-    if (!oc) { const a = ocorrencias(words, alvo.slice(0, 4).join(' '))[0], b = a && ocorrencias(words, alvo.slice(-3).join(' '), a.i)[0]; if (a && b) oc = { i: a.i, j: b.j }; }
+    const oc = acharTrecho(f.trecho);
     if (!oc) { avisos.push(`Frase "${f.linhas.join(' / ')}": o trecho \`${f.trecho}\` não está na fala da cena ${cena}.`); continue; }
     let { i, j } = oc;
     while (i < j - 2 && words[j].end - words[i].start > 6.5) i++;
     if (i !== oc.i) avisos.push(`Frase "${f.linhas.join(' / ')}": trecho longo demais para 7 s; começa em ${fala(i, i + 3)}.`);
-    const ev = { id: id('f'), tipo: 'frase', ...trecho(i, j), linhas: [], realce: f.realce.length ? f.realce : [] };
+    const ev = { id: id('f'), tipo: 'frase', ...trecho(i, j), ...(f.rotulo ? { rotulo: f.rotulo } : {}), linhas: [], realce: f.realce.length ? f.realce : [] };
     if (f.linhas.length === 1) ev.linhas.push({ texto: f.linhas[0], em: texto(words, i, Math.min(j, i + 2)) });
     else {
       const meio = words[i].start + (words[j].end - words[i].start) * 0.4;
@@ -267,6 +380,14 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
       return { texto: cap(ws.slice(0, 6).join(' ')), em: texto(words, s.i, Math.min(s.j, s.i + 2)) };
     });
     cand.push({ prio: 4, ev: { id: id('p'), tipo: 'palavras', ...trecho(tri[0].i, tri[2].j), itens } }); marcar(tri[0].i, tri[2].j);
+  }
+
+  // rede de segurança (sem o roteiro marcar): "Três ordens: não olhe, não pare, suba o monte" e
+  // pares que se repetem ("Ló demorava. A mulher demorava."; "alguém está demorando. Alguém não consegue sair.")
+  for (const d of [...contagens(words), ...anaforas(words)]) {
+    if (!livre(d.i, d.j)) continue;
+    if (d.itens.length === 3) { cand.push({ prio: 4, ev: { id: id('p'), tipo: 'palavras', ...trecho(d.i, d.j), itens: d.itens } }); marcar(d.i, d.j); }
+    else painelDeItens(d.i, d.j, d.itens.map(x => x.texto), 4);
   }
 
   // números grandes: no máximo 1 por cena
@@ -294,6 +415,13 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     const iEnc = fimV ? fimV.i : ultimaF.i;
     cand.push({ prio: 1, ev: { id: 'e1', tipo: 'encerramento', em: ancoraDe(words, iEnc, Math.min(3, words.length - iEnc)) ?? texto(words, iEnc, Math.min(words.length - 1, iEnc + 2)) } });
     if (!fimV) avisos.push(`Encerramento: sem "Até o próximo vídeo" / "Nos vemos"; ficou na última frase (${fala(iEnc, iEnc + 4)}).`);
+  }
+  // padrão do canal: lembrete de inscrição também nas cenas 3 e 4, perto do fim mas não no fim (o fim do vídeo é do botão
+  // do YouTube): a 1ª frase livre entre 65% e 85% da cena, terminando pelo menos 15 s antes do fim
+  if (cena >= 3 && !cand.some(c => c.ev.tipo === 'inscricao')) {
+    const g = fs_.find(x => words[x.i].start >= total * 0.65 && words[x.i].start <= total * 0.85 && words[x.i].start + 5.5 <= total - 15 && livre(x.i, Math.min(x.j, x.i + 8)));
+    if (g) cand.push({ prio: 3, ev: { id: 'i1', tipo: 'inscricao', em: ancoraDe(words, g.i, 4), duracao: 5.5, texto: ultima ? 'Gostou do vídeo?' : 'Está gostando do vídeo?' } });
+    else avisos.push(`Inscrição: não achei lugar para o lembrete perto do fim da cena ${cena}; ficou sem.`);
   }
 
   // shorts das sugestões que caem nesta cena

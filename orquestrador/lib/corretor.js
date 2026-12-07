@@ -66,11 +66,29 @@ export function corrigirComScript(words, scriptTexto, opcoes = {}) {
     } else k = a - 1;
   }
 
+  // Ordem trocada pelo Whisper ("chama E Isaac." para "chama Isaque. E"; "ameaça. Não é uma" para "Não é uma ameaça"): a palavra
+  // do script "não ouvida" e a "extra" perto dela são a mesma palavra. Viram um par (grafia e lugar do script, tempo ouvido).
+  // Até 2 passos: basta serem parecidas; 3 ou 4 passos: precisam ser iguais. No meio, só pares já casados.
+  const trocadas = [];
+  for (let k = 0; k < passos.length; k++) {
+    if (!(passos[k].s && !passos[k].w)) continue;
+    for (const o of [1, -1, 2, -2, 3, -3, 4, -4]) {
+      const q = k + o, x = passos[q], dist = Math.abs(o);
+      if (!x?.w || x.s || parecida(x.w.k, passos[k].s.k) < (dist <= 2 ? 0.5 : 1)) continue;
+      let meioOk = true; for (let m = Math.min(k, q) + 1; m < Math.max(k, q); m++) if (!(passos[m].w && passos[m].s)) meioOk = false;
+      if (!meioOk) continue;
+      passos[k] = { w: x.w, s: passos[k].s, trocada: true }; trocadas.push(passos[k]);
+      passos.splice(q, 1); if (q < k) k--;
+      break;
+    }
+  }
+
   const out = [], rel = { iguais: 0, corrigidas: [], faltando: [], extras: [] };
   const ctx = (k) => passos.slice(Math.max(0, k - 3), k + 4).map(x => (x.s ?? x.w).text).join(' ');
   passos.forEach((x, k) => {
     if (x.w && x.s) {
-      if (x.w.k === x.s.k) rel.iguais++; else rel.corrigidas.push(`"${x.w.text}" → "${x.s.text}"`);
+      if (x.trocada) rel.corrigidas.push(`"${x.w.text}" → "${x.s.text}" (o Whisper trocou a ordem)`);
+      else if (x.w.k === x.s.k) rel.iguais++; else rel.corrigidas.push(`"${x.w.text}" → "${x.s.text}"`);
       out.push({ text: x.s.text, start: x.w.start, end: x.w.end });
     } else if (x.w) {
       rel.extras.push(`"${x.w.text}" em ${x.w.start.toFixed(1)} s (…${ctx(k)}…)`);
@@ -89,10 +107,22 @@ export function corrigirComScript(words, scriptTexto, opcoes = {}) {
     if (!base) break;
     let ini = ant ? (ant.start + ant.end) / 2 : prox.start, fim = ant ? ant.end : (prox.start + prox.end) / 2;
     // no fim da fala (o Whisper às vezes para antes): ~0,4 s por palavra depois da última ouvida, sem passar do fim do áudio
+    // vizinha "esticada" (o Whisper estende a palavra seguinte, ou a anterior, sobre o trecho que pulou: "Três" com 2,8 s):
+    // as palavras que faltam ocupam esse tempo, e a vizinha fica com ~0,4 s
+    const longa = (x) => x && x.end - x.start > 1.0;
     if (ant && !prox) { ini = ant.end; fim = ant.end + 0.4 * qtd; if (opcoes.fim != null) fim = Math.max(ini + 0.05 * qtd, Math.min(fim, opcoes.fim)); }
+    else if (longa(prox)) { ini = ant ? ant.end : prox.start; fim = prox.end - 0.4; prox.start = fim; }
+    else if (longa(ant)) { ini = ant.start + 0.4; fim = ant.end; ant.end = ini; }
     else if (ant) ant.end = ini; else prox.start = fim;
     for (let q = 0; q < qtd; q++) { const t0 = ini + (fim - ini) * q / qtd; out[k + q].start = Math.round(t0 * 1000) / 1000; out[k + q].end = Math.round((ini + (fim - ini) * (q + 1) / qtd) * 1000) / 1000; }
     k = a - 1;
+  }
+  // depois de desfazer uma troca, os tempos voltam à ordem do texto (a palavra fica no lugar; os tempos trocam entre vizinhas)
+  for (let mudou = trocadas.length > 0, voltas = 0; mudou && voltas < 10; voltas++) {
+    mudou = false;
+    for (let k = 0; k + 1 < out.length; k++) if (out[k].start > out[k + 1].start) {
+      const a = out[k], b = out[k + 1]; [a.start, b.start] = [b.start, a.start]; [a.end, b.end] = [b.end, a.end]; mudou = true;
+    }
   }
   rel.taxa = W.length ? rel.iguais / W.length : 0;
   return { words: out.map(w => ({ text: w.text, start: w.start, end: w.end })), relatorio: rel };

@@ -95,10 +95,16 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       const r = resolverQuando(words, { de: s.de, ate: s.ate, ocorrencia: s.ocorrencia });
       if (r.erro) { erros.push(`Saída ${s.id}: ${r.erro}.`); continue; }
       ini = Math.max(0, r.inicio - D.margemCorteAntes); fim = Math.min(total, r.fim + D.margemCorteDepois);
+      // a folga nunca entra na fala vizinha: o short termina antes da 1ª sílaba da frase seguinte (e começa depois da anterior)
+      const prox = words[r.j + 1], ant = words[r.i - 1];
+      if (prox) fim = Math.max(r.fim, Math.min(fim, prox.start - 0.04));
+      if (ant) ini = Math.min(r.inicio, Math.max(ini, ant.end + 0.02));
     }
     const F = perfil.formatos[s.formato];
     const legenda = s.legenda ?? folha.legenda?.ativa ?? F.legenda;
-    const dentro = ok.filter(e => e.inicio < fim && e.fim > ini);
+    // padrão do canal: a parte do TikTok não tem o lembrete de inscrição do YouTube; no short, só se ele couber inteiro
+    const semInscricao = (e) => e.tipo === 'inscricao' && (s.parte || e.inicio < ini || e.fim > fim);
+    const dentro = ok.filter(e => e.inicio < fim && e.fim > ini && !semInscricao(e));
     for (const e of dentro) if (e.inicio < ini || e.fim > fim) avisos.push(`Evento ${e.id}: cortado pela borda da saída ${s.id}.`);
     const rb = (t) => seg(Math.min(fim, Math.max(ini, t)) - ini);       // rebase + recorte
     const ev = dentro.map(e => ({ ...e, inicio: rb(e.inicio), fim: rb(e.fim), leitura: e.leitura && { inicio: rb(e.leitura.inicio), fim: rb(e.leitura.fim) },
@@ -123,14 +129,35 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       const x = { id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, som: e.som };
       for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado', 'realce', 'curtir', 'sino']) if (e[k] != null) x[k] = e[k];
       if (e.itens) x.itens = e.itens;
-      if (e.tipo === 'citacao' && e.texto == null) x.palavras = pal.filter(w => w.inicio >= e.inicio - 1e-9 && w.inicio < e.fim);
+      if (e.tipo === 'citacao' && e.texto == null) {
+        x.palavras = pal.filter(w => w.inicio >= e.inicio - 1e-9 && w.inicio < e.fim);
+        x.paginas = paginasDeCitacao(x.palavras, s.formato === '9:16' ? LETRAS_CITACAO.vertical : LETRAS_CITACAO.horizontal);
+      }
       return x;
     });
-    const camera = ev.filter(e => e.tipo === 'camera').map(e => ({ id: e.id, inicio: e.inicio, fim: e.fim, movimento: e.movimento }));
+    const camera = ev.filter(e => e.tipo === 'camera').map(e => ({ id: e.id, inicio: e.inicio, fim: e.fim, movimento: e.movimento, som: e.som }));
     const vertical = s.formato === '9:16';
     const deslocar = !vertical && perfil.painel16x9 === 'deslocar' ? zs.filter(z => z.zona === 'painel').map(z => ({ inicio: z.inicio, fim: z.fim })) : [];
     const brollSaida = ev.filter(e => e.tipo === 'broll');
     const cameraAuto = perfil.cameraAuto ? camerasAutomaticas(zs, camera, deslocar, brollSaida, perfil.cameraAuto) : [];
+    const titulo = tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null);
+    // respiro: nenhum trecho com mais de ~7 s sem estímulo visual (a Bíblia só no canto conta só enquanto aparece)
+    const R = perfil.respiro === false || !perfil.cameraAuto ? null : { max: 7, ...(perfil.respiro ?? {}) };
+    const estimulos = [
+      ...ev.map(e => e.tipo === 'referencia' && e.painel === false && !e.leitura ? [e.inicio, Math.min(e.fim, e.inicio + 2.5)] : [e.inicio, e.fim]),
+      ...cameraAuto.map(c => [c.inicio, c.fim]),
+      ...(titulo?.animar ? [[titulo.letras[0]?.t ?? 0, titulo.assenta]] : []),
+    ];
+    const resp = R ? respiros(seg(fim - ini), estimulos, pal, R) : [];
+    for (const r of resp) cameraAuto.push({ inicio: r.inicio, fim: r.fim, respiro: true });
+    cameraAuto.sort((a, b) => a.inicio - b.inicio);
+    let sons = perfil.sons ? sinaisSonoros(paineis, elementos, transicao, seg(fim - ini), D, titulo) : [];
+    if (perfil.sons) {
+      for (const c of camera) if (typeof c.som === 'string') sons.push({ cat: c.som, t: c.inicio, id: c.id });   // "grave" do roteiro: câmera + som
+      // destaques do respiro: som grave, sem repetir em menos de 25 s
+      for (const r of resp.filter(r => r.enfase)) if (!sons.some(x => x.cat === 'impacto' && Math.abs(x.t - r.inicio) < 25)) sons.push({ cat: 'impacto', t: r.inicio, id: 'respiro' });
+      sons = sons.sort((a, b) => a.t - b.t);
+    }
     saidas.push({
       id: s.id, formato: s.formato, w: F.w, h: F.h, fps: perfil.fps,
       origem: { inicio: seg(ini), fim: seg(fim) }, duracao: seg(fim - ini),
@@ -140,13 +167,13 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       broll: ev.filter(e => e.tipo === 'broll').map(e => {
         const a = assets[e.asset];
         return { id: e.id, inicio: e.inicio, fim: e.fim, arquivo: a.arquivo, midia: tipoDoArquivo(a.arquivo),
-          foco: e.foco ?? a.foco ?? [0.5, 0.5], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
+          foco: e.foco ?? a.foco ?? [0.5, 0.4], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
           inicioNoArquivo: e.inicioNoArquivo ?? 0 };
       }),
       paineis, elementos, camera, cameraAuto, deslocar, transicao,
       deriva: perfil.movimento?.derivaContinua ?? 0,
-      titulo: tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null),
-      sons: perfil.sons ? sinaisSonoros(paineis, elementos, transicao, seg(fim - ini), D, tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null)) : [],
+      titulo,
+      sons,
       trilha: trilhaDaSaida(folha, perfil, pal, elementos, seg(fim - ini), ini),
       ...(s.parte ? { parte: parteDaSaida(s, seg(fim - ini), zs, perfil, avisos, paineis) } : {}),
     });
@@ -206,6 +233,25 @@ export function paginasDeLeitura(pal, leitura, maxPalavras, D) {
   return pgs.map((pg, k) => ({ inicio: k === 0 ? leitura.inicio : pg.inicio, fim: pgs[k + 1]?.inicio ?? leitura.fim, palavras: pg.palavras }));
 }
 
+// Citação na tela: no máximo 3 linhas por vez (a tela não fica carregada de texto). O texto passa em páginas que
+// acompanham a fala; cada página corta, de preferência, numa pontuação. "letras" = o que cabe em 3 linhas.
+export const LETRAS_CITACAO = { horizontal: 96, vertical: 72 };
+export function paginasDeCitacao(palavras, letras) {
+  const pgs = []; let de = 0, tam = 0;
+  for (let k = 0; k < palavras.length; k++) {
+    const t = palavras[k].text.length + (k > de ? 1 : 0);
+    if (k > de && tam + t > letras) {
+      // volta até a última pontuação da página, se ela já estiver pelo menos na metade
+      let corte = k - 1;
+      for (let q = k - 1; q > de; q--) if (/[,;:.!?…]["”]?$/.test(palavras[q].text)) { if (palavras.slice(de, q + 1).map(w => w.text).join(' ').length >= letras * 0.5) corte = q; break; }
+      pgs.push({ de, ate: corte }); de = corte + 1; k = corte; tam = 0; continue;
+    }
+    tam += t;
+  }
+  if (de < palavras.length) pgs.push({ de, ate: palavras.length - 1 });
+  return pgs.map((p, n) => ({ ...p, inicio: n === 0 ? null : palavras[p.de].inicio }));
+}
+
 // ---------- Layout padrão do canal (perfil diadia-v2) ----------
 export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento', 'frase', 'inscricao'];
 // Chamada de inscrição: momentos (s desde o início, para 5,5 s; encolhem se o trecho for menor) do cartão, dos cliques e da saída.
@@ -250,6 +296,42 @@ export function camerasAutomaticas(zs, manuais, deslocar, brolls, cfg) {
   return out.filter(c => livre(c.inicio, c.fim));
 }
 
+// Respiro (regra do canal: no máximo ~7 s da mesma imagem sem nenhum estímulo visual). Nos vazios entre os eventos
+// (b-roll, painéis, textos, câmeras, a Bíblia aparecendo), entra uma aproximação leve do avatar, começando numa frase.
+// Frase curta e forte ("Eles riram.", "Pode ser.") ou que termina em pergunta/"..." é um destaque: ganha o som grave.
+// estimulos: [[ini, fim]] no tempo da saída; pal: palavras da saída ({text, inicio, fim}). Devolve [{ inicio, fim, enfase }].
+export function respiros(duracao, estimulos, pal, { max = 7, minMov = 2.5, maxMov = 4.5 } = {}) {
+  const iv = estimulos.filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]), cheio = [];
+  for (const [a, b] of iv) { const u = cheio.at(-1); if (u && a <= u[1]) u[1] = Math.max(u[1], b); else cheio.push([a, b]); }
+  const vazios = []; let t = 0;
+  for (const [a, b] of cheio) { if (a > t) vazios.push([t, a]); t = Math.max(t, b); }
+  if (duracao > t) vazios.push([t, duracao]);
+  const fimDeFrase = (w) => /[.?!…]["”]?$/.test(w?.text ?? '');
+  const inicios = pal.map((w, k) => k === 0 || fimDeFrase(pal[k - 1]) ? k : -1).filter(k => k >= 0);
+  const fimDaFrase = (k) => { let j = k; while (j < pal.length - 1 && !fimDeFrase(pal[j])) j++; return j; };
+  const out = [];
+  for (const [a, b] of vazios) {
+    let cur = a;
+    while (b - cur > max) {
+      const ok = inicios.filter(k => pal[k].inicio >= cur + 2 && pal[k].inicio <= cur + max - 0.3 && pal[k].inicio < b - minMov);
+      // um destaque (frase curta e forte) no trecho tem a preferência; senão, o começo de frase mais tardio
+      const destaque = (k) => { const j = fimDaFrase(k); return j - k + 1 <= 6 && (j - k + 1 <= 3 || /(\?|!|\.\.\.|…)["”]?$/.test(pal[j].text)); };
+      let k = ok.filter(destaque).at(-1) ?? ok.at(-1);
+      if (k == null) {                                                     // sem começo de frase no lugar: a palavra mais perto de 70% do limite
+        const alvo = cur + max * 0.7, ws = pal.map((w, i) => i).filter(i => pal[i].inicio >= cur + 2 && pal[i].inicio < b - minMov);
+        if (!ws.length) break;
+        k = ws.sort((x, y) => Math.abs(pal[x].inicio - alvo) - Math.abs(pal[y].inicio - alvo))[0];
+      }
+      const j = fimDaFrase(k), ini = pal[k].inicio;
+      const fim = Math.min(b, ini + Math.max(minMov, Math.min(maxMov, pal[j].fim - ini)));
+      if (fim - ini < 1.5) break;
+      out.push({ inicio: seg(ini), fim: seg(fim), enfase: inicios.includes(k) && destaque(k) });
+      cur = fim;
+    }
+  }
+  return out;
+}
+
 // Título do canal no topo à direita, em todas as cenas. Na 1ª cena (ou vídeo avulso) é digitado letra a letra depois do gancho,
 // brilha e assenta em opacidade média; nas outras cenas já começa assentado. "titulo": false na folha desliga.
 export function tituloDoCanal(folha, perfil, elementos, animar) {
@@ -291,6 +373,7 @@ export function sinaisSonoros(paineis, elementos, transicao, duracao, D, titulo 
       continue;
     }
     if (e.tipo === 'frase') {
+      if (e.som == null) add('impacto', e.inicio, e.id);                      // frase de efeito = momento-chave: o grave do gancho
       add(e.som ?? 'painel-sobe', e.inicio, e.id);
       for (const it of e.itens.slice(1)) add('pop', it.t, e.id);
       add('painel-desce', e.fim - D.painelSaida, e.id);

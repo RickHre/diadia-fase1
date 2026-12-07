@@ -7,9 +7,11 @@ import crypto from 'node:crypto';
 //  - configuração no .env: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN (criado pelo "youtube-login") e preferências;
 //  - textos: roteiro.md (Título Sugerido + seção "### Publicação");
 //  - envio "resumable" em pedaços de 8 MB: se a internet cair, continua de onde parou (até de outra vez que rodar);
-//  - registro em <video>/publicado.json (ids): o que já subiu não sobe de novo.
+//  - registro em <video>/publicado.json (ids): o que já subiu não sobe de novo;
+//  - os shorts de cada vídeo ganham uma playlist só deles ("Shorts | <título>"); todo vídeo vai marcado como conteúdo alterado/sintético (IA).
 
-export const ESCOPOS = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly'];
+// "youtube" = enviar, miniatura e playlists (o youtube.upload sozinho não mexe em playlist).
+export const ESCOPOS = ['https://www.googleapis.com/auth/youtube'];
 const AUTH = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN = 'https://oauth2.googleapis.com/token';
 const UPLOAD = 'https://www.googleapis.com/upload/youtube/v3';
@@ -37,6 +39,12 @@ export function lerConfigYoutube(textoEnv, env = process.env) {
     categoria: v('YT_CATEGORIA', '22'),
     idioma: v('YT_IDIOMA', 'pt-BR'),
     rodape: v('YT_RODAPE').replace(/\\n/g, '\n'),
+    // "Conteúdo alterado ou sintético" (avatar e imagens feitos por IA): marcado por padrão; YT_GERADO_POR_IA=nao desliga.
+    ia: !/^(n[ãa]o|false|0)$/i.test(v('YT_GERADO_POR_IA', 'sim')),
+    // Playlist dos shorts de CADA vídeo: nome pelo modelo ({titulo} = título do vídeo); sem {titulo}, uma playlist só para todos.
+    // YT_PLAYLIST_SHORTS=nenhuma desliga. YT_PLAYLIST_PRIVACIDADE: publico (padrão), nao-listado ou privado.
+    playlistShorts: /^(nenhuma|n[ãa]o)$/i.test(v('YT_PLAYLIST_SHORTS')) ? null : v('YT_PLAYLIST_SHORTS', 'Shorts | {titulo}'),
+    playlistPrivacidade: ({ privado: 'private', 'nao-listado': 'unlisted', publico: 'public' })[v('YT_PLAYLIST_PRIVACIDADE', 'publico').toLowerCase()] ?? 'public',
   };
 }
 
@@ -147,7 +155,7 @@ export function montarEnvios({ video, arquivos, roteiro = {}, publicacao = {}, c
     envios.push({ chave: path.basename(s.arquivo), tipo: 'short', arquivo: s.arquivo, thumbnail: null,
       titulo: limparTitulo(titulo), descricao: limparDescricao(`${primeiro}\n\n${linhaDoCompleto(tituloVideo, linkVideo)}\n#Shorts${rodape}`), tags });
   }
-  return { envios, avisos };
+  return { envios, avisos, tituloVideo };
 }
 
 // ---------------- Agendamento ----------------
@@ -211,6 +219,8 @@ export function erroDoYoutube(status, j, oque) {
     return new Error(`${oque}: o limite diário da API do YouTube acabou. Ele volta à meia-noite do horário do Pacífico (5h ou 4h em Brasília). Rode de novo depois: o que já subiu não sobe de novo.`);
   if (r === 'uploadLimitExceeded') return new Error(`${oque}: o YouTube diz que o canal chegou ao limite de envios do dia. Tente amanhã.`);
   if (r === 'youtubeSignupRequired') return new Error(`${oque}: a conta autorizada não tem canal no YouTube. Rode "youtube-login" de novo e escolha a conta do canal.`);
+  if (r === 'insufficientPermissions' || r === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' || /insufficient authentication scopes/i.test(mensagem(j)))
+    return new Error(`${oque}: a permissão guardada é antiga e não deixa mexer em playlists. Rode a opção 19 (youtube-login) de novo e escolha o canal Diálogo Diário.`);
   if (r === 'invalid_grant') return new Error(`${oque}: a permissão do YouTube venceu ou foi retirada. Rode a opção 19 (youtube-login) de novo e escolha o canal Diálogo Diário. Com o app "Em teste" no Google Cloud, isso é normal a cada 7 dias.`);
   return new Error(`${oque} falhou (HTTP ${status}${r ? `, ${r}` : ''}): ${mensagem(j)}`);
 }
@@ -282,7 +292,8 @@ export async function canalAutorizado(token, { fetch: f = globalThis.fetch } = {
 
 // ---------------- Envio ----------------
 export function corpoDoVideo(e, config) {
-  const status = { privacyStatus: e.publicarEm ? 'private' : (e.privacidade ?? config.privacidade), selfDeclaredMadeForKids: false, embeddable: true };
+  const status = { privacyStatus: e.publicarEm ? 'private' : (e.privacidade ?? config.privacidade), selfDeclaredMadeForKids: false, embeddable: true,
+    containsSyntheticMedia: config.ia !== false };
   if (e.publicarEm) status.publishAt = new Date(e.publicarEm).toISOString();
   return {
     snippet: { title: e.titulo, description: e.descricao, tags: e.tags, categoryId: String(config.categoria),
@@ -366,6 +377,65 @@ export async function enviarThumbnail(videoId, arquivo, { token, fetch: f = glob
   return j;
 }
 
+// ---------------- Playlist ----------------
+// Acha a playlist do canal pelo nome (ignora maiúsculas e espaços extras) ou cria (pública). Devolve { id, criada }.
+export async function acharOuCriarPlaylist(nome, { token, fetch: f = globalThis.fetch, descricao = '', privacidade = 'public' }) {
+  const igual = (a) => String(a ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === String(nome).trim().replace(/\s+/g, ' ').toLowerCase();
+  let pagina = '';
+  for (let n = 0; n < 20; n++) {
+    const r = await f(`${API}/playlists?part=snippet&mine=true&maxResults=50${pagina ? `&pageToken=${encodeURIComponent(pagina)}` : ''}`, { headers: { Authorization: `Bearer ${await token()}` } });
+    const j = await lerJson(r);
+    if (!r.ok) throw erroDoYoutube(r.status, j, 'Leitura das playlists');
+    const p = (j.items ?? []).find(x => igual(x.snippet?.title));
+    if (p) return { id: p.id, criada: false };
+    if (!(pagina = j.nextPageToken)) break;
+  }
+  const r = await f(`${API}/playlists?part=snippet,status`, { method: 'POST', headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json; charset=UTF-8' },
+    body: JSON.stringify({ snippet: { title: limparTitulo(nome).slice(0, 150), description: limparDescricao(descricao) }, status: { privacyStatus: privacidade } }) });
+  const j = await lerJson(r);
+  if (!r.ok) throw erroDoYoutube(r.status, j, 'Criação da playlist');
+  return { id: j.id, criada: true };
+}
+
+export async function adicionarNaPlaylist(playlistId, videoId, { token, fetch: f = globalThis.fetch }) {
+  const r = await f(`${API}/playlistItems?part=snippet`, { method: 'POST', headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json; charset=UTF-8' },
+    body: JSON.stringify({ snippet: { playlistId, resourceId: { kind: 'youtube#video', videoId } } }) });
+  const j = await lerJson(r);
+  if (!r.ok) throw erroDoYoutube(r.status, j, 'Inclusão na playlist');
+  return j.id;
+}
+
+// Nome da playlist dos shorts de um vídeo (até 150 caracteres).
+export const nomeDaPlaylist = (modelo, tituloVideo) => limparTitulo(String(modelo).replace(/\{titulo\}/gi, tituloVideo)).slice(0, 150);
+
+// Põe na playlist dos shorts deste vídeo os shorts que ainda não estão lá (os de agora e os de envios antigos).
+// A playlist é criada na 1ª vez (ou achada pelo nome) e fica guardada no publicado.json ("playlist").
+async function shortsNaPlaylist(reg, arqReg, config, nome, { token, fetch: f, log, linkVideo, tituloVideo }) {
+  if (!nome) return;
+  const faltam = Object.entries(reg.enviados).filter(([, x]) => x.tipo === 'short' && !x.playlistItem);
+  if (!faltam.length) return;
+  let id = reg.playlist?.id;
+  try {
+    if (!id) {
+      const descricao = `Os shorts do estudo "${tituloVideo}", do canal Diálogo Diário.${linkVideo ? `
+Vídeo completo: ${linkVideo}` : ''}`;
+      const p = await acharOuCriarPlaylist(nome, { token, fetch: f, descricao, privacidade: config.playlistPrivacidade ?? 'public' });
+      id = p.id;
+      reg.playlist = { id, titulo: nome, url: `https://youtube.com/playlist?list=${id}` }; gravarRegistro(arqReg, reg);
+      log(p.criada ? `+ playlist criada: "${nome}" (${reg.playlist.url})` : `= playlist dos shorts: "${nome}"`);
+    }
+    for (const [chave, x] of faltam) {
+      x.playlistItem = await adicionarNaPlaylist(id, x.id, { token, fetch: f }); x.playlist = id; delete x.avisoPlaylist;
+      gravarRegistro(arqReg, reg);
+      log(`  ${chave} → playlist`);
+    }
+  } catch (e) {
+    for (const [, x] of faltam) if (!x.playlistItem) x.avisoPlaylist = e.message;
+    gravarRegistro(arqReg, reg);
+    log(`! shorts fora da playlist (rode o publicar de novo depois; o que já subiu não sobe de novo): ${e.message}`);
+  }
+}
+
 // Arquivos finais de um vídeo: renders/<video>-completo.mp4 e cenaN/renders/short-*.mp4 (sem rascunhos).
 export function arquivosParaPublicar(base) {
   const nome = path.basename(base);
@@ -415,8 +485,15 @@ export async function publicarVideo(base, { config, sim = false, agendar: ag = n
   for (const e of jaFoi) log(`= já enviado: ${e.chave} → ${reg.enviados[e.chave].url}`);
   const estado = (e) => e.publicarEm ? `agendado para ${e.publicarEm.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ({ private: 'privado', unlisted: 'não listado', public: 'PÚBLICO' })[e.privacidade ?? config.privacidade] ?? e.privacidade;
   for (const e of faltam) log(`${sim ? '→ vai enviar' : '→'} ${e.chave} (${e.tipo === 'video' ? 'vídeo' : 'short'}, ${estado(e)})\n    título: ${e.titulo}${e.thumbnail ? `\n    miniatura: ${path.basename(e.thumbnail)}` : ''}`);
-  if (!faltam.length) { log('Tudo já foi enviado (veja publicado.json).'); return { enviados: [], registro: reg, avisos }; }
-  if (sim) return { plano: faltam, registro: reg, avisos };
+  const temShorts = faltam.some(e => e.tipo === 'short') || Object.values(reg.enviados).some(x => x.tipo === 'short' && !x.playlistItem);
+  const nomePlaylist = config.playlistShorts ? (reg.playlist?.titulo ?? nomeDaPlaylist(config.playlistShorts, m.tituloVideo)) : null;
+  const praPlaylist = temShorts && !!nomePlaylist;
+  if (sim) {
+    if (praPlaylist) log(`  (os shorts entram na playlist "${nomePlaylist}")`);
+    if (faltam.length && config.ia !== false) log('  (todos marcados como "conteúdo alterado ou sintético" — feito com IA)');
+  }
+  if (!faltam.length && !praPlaylist) { log('Tudo já foi enviado (veja publicado.json).'); return { enviados: [], registro: reg, avisos }; }
+  if (sim) return { plano: faltam, registro: reg, avisos };          // (vazio quando só faltam shorts na playlist)
 
   const token = tk ?? sessao(config, { fetch: f });
   const enviados = [];
@@ -441,5 +518,6 @@ export async function publicarVideo(base, { config, sim = false, agendar: ag = n
     enviados.push(item);
     log(`✓ ${e.chave} → ${item.url} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }
+  await shortsNaPlaylist(reg, arqReg, config, nomePlaylist, { token, fetch: f, log, linkVideo, tituloVideo: m.tituloVideo });
   return { enviados, registro: reg, avisos };
 }
