@@ -95,7 +95,7 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
    Primeiro só as 4 cenas (responda N).
 7. `15` aprovar tudo, com N (você, depois de assistir): aprova as 4 cenas. **Padrão do canal: nada de shorts antes disso.**
 8. Shorts e partes do TikTok, só com as 4 cenas aprovadas: `14` com S (rascunhos em `cenaN/renders/short-*-rascunho.mp4`),
-   `15` com S, e `16` finalizar (N para o vídeo completo, S para os shorts): render final das aprovadas, junta e apaga os rascunhos. Depois `18` publica no YouTube (seção 9) e, por fim, `11` arquiva no acervo e tira do PC.
+   `15` com S, e `16` finalizar (N para o vídeo completo, S para os shorts): render final das aprovadas, junta e apaga os rascunhos. Depois `18` publica no YouTube (seção 9), `20` prepara as partes para agendar no TikTok Studio (seção 10) e, por fim, `11` arquiva no acervo e tira do PC.
 
 ## 9. Publicar no YouTube
 
@@ -154,11 +154,65 @@ no `19`, escolha **Diálogo Diário**.
 Linha de comando: `node orquestrador/cli.js publicar <pasta-do-video> [--sim] [--privado|--nao-listado|--publico] [--agendar] [--dia AAAA-MM-DD|amanha] [--so-video|--so-shorts]`
 e `node orquestrador/cli.js youtube-login [client_secret.json]`.
 
+## 10. Postar no TikTok
+
+`projeto.cmd` → pasta do vídeo → `20` (depois do `16` finalizar com S). Ele pergunta se inclui os shorts e o jeito:
+
+**E = TikTok Studio no computador (recomendado; dá para agendar).** Não usa a API nem precisa de configuração.
+1. Ele pergunta o primeiro dia (Enter = amanhã) e monta `projetos/<video>/para-tiktok` com os vídeos **na ordem de postar**
+   (`1 - parte-1.mp4`, `2 - parte-2.mp4`, …, depois os shorts; não ocupa espaço a mais) e um horário sugerido para cada um
+   (`TT_HORAS` do `.env`, padrão 09:00, 12:00, 15:00, 18:00, 21:00; continua no dia seguinte).
+2. Abre essa pasta e o TikTok Studio (https://www.tiktok.com/tiktokstudio/upload).
+3. Para cada vídeo: arraste o arquivo para o Studio, volte à janela do programa e aperte **Enter**: a legenda (com as hashtags)
+   vai para a área de transferência. Cole no Studio (Ctrl+V), em "Quando postar" escolha **Agendar** com o horário sugerido e clique em Agendar.
+   (P pula um vídeo; S sai.) As legendas e horários também ficam em `para-tiktok/legendas.txt` e `tiktok-legendas.txt`.
+   O Studio agenda de 15 min até uns 10 dias à frente (o programa avisa se passar disso).
+   Linha de comando: `node orquestrador/cli.js tiktok-studio <pasta-do-video> [--com-shorts|--so-shorts] [--dia amanha|hoje|AAAA-MM-DD] [--sem-horarios] [--sem-abrir]`.
+
+**R = rascunho no app do celular (pela API; testado em 07/12/2026, funciona, mas é pouco prático).** O programa sobe os vídeos e eles
+chegam como notificação **só no app comum do TikTok** (não no app/site TikTok Studio, nem em Rascunhos do Studio). No app, você ainda
+cola legenda e hashtags e posta; não dá para agendar. Serve quando quiser postar do celular sem passar os arquivos para ele.
+1. Ele mostra o que vai (as partes primeiro, em ordem) e pergunta se manda. Manda uma de cada vez, esperando o TikTok receber a anterior.
+2. No celular: app do TikTok → Caixa de entrada → notificações do sistema; toque em cada aviso e poste **na ordem** (ou salve como rascunho).
+3. As legendas ficam em `projetos/<video>/tiktok-legendas.txt`, na ordem de postar.
+
+**Legendas.** Parte: "nome da história | Parte N/T", a chamada "Continua na Parte N+1 (no perfil)" (na última, "Fim! Assista desde a
+Parte 1 no perfil") e as hashtags. Short: o título dele (seção `### Publicação` do roteiro), "A história completa está em partes no perfil"
+e as hashtags. Hashtags = `TT_HASHTAGS` do `.env` (padrão `#estudobiblico #biblia #fe #jesus #dialogodiario`) + as do campo
+`**Hashtags:**` da seção Publicação do roteiro (o `PROMPT-ROTEIRISTA.md` já pede). `TT_RODAPE` põe um texto fixo antes das hashtags.
+
+**Limites do modo R.** No máximo **5 rascunhos esperando** a cada 24 h. Ao bater o limite, o programa para sem erro. Poste (ou apague)
+os rascunhos que estão no app e rode o `20` de novo: o que já foi não vai de novo (fica em `projetos/<video>/tiktok.json`).
+Por isso as 4 partes vão primeiro; os shorts, depois que você postar as partes (ou no dia seguinte). Cada vídeo pode ter até 10 min.
+Se a internet cair no meio, rode de novo: o arquivo que estava indo começa de novo e os que já foram não vão de novo.
+
+**Configuração do modo R (uma vez só, uns 20 minutos; feita em 07/12/2026 — funcionou no modo Sandbox, sem análise do TikTok):**
+1. Em https://developers.tiktok.com → **Gerenciar apps**, o app **Dialogo Diario Envio** já existe. NÃO use a parte **Production**
+   nem o botão **Submit for review**: tudo fica no **Sandbox**.
+2. No topo do app, clique em **Sandbox** → sandbox **teste**. Em **App details**: descrição, ícone, **Platforms = Desktop** e os links
+   (o TikTok exige mesmo no sandbox; as páginas estão no GitHub Pages, pasta `docs/` do repositório):
+   - Web/Desktop URL: `https://rickhre.github.io/diadia-fase1/`
+   - Terms of Service URL: `https://rickhre.github.io/diadia-fase1/termos.html`
+   - Privacy Policy URL: `https://rickhre.github.io/diadia-fase1/privacidade.html`
+3. **Products** → **Add products**: **Login Kit** e **Content Posting API** (com **Direct Post desligado**).
+   No Login Kit, aba **Desktop**: Redirect URI `http://127.0.0.1:3455/callback/` (exatamente assim, com a barra no fim).
+4. **Scopes**: `user.info.basic` e `video.upload` entram sozinhos com os produtos. Não adicione outros.
+5. **Sandbox settings → Target Users → Add account**: a conta do TikTok do canal (**dialogodiario**). Depois, **Apply changes**.
+6. Em **App details** do sandbox, copie a **Client key** e o **Client secret** (os do Sandbox, não os de Production) para o `.env`:
+   `TT_CLIENT_KEY=` e `TT_CLIENT_SECRET=` (modelo no `.env.exemplo`). Nunca mande essas chaves no chat.
+7. `projeto.cmd` → qualquer nome → `21`. O navegador abre: entre na conta do canal e clique em **Autorizar**. O programa mostra o nome
+   da conta e guarda a permissão no `.env` (`TT_REFRESH_TOKEN`). O TikTok troca esse token a cada uso, e o programa regrava a linha sozinho.
+   A permissão dura meses. Se aparecer "a permissão venceu", rode o `21` de novo.
+   Porta 3455 ocupada? Mude `TT_PORTA` no `.env` e o Redirect URI do app para a mesma porta.
+   Para trocar de conta ou de chaves: mude no `.env` e rode o `21` de novo. No sandbox, só as contas em Target Users podem ser autorizadas.
+
+Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--com-shorts|--so-shorts]` e `node orquestrador/cli.js tiktok-login`.
+
 ## Regras importantes
 - **Uma Folha Mestre por bloco** importado no Blueprint.
 - **Partes do TikTok** (`parte-1` … `parte-4`): o rascunho cria uma por cena, a cena INTEIRA em `9:16` com o visual dos shorts, o selo
   "PARTE N/T" + nome da história (do Título Sugerido) no topo à direita, fade nas duas pontas e, menos na última, a chamada
-  "Continua na Parte N+1" nos últimos ~3 s (só texto). Saem em `cenaN/renders/parte-N.mp4`, vão para o acervo e NÃO vão para o YouTube.
+  "Continua na Parte N+1" nos últimos ~3 s (só texto). Saem em `cenaN/renders/parte-N.mp4`, vão para o acervo e NÃO vão para o YouTube; vão ao TikTok pela opção `20` (seção 10).
 - **Shorts** são saídas `9:16` com `de`/`ate` (frases da fala). O corte recomeça do zero e as imagens daquele trecho são recortadas para 9:16.
 - **Legenda**: por padrão ligada no 9:16 e desligada no 16:9 (perfil). Vale forçar por folha (`"legenda": { "ativa": false }`) ou por saída (`"legenda": true`). **Sempre some enquanto um painel (destaque ou referência) está na tela.**
 - **Preview obrigatório**: o render só aceita uma saída aprovada; se a composição mudar depois da aprovação, é preciso aprovar de novo.

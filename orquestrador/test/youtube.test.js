@@ -117,7 +117,7 @@ test('youtube: seção Publicação do roteiro (descrição em parágrafos, tags
   assert.deepEqual(p.tags, ['Abrão', 'Gênesis 15', 'fé', 'estudo bíblico']);
   assert.deepEqual(p.shorts, { sinceridade: 'Deus aguenta a sua honestidade?', estrelas: 'Conte as estrelas, se puder' });
   assert.equal(p.titulo, null);
-  assert.deepEqual(yt.lerPublicacao('sem seção'), { titulo: null, descricao: null, tags: [], shorts: {} });
+  assert.deepEqual(yt.lerPublicacao('sem seção'), { titulo: null, descricao: null, tags: [], shorts: {}, hashtags: [] });
 });
 
 test('youtube: títulos, descrição dos shorts, capítulos e limites do YouTube', () => {

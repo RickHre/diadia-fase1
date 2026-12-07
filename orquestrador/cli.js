@@ -40,6 +40,7 @@ import { lerSugestoes, rascunhoDaCena, capituloPrincipal } from './lib/rascunho.
 import { cortesDasCenas, trechoDasPalavras } from './lib/divisao.js';
 import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
 import * as yt from './lib/youtube.js';
+import * as tt from './lib/tiktok.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const CANAL = process.env.FASE1_CANAL ? path.resolve(process.env.FASE1_CANAL) : path.join(AQUI, '..', 'canal');       // sons, trilhas e identidade do canal (iguais para todos os vídeos)
@@ -899,6 +900,90 @@ async function publicar(video, args) {
   if (!args.includes('--sim') && r.enviados?.length) console.log(`\n${r.enviados.length} enviado(s). Registro em ${path.join(base, 'publicado.json')}.\nConfira no YouTube Studio: https://studio.youtube.com (aba Conteúdo).`);
 }
 
+// ---------------- TikTok ----------------
+// tiktok-login: autoriza a conta do TikTok uma vez (abre o navegador) e guarda o refresh token no .env.
+async function tiktokLogin() {
+  const cfg = tt.lerConfigTiktok(lerEnv());
+  if (!cfg.clientKey || !cfg.clientSecret) throw new Error('Falta TT_CLIENT_KEY e TT_CLIENT_SECRET no .env (copie do portal developers.tiktok.com → seu app). Passo a passo no LEIA-ME, seção TikTok.');
+  const { verificador, desafio, estado } = tt.novoPkceTiktok();
+  const srv = await yt.receberCodigo(estado, { porta: cfg.porta, caminho: tt.CAMINHO_RETORNO, servico: 'TikTok', pronto: 'Pronto! O programa já pode mandar rascunhos ao TikTok. Pode fechar esta aba.' })
+    .catch(e => { throw new Error(e.code === 'EADDRINUSE' ? `A porta ${cfg.porta} está ocupada: feche o outro programa ou mude TT_PORTA no .env (e o endereço de retorno no app do TikTok).` : e.message); });
+  const url = tt.urlDeAutorizacaoTiktok({ clientKey: cfg.clientKey, redirect: srv.redirect, estado, desafio });
+  console.log('Abrindo o navegador. Entre na conta do TikTok DO CANAL e clique em Autorizar.');
+  console.log(`(O endereço de retorno cadastrado no app do TikTok tem de ser exatamente: ${srv.redirect})`);
+  console.log(`Se o navegador não abrir, copie este endereço:\n${url}\n`);
+  if (process.platform === 'win32') spawn('rundll32', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore' }).unref();
+  const codigo = await srv.codigo;
+  const t = await tt.trocarCodigoTiktok({ clientKey: cfg.clientKey, clientSecret: cfg.clientSecret, codigo, redirect: srv.redirect, verificador });
+  fs.writeFileSync(ARQ_ENV, yt.gravarNoEnv(lerEnv(), { TT_REFRESH_TOKEN: t.refreshToken }));
+  if (t.faltam.length) console.log(`! A autorização veio sem: ${t.faltam.join(', ')}. Rode de novo e deixe todas as permissões marcadas.`);
+  const conta = await tt.contaAutorizada(tt.sessaoTiktok({ ...cfg, refreshToken: t.refreshToken }, { aoRenovar: guardarTokenTiktok })).catch(() => null);
+  console.log(conta ? `Pronto: autorizada a conta "${conta.nome}". Confira se é a do Diálogo Diário.` : 'Pronto: autorização guardada no .env.');
+}
+
+// o TikTok troca o refresh token a cada renovação (o antigo deixa de valer): grava o novo no .env na hora
+const guardarTokenTiktok = (novo) => fs.writeFileSync(ARQ_ENV, yt.gravarNoEnv(lerEnv(), { TT_REFRESH_TOKEN: novo }));
+
+// tiktok: manda as partes (e, com --com-shorts, os shorts) como rascunho para o app do TikTok.
+async function tiktok(video, args) {
+  const base = path.resolve(video);
+  if (!fs.existsSync(base)) throw new Error(`Pasta não encontrada: ${base}`);
+  const roteiroArq = path.join(base, 'roteiro.md'), texto = fs.existsSync(roteiroArq) ? fs.readFileSync(roteiroArq, 'utf8') : '';
+  if (!texto) console.log('! Sem roteiro.md na pasta do vídeo: a legenda usa o nome da pasta.');
+  const sim = args.includes('--sim');
+  const r = await tt.enviarAoTiktok(base, { config: tt.lerConfigTiktok(lerEnv()), sim, comShorts: args.includes('--com-shorts'), soShorts: args.includes('--so-shorts'),
+    textoRoteiro: texto, aoRenovar: guardarTokenTiktok });
+  if (sim && !r.plano) process.exitCode = 3;                           // nada a enviar: o projeto.cmd não pergunta nada
+  if (!sim && r.enviados?.length) {
+    console.log(`\n${r.enviados.length} rascunho(s) enviado(s). Registro em ${path.join(base, 'tiktok.json')}.`);
+    console.log('No celular: abra o TikTok → notificação (ou Perfil → Rascunhos/Caixa de entrada) e poste NA ORDEM (Parte 1 primeiro).');
+  }
+  if (!sim) console.log(`Legendas prontas para copiar (na ordem): ${r.legendas}`);
+}
+
+// Copia um texto para a área de transferência do Windows (UTF-8, com acentos e emojis).
+function copiarTexto(texto) {
+  const tmp = path.join(os.tmpdir(), `legenda-${process.pid}.txt`);
+  fs.writeFileSync(tmp, texto);
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', `Get-Content -Raw -Encoding UTF8 -LiteralPath '${tmp.replace(/'/g, "''")}' | Set-Clipboard`], { stdio: 'ignore' });
+  fs.rmSync(tmp, { force: true });
+  return r.status === 0;
+}
+
+// tiktok-studio: prepara a pasta para postar e AGENDAR pelo TikTok Studio no computador (sem API):
+// vídeos na ordem em <video>/para-tiktok, legendas e horários sugeridos; abre a pasta e o Studio e, a cada Enter, copia a próxima legenda.
+async function tiktokStudio(video, args) {
+  const base = path.resolve(video), val = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : undefined; };
+  if (!fs.existsSync(base)) throw new Error(`Pasta não encontrada: ${base}`);
+  const roteiroArq = path.join(base, 'roteiro.md'), texto = fs.existsSync(roteiroArq) ? fs.readFileSync(roteiroArq, 'utf8') : '';
+  if (!texto) console.log('! Sem roteiro.md na pasta do vídeo: a legenda usa o nome da pasta.');
+  const dia = val('--dia') ? yt.lerDia(val('--dia')) : (args.includes('--sem-horarios') ? null : yt.lerDia('amanha'));
+  const r = tt.prepararParaStudio(base, { config: tt.lerConfigTiktok(lerEnv()), comShorts: args.includes('--com-shorts'), soShorts: args.includes('--so-shorts'), textoRoteiro: texto, dia });
+  for (const a of r.avisos) console.log(`! ${a}`);
+  console.log(`\nPronto: ${r.itens.length} vídeo(s) na pasta ${r.pasta}, na ordem de postar:`);
+  for (const i of r.itens) console.log(`  ${path.basename(i.arquivo)}${i.quando ? `  → agendar para ${tt.descreverHorario(i.quando)}` : ''}`);
+  console.log(`Legendas: ${r.legendas}`);
+  if (args.includes('--sem-abrir')) return;
+  if (process.platform === 'win32') {
+    spawn('explorer', [r.pasta], { detached: true, stdio: 'ignore' }).unref();
+    spawn('rundll32', ['url.dll,FileProtocolHandler', tt.URL_STUDIO], { detached: true, stdio: 'ignore' }).unref();
+  }
+  console.log(`\nAbri a pasta e o TikTok Studio (${tt.URL_STUDIO}). Para cada vídeo: arraste o arquivo para o Studio,`);
+  console.log('cole a legenda (Ctrl+V), em "Quando postar" escolha Agendar com o horário sugerido e clique em Agendar.');
+  if (!process.stdin.isTTY && !args.includes('--copiar')) return;
+  const { createInterface } = await import('node:readline/promises');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    for (const i of r.itens) {
+      const resp = await rl.question(`\nEnter = copiar a legenda de ${path.basename(i.arquivo)}${i.quando ? ` (${tt.descreverHorario(i.quando)})` : ''}  ·  P = pular  ·  S = sair: `);
+      if (/^s/i.test(resp.trim())) break;
+      if (/^p/i.test(resp.trim())) continue;
+      console.log(copiarTexto(i.legenda) ? '  ✓ legenda copiada: cole no Studio com Ctrl+V.' : `  ! não consegui copiar; copie do arquivo ${r.legendas}.`);
+    }
+  } finally { rl.close(); }
+  console.log('\nFim da lista. Confira no Studio, na aba de publicações agendadas.');
+}
+
 async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
@@ -912,6 +997,9 @@ async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'finalizar' && projeto) return finalizar(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'publicar' && projeto) return publicar(projeto, [saida, ...resto].filter(x => x != null));
   if (cmd === 'youtube-login') return youtubeLogin(projeto);
+  if (cmd === 'tiktok' && projeto) return tiktok(projeto, [saida, ...resto].filter(x => x != null));
+  if (cmd === 'tiktok-login') return tiktokLogin();
+  if (cmd === 'tiktok-studio' && projeto) return tiktokStudio(projeto, [saida, ...resto].filter(x => x != null));
   if (cmd === 'arquivar' && projeto) return arquivar(projeto, [saida, ...resto].includes('--apagar'));
   if (cmd === 'imagens' && projeto) {
     const a = [saida, ...resto].filter(x => x != null), val = (f) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };

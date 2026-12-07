@@ -90,3 +90,17 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    tem keyframe a cada 10 s, corte sem recodificar não serve); cada cena ganha avatar.mp4 + transcricao-whisper.json (o resto do fluxo
    não muda). Encerramento do rascunho aceita "Nos vemos..." ou cai na última frase. 1º caso: Isaque / Gênesis 22 (`projetos/isaque-genesis-22`,
    paleta vinho sugerida; as sugestões do script vieram no formato antigo e foram convertidas à mão).
+13. **TikTok como rascunho (07/12)**: `lib/tiktok.js` + `cli.js tiktok <video>` (opção 20) e `tiktok-login` (opção 21).
+   Content Posting API oficial em modo upload (inbox, escopo video.upload): o vídeo vai para a caixa de entrada do app e o usuário posta.
+   Escolha do usuário: sem Direct Post (exige auditoria; sem ela só SELF_ONLY e conta privada). Login Kit Desktop: PKCE com SHA-256 em HEX
+   (regra do TikTok, diferente do Google), redirect fixo http://127.0.0.1:3455/callback/ (TT_PORTA); refresh token troca a cada renovação
+   (o cli regrava TT_REFRESH_TOKEN no .env). Envio FILE_UPLOAD: até 64 MB num pedaço; acima, pedaços de 10 MB e o último leva a sobra;
+   espera SEND_TO_USER_INBOX antes do próximo (ordem das partes). Máx. 5 rascunhos pendentes/24 h (spam_risk_too_many_pending_share):
+   para sem erro, registro em `<video>/tiktok.json`, legendas em `<video>/tiktok-legendas.txt` (a API não aceita legenda no rascunho).
+   Hashtags: TT_HASHTAGS + `**Hashtags:**` da seção Publicação. CONFIRMADO em 07/12: o modo Sandbox aceita o envio ao inbox (app
+   "Dialogo Diario Envio", sandbox "teste", target user dialogodiario; as 4 partes de mulher-de-lo-genesis-19 chegaram, ~2,5 min cada).
+   O TikTok exige termos/privacidade/site até no sandbox: páginas em `docs/` publicadas pelo GitHub Pages (rickhre.github.io/diadia-fase1).
+   Na prática: o rascunho só aparece no app COMUM do TikTok (não no TikTok Studio, que o usuário usa), sem legenda e sem agendar.
+   O usuário achou pouco prático → modo principal virou `tiktok-studio` (opção 20 → E): sem API, prepara `<video>/para-tiktok`
+   com os vídeos numerados na ordem, horários sugeridos (TT_HORAS) e legendas; abre a pasta e o Studio; Enter copia cada legenda
+   (PowerShell Set-Clipboard). O usuário agenda no próprio Studio. Postagem direta (auditoria) descartada por ora.

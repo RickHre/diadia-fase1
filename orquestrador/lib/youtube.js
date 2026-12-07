@@ -78,7 +78,7 @@ export function lerClientSecret(json) {
 //   - nome-curto: Título do short
 export function lerPublicacao(texto) {
   const t = String(texto ?? '').replace(/\r\n/g, '\n');
-  const p = { titulo: null, descricao: null, tags: [], shorts: {} };
+  const p = { titulo: null, descricao: null, tags: [], shorts: {}, hashtags: [] };
   const ini = t.search(/^#{2,4}\s*Publica[çc][ãa]o\b/im);
   if (ini < 0) return p;
   const resto = t.slice(ini).replace(/^.*\n?/, '');
@@ -94,6 +94,8 @@ export function lerPublicacao(texto) {
   if (campos['titulo']) p.titulo = campos['titulo'].split('\n')[0].trim();
   if (campos['descricao']) p.descricao = campos['descricao'];
   if (campos['tags']) p.tags = campos['tags'].split(/[,\n]/).map(x => x.replace(/^[-*#\s]+/, '').trim()).filter(Boolean);
+  // **Hashtags:** (opcional, para o TikTok): #fe #biblia ... (com ou sem #, separadas por espaço ou vírgula)
+  if (campos['hashtags']) p.hashtags = campos['hashtags'].split(/[\s,]+/).map(x => x.replace(/^#+/, '').trim()).filter(Boolean).map(x => `#${x}`);
   const sh = campos['titulos dos shorts'] ?? campos['shorts'] ?? '';
   for (const m of sh.matchAll(/^\s*[-*]\s*(?:short-)?([\w-]+)\s*:\s*(.+)$/gm)) p.shorts[m[1].toLowerCase()] = m[2].replace(/^["“]|["”]$/g, '').trim();
   return p;
@@ -237,22 +239,23 @@ export function novoPkce() {
 }
 
 // Sobe um servidor em 127.0.0.1 (porta livre) que recebe o "code" que o Google devolve ao navegador.
-export function receberCodigo(estado, { tempo = 5 * 60 * 1000 } = {}) {
+// (porta 0 = qualquer livre; o TikTok pede porta fixa e o caminho /callback/ cadastrados no app.)
+export function receberCodigo(estado, { tempo = 5 * 60 * 1000, porta = 0, caminho = '/', servico = 'Google', pronto: msgPronto = 'Pronto! O programa já pode enviar vídeos ao canal. Pode fechar esta aba.' } = {}) {
   return new Promise((pronto, falhaInicio) => {
     let ok, falha; const codigo = new Promise((a, b) => { ok = a; falha = b; });
     const srv = http.createServer((req, res) => {
       const u = new URL(req.url, 'http://127.0.0.1');
-      if (u.pathname !== '/') { res.writeHead(404); return res.end(); }
+      if (u.pathname !== caminho) { res.writeHead(404); return res.end(); }
       const erro = u.searchParams.get('error'), code = u.searchParams.get('code');
       const fim = (txt) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(`<html><body style="font-family:sans-serif;padding:40px"><h2>${txt}</h2></body></html>`); };
       if (u.searchParams.get('state') !== estado) { fim('Pedido não reconhecido. Volte ao programa.'); return; }
-      if (erro || !code) { fim('Permissão não concedida. Pode fechar esta aba.'); falha(new Error(`O Google não autorizou (${erro ?? 'sem código'}).`)); }
-      else { fim('Pronto! O programa já pode enviar vídeos ao canal. Pode fechar esta aba.'); ok(code); }
+      if (erro || !code) { fim('Permissão não concedida. Pode fechar esta aba.'); falha(new Error(`O ${servico} não autorizou (${erro ?? 'sem código'}).`)); }
+      else { fim(msgPronto); ok(code); }
       clearTimeout(relogio); setTimeout(() => srv.close(), 100);
     });
     const relogio = setTimeout(() => { srv.close(); falha(new Error('Tempo esgotado esperando a autorização no navegador (5 min).')); }, tempo);
     srv.on('error', falhaInicio);
-    srv.listen(0, '127.0.0.1', () => pronto({ redirect: `http://127.0.0.1:${srv.address().port}`, codigo, fechar: () => { clearTimeout(relogio); srv.close(); } }));
+    srv.listen(porta, '127.0.0.1', () => pronto({ redirect: `http://127.0.0.1:${srv.address().port}${caminho === '/' ? '' : caminho}`, codigo, fechar: () => { clearTimeout(relogio); srv.close(); } }));
   });
 }
 

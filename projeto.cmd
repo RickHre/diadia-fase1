@@ -29,6 +29,9 @@ echo 17 = rascunho das folhas (eventos e shorts a partir da fala e das sugestoes
 echo  --- YouTube (digite so a pasta do video) ---
 echo 18 = publicar no YouTube o video completo e os shorts finais (privado ou agendado)
 echo 19 = conectar ao canal do YouTube (uma vez so; abre o navegador)
+echo  --- TikTok (digite so a pasta do video) ---
+echo 20 = TikTok: preparar as partes (e shorts) para agendar no TikTok Studio, ou mandar como rascunho ao app
+echo 21 = conectar a conta do TikTok (uma vez so; so para o modo rascunho; abre o navegador)
 echo  --- tudo de uma vez ---
 echo  0 = produzir: preparar, transcrever, rascunho, imagens, b-roll, gerar e revisao (retoma de onde parou)
 set /p ACAO=Acao: 
@@ -57,6 +60,12 @@ if "%ACAO%"=="13" (
 for %%A in (14 15 16) do if "%ACAO%"=="%%A" goto :lote
 if "%ACAO%"=="11" goto :arquivar
 if "%ACAO%"=="18" goto :publicar
+if "%ACAO%"=="20" goto :tiktok
+if "%ACAO%"=="21" (
+  node orquestrador\cli.js tiktok-login
+  pause
+  goto :eof
+)
 if "%ACAO%"=="19" (
   node orquestrador\cli.js youtube-login
   pause
@@ -148,6 +157,39 @@ set "DIA="
 set /p DIA=Dia do video (Enter = hoje; ou amanha; ou 25/12/2026): 
 if "%DIA%"=="" set "DIA=hoje"
 node orquestrador\cli.js publicar "projetos\%PROJ%" --dia "%DIA%"
+pause
+goto :eof
+
+:tiktok
+set "SH="
+set /p SH=Incluir tambem os shorts? (S/N): 
+set "FLAG="
+if /i "%SH%"=="S" set "FLAG=--com-shorts"
+echo.
+echo  E = preparar para o TikTok Studio no computador (pasta na ordem, horarios e legendas; voce agenda la) - recomendado
+echo  R = mandar como RASCUNHO para o app do TikTok no celular (maximo 5 por dia)
+set "MODO="
+set /p MODO=Como? (E/R): 
+if /i "%MODO%"=="R" goto :tiktokrascunho
+if /i not "%MODO%"=="E" goto :eof
+set "DIA="
+set /p DIA=Primeiro dia para agendar (Enter = amanha; ou hoje; ou 25/12/2026): 
+if "%DIA%"=="" set "DIA=amanha"
+node orquestrador\cli.js tiktok-studio "projetos\%PROJ%" %FLAG% --dia "%DIA%"
+pause
+goto :eof
+
+:tiktokrascunho
+node orquestrador\cli.js tiktok "projetos\%PROJ%" %FLAG% --sim
+if errorlevel 1 (
+  pause
+  goto :eof
+)
+echo.
+set "OK="
+set /p OK=Mandar agora como rascunho para o app do TikTok? (S/N): 
+if /i not "%OK%"=="S" goto :eof
+node orquestrador\cli.js tiktok "projetos\%PROJ%" %FLAG%
 pause
 goto :eof
 

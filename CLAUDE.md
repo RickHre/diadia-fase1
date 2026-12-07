@@ -18,6 +18,12 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 6. **Aprovar é do usuário**, em duas etapas (padrão do canal): primeiro as 4 cenas (`aprovar-tudo`, opção 15 com N).
    Só com as 4 aprovadas: revisão dos shorts e partes (opção 14 com S), aprovar (15 com S), `finalizar` (16, N e S) e `arquivar` (11).
    O `produzir` renderiza só as 4 cenas; o programa recusa shorts/partes antes das cenas aprovadas.
+7. Publicar: YouTube = `publicar <video>` (opção 18; vai privado por padrão).
+   TikTok (opção 20): o usuário prefere **E = TikTok Studio no computador** = `tiktok-studio <video> [--com-shorts] [--dia amanha]`:
+   monta `<video>/para-tiktok` (vídeos numerados na ordem de postar, hard links), horários sugeridos (`TT_HORAS`) e legendas; abre a pasta
+   e o Studio; cada Enter copia a próxima legenda. Ele agenda no Studio (a API não agenda nem aceita legenda no rascunho).
+   R = `tiktok <video>` (API, rascunho no app comum do celular; máx. 5 esperando/24 h; conta via `tiktok-login`, opção 21,
+   chaves `TT_*` no `.env`, nunca no chat). Funciona, mas o usuário achou pouco prático. LEIA-ME seção 10.
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).
