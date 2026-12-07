@@ -24,7 +24,8 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
    Vão as 4 partes (shorts são do YouTube; `--com-shorts` inclui) e as mídias que o usuário faz à mão em `<video>/tiktok`:
    vídeo = post, imagem = foto, subpasta de imagens = carrossel, `.txt` de mesmo nome com `Título:`/`Descrição:`/`Hashtags:`,
    prefixo `antes-` = antes das partes. Foto/carrossel não vão pela API (exige URL verificada): ficam avisados para postar no app.
-   Textos de tudo em `<video>/tiktok-legendas.txt`. O modo TikTok Studio foi tirado (o usuário não viu ganho). LEIA-ME seção 10.
+   Projeto novo nasce com `tiktok/` só com o modelo (de `canal/tiktok-modelo-de-legenda.txt`); o `arquivar` guarda a pasta
+   no acervo (vídeos como `tiktok-<nome>.mp4`, o resto na receita) e apaga junto. Textos de tudo em `<video>/tiktok-legendas.txt`. O modo TikTok Studio foi tirado (o usuário não viu ganho). LEIA-ME seção 10.
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).

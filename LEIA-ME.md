@@ -54,8 +54,11 @@ Linha de comando: `node orquestrador/cli.js imagens <cena> [--sim] [--opcoes N] 
 ## 6. Acervo: tirar do PC o vídeo concluído
 
 Quando o vídeo estiver publicado: `projeto.cmd` → pasta do vídeo (ex.: `arca-de-noe`) → `11`. Vai para o repositório **privado** `diadia-acervo` (um release por vídeo):
-o vídeo final (ou o completo de cada cena, se não juntou), os shorts, os `avatar-cenaN.mp4` e `receita-<video>.zip` (folhas, insercao, transcrições, imagens, roteiro).
-`saida/` e os completos de cada cena não vão (recriáveis). Só depois de conferir no GitHub cada arquivo, com o mesmo tamanho, a pasta é apagada do PC.
+o vídeo final (ou o completo de cada cena, se não juntou), os shorts, as partes, os `avatar-cenaN.mp4`, os vídeos da pasta `tiktok` (`tiktok-<nome>.mp4`)
+e `receita-<video>.zip` (folhas, insercao, transcrições, imagens, roteiro e o resto da pasta `tiktok`: imagens, carrosséis e .txt).
+`saida/` e os completos de cada cena não vão (recriáveis). Só depois de conferir no GitHub cada arquivo, com o mesmo tamanho, a pasta é apagada do PC (com a pasta `tiktok` junto).
+O modelo do .txt das mídias não se perde: ele fica em `canal/tiktok-modelo-de-legenda.txt`, e todo vídeo novo (opção `12`/`0`) já nasce
+com a pasta `tiktok` vazia, só com `_MODELO-de-legenda.txt`.
 Para trazer de volta: `gh release download <video> -R <usuário>/diadia-acervo -D projetos/<video>`. Linha de comando: `node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]`.
 
 ## 7. Paletas (cada vídeo com a sua)
@@ -95,7 +98,7 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
    Primeiro só as 4 cenas (responda N).
 7. `15` aprovar tudo, com N (você, depois de assistir): aprova as 4 cenas. **Padrão do canal: nada de shorts antes disso.**
 8. Shorts e partes do TikTok, só com as 4 cenas aprovadas: `14` com S (rascunhos em `cenaN/renders/short-*-rascunho.mp4`),
-   `15` com S, e `16` finalizar (N para o vídeo completo, S para os shorts): render final das aprovadas, junta e apaga os rascunhos. Depois `18` publica no YouTube (seção 9), `20` prepara as partes para agendar no TikTok Studio (seção 10) e, por fim, `11` arquiva no acervo e tira do PC.
+   `15` com S, e `16` finalizar (N para o vídeo completo, S para os shorts): render final das aprovadas, junta e apaga os rascunhos. Depois `18` publica no YouTube (seção 9), `20` manda as partes e as mídias ao TikTok como rascunho (seção 10) e, por fim, `11` arquiva no acervo e tira do PC.
 
 ## 9. Publicar no YouTube
 
@@ -179,7 +182,7 @@ Os shorts são do YouTube e não vão. Para mandar os shorts também, use `--com
 pelo dono do app (não aceita o arquivo do computador). O programa avisa e deixa o texto pronto no `tiktok-legendas.txt`.
 
 O texto de cada mídia fica num `.txt` com o mesmo nome (`clipe-divulgacao.txt`). No carrossel, use `carrossel-licoes.txt` ao lado
-da pasta ou `legenda.txt` dentro dela. Formato (há um modelo em `tiktok/_MODELO-de-legenda.txt`):
+da pasta ou `legenda.txt` dentro dela. Formato (todo vídeo novo já vem com o modelo `tiktok/_MODELO-de-legenda.txt`; o original fica em `canal/tiktok-modelo-de-legenda.txt`):
 ```
 Título: 3 lições da mulher de Ló          (só foto e carrossel têm título no TikTok; até 90 caracteres; pode omitir)
 Descrição:

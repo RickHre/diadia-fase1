@@ -43,6 +43,7 @@ import * as yt from './lib/youtube.js';
 import * as tt from './lib/tiktok.js';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const MODELO_TIKTOK = path.join(AQUI, '..', 'canal', 'tiktok-modelo-de-legenda.txt');   // modelo do .txt da pasta tiktok de cada vídeo
 const CANAL = process.env.FASE1_CANAL ? path.resolve(process.env.FASE1_CANAL) : path.join(AQUI, '..', 'canal');       // sons, trilhas e identidade do canal (iguais para todos os vídeos)
 const AUDIO = /\.(mp3|wav|ogg|m4a)$/i;
 const listar = (dir, re) => { try { return fs.readdirSync(dir).filter(f => re.test(f)).sort(); } catch { return []; } };
@@ -534,6 +535,9 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   if (sugerida && PALETAS[sugerida] && !recentes.includes(sugerida)) { paleta = sugerida; motivo = 'sugerida pelo roteiro'; }
   else if (sugerida) motivo += ` (a sugerida "${sugerida}" ${PALETAS[sugerida] ? 'foi usada há pouco' : 'não existe'})`;
   fs.mkdirSync(dest, { recursive: true });
+  // pasta das mídias do TikTok, já com o modelo do .txt (o modelo fica em canal/; o resto o usuário põe à mão)
+  fs.mkdirSync(path.join(dest, 'tiktok'), { recursive: true });
+  if (fs.existsSync(MODELO_TIKTOK)) fs.copyFileSync(MODELO_TIKTOK, path.join(dest, 'tiktok', '_MODELO-de-legenda.txt'));
   for (const c of r.cenas) {
     const dir = path.join(dest, `cena${c.n}`);
     fs.mkdirSync(dir, { recursive: true });

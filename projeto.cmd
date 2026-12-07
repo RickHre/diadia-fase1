@@ -184,7 +184,7 @@ pause
 goto :eof
 
 :arquivar
-echo Vai enviar o video final, os shorts, os avatares e a receita de "%PROJ%" para o acervo privado,
+echo Vai enviar o video final, os shorts, as partes, os avatares, as midias da pasta tiktok e a receita de "%PROJ%" para o acervo privado,
 echo conferir arquivo por arquivo e so entao apagar a pasta do PC.
 set "OK="
 set /p OK=Arquivar e apagar do PC? (S/N): 

@@ -1,0 +1,20 @@
+COMO USAR ESTA PASTA (tiktok) — este arquivo é só um modelo; o programa ignora .txt sem mídia com o mesmo nome.
+Na opção 20: T = partes + o que está aqui; P = só as partes; M = só o que está aqui.
+
+- Vídeo (.mp4)          → 1 post de vídeo.        Ex.: clipe-divulgacao.mp4  + clipe-divulgacao.txt
+- Imagem (.png / .jpg)  → 1 post de foto.         Ex.: cartao-lembrai-vos.png + cartao-lembrai-vos.txt
+- Pasta com imagens     → 1 CARROSSEL.            Ex.: pasta carrossel-licoes\ com 1.png, 2.png, 3.png … + carrossel-licoes.txt
+                                                  (ou um legenda.txt dentro da pasta)
+- Nome começando com "antes-" vai antes das partes; o resto vai depois. A ordem é pelo nome.
+- Vídeo vai como rascunho para o app do TikTok. Foto e carrossel: por enquanto, poste pelo app
+  (a API do TikTok só aceita foto vinda de um endereço de internet verificado); o texto fica em tiktok-legendas.txt.
+
+O .txt de cada mídia (copie as linhas abaixo; o Título é só para foto e carrossel, até 90 caracteres):
+
+Título: 3 lições da mulher de Ló
+Descrição:
+Ela já estava fora de Sodoma e mesmo assim olhou para trás.
+Arraste para ver as 3 lições de Gênesis 19.
+Hashtags: #estudobiblico #biblia #genesis #mulherdelo #dialogodiario
+
+(Se não escrever nenhuma hashtag, entram as do canal sozinhas.)

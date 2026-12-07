@@ -31,6 +31,8 @@ export function listarParaAcervo(base) {
     if (fs.existsSync(path.join(base, c, 'avatar.mp4'))) add(path.join(base, c, 'avatar.mp4'), `avatar-${c}.mp4`);
   }
   if (!cenas.length && fs.existsSync(path.join(base, 'avatar.mp4'))) add(path.join(base, 'avatar.mp4'), 'avatar.mp4');
+  // mídias do TikTok feitas à mão (pasta tiktok): os vídeos vão como arquivo; as imagens e os .txt vão na receita
+  for (const f of mp4s(path.join(base, 'tiktok'))) add(path.join(base, 'tiktok', f), `tiktok-${f}`);
 
   // receita: tudo menos vídeo/áudio e as pastas geradas
   const andar = (dir, rel) => {

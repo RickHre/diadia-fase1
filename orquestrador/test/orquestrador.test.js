@@ -420,11 +420,12 @@ test('acervo: vídeo juntado, shorts, avatares e receita; sem saida/, rascunhos 
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'acv-')), v = path.join(raiz, 'Arca de Noé');
   const criar = (rel) => { fs.mkdirSync(path.dirname(path.join(v, rel)), { recursive: true }); fs.writeFileSync(path.join(v, rel), 'x'); };
   ['renders/arca-completo.mp4', 'renders/arca-completo-rascunho.mp4', 'cena1/avatar.mp4', 'cena1/folha-mestre.json', 'cena1/renders/completo.mp4',
-   'cena1/renders/short-a.mp4', 'cena1/saida/completo/index.html', 'cena2/avatar.mp4', 'cena2/renders/short-a.mp4', 'imagens/cena1/01.jpg', 'roteiro.md'].forEach(criar);
+   'cena1/renders/short-a.mp4', 'cena1/saida/completo/index.html', 'cena2/avatar.mp4', 'cena2/renders/short-a.mp4', 'imagens/cena1/01.jpg', 'roteiro.md',
+   'tiktok/clipe.mp4', 'tiktok/clipe.txt', 'tiktok/carrossel/1.png', 'tiktok/_MODELO-de-legenda.txt'].forEach(criar);
   try {
     const r = listarParaAcervo(v);
-    assert.deepEqual(r.envios.map(e => e.nome), ['arca-completo.mp4', 'short-a.mp4', 'avatar-cena1.mp4', 'cena2-short-a.mp4', 'avatar-cena2.mp4']);
-    assert.deepEqual(r.receita.map(x => x.rel).sort(), ['cena1/folha-mestre.json', 'imagens/cena1/01.jpg', 'roteiro.md']);
+    assert.deepEqual(r.envios.map(e => e.nome), ['arca-completo.mp4', 'short-a.mp4', 'avatar-cena1.mp4', 'cena2-short-a.mp4', 'avatar-cena2.mp4', 'tiktok-clipe.mp4']);
+    assert.deepEqual(r.receita.map(x => x.rel).sort(), ['cena1/folha-mestre.json', 'imagens/cena1/01.jpg', 'roteiro.md', 'tiktok/_MODELO-de-legenda.txt', 'tiktok/carrossel/1.png', 'tiktok/clipe.txt']);
     fs.rmSync(path.join(v, 'renders'), { recursive: true });
     assert.deepEqual(listarParaAcervo(v).envios.map(e => e.nome).filter(n => n.includes('completo')), ['cena1-completo.mp4']);   // sem o juntado, guarda o da cena
     assert.equal(tagDoVideo('Arca de Noé'), 'arca-de-noe');
@@ -661,6 +662,7 @@ test('preparar: base -> projetos/<nome> com cenas, fala, insercao, folha e víde
     const ins = JSON.parse(fs.readFileSync(path.join(d, 'cena2', 'insercao.json'), 'utf8'));
     assert.equal(ins.insercoes[0].prompt_en, 'Fire torch passing between halves');
     assert.equal(JSON.parse(fs.readFileSync(path.join(d, 'cena1', 'folha-mestre.json'), 'utf8')).perfil, 'diadia-v2');
+    assert.deepEqual(fs.readdirSync(path.join(d, 'tiktok')), ['_MODELO-de-legenda.txt'], 'pasta tiktok nova só com o modelo');
     fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE);
     assert.throws(() => preparar(base, 'Meu Vídeo', { log: () => {}, raiz: proj }), /já existe/);
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
