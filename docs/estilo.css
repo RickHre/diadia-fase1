@@ -1,0 +1,8 @@
+body { margin: 0; background: #faf7f0; color: #1f2430; font: 17px/1.6 Georgia, "Times New Roman", serif; }
+main { max-width: 680px; margin: 0 auto; padding: 48px 24px 64px; }
+h1 { font-size: 30px; margin: 0 0 4px; }
+h2 { font-size: 20px; margin: 32px 0 8px; }
+.data { color: #6b6455; margin: 0 0 28px; font-size: 15px; }
+a { color: #8a5a12; }
+code { font-size: 15px; background: #efe9dc; padding: 1px 4px; border-radius: 3px; }
+.rodape { margin-top: 40px; border-top: 1px solid #e2dccd; padding-top: 16px; }
