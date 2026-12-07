@@ -10,7 +10,7 @@ export const VOCAB = {
   posicao: ['centro', 'alto', 'baixo'],
 };
 const TIPOS = {
-  broll:      { trecho: true,  pontualOk: false, obrig: ['asset'], campos: ['asset', 'movimento', 'entrada', 'saida', 'foco', 'inicioNoArquivo'] },
+  broll:      { trecho: true,  pontualOk: false, obrig: ['asset'], campos: ['asset', 'movimento', 'entrada', 'saida', 'foco', 'inicioNoArquivo', 'titulo'] },
   destaque:   { trecho: true,  pontualOk: true,  obrig: ['texto'], campos: ['texto', 'duracao', 'posicao'] },
   referencia: { trecho: true,  pontualOk: true,  obrig: ['ref'],   campos: ['ref', 'texto', 'duracao', 'leitura', 'painel'] },
   camera:     { trecho: true,  pontualOk: false, obrig: ['movimento'], campos: ['movimento'] },
@@ -122,6 +122,7 @@ export function validarFolha(f, { existe = () => true } = {}) {
       chk(ev.entrada, VOCAB.transicao, nome, 'entrada', E);
       chk(ev.saida, VOCAB.transicao, nome, 'saida', E);
       if (ev.foco != null) validarFoco(ev.foco, nome, E);
+      if (ev.titulo != null && ev.titulo !== false && typeof ev.titulo !== 'string') E(`${nome}: "titulo" deve ser um texto (a legenda da imagem) ou false.`);
     }
     if (ev.tipo === 'camera') chk(ev.movimento, VOCAB.camera, nome, 'movimento', E);
     if (ev.tipo === 'destaque') chk(ev.posicao, VOCAB.posicao, nome, 'posicao', E);

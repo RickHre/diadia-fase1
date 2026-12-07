@@ -26,6 +26,8 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
    prefixo `antes-` = antes das partes. Foto/carrossel não vão pela API (exige URL verificada): ficam avisados para postar no app.
    Projeto novo nasce com `tiktok/` só com o modelo (de `canal/tiktok-modelo-de-legenda.txt`); o `arquivar` guarda a pasta
    no acervo (vídeos como `tiktok-<nome>.mp4`, o resto na receita) e apaga junto. Textos de tudo em `<video>/tiktok-legendas.txt`. O modo TikTok Studio foi tirado (o usuário não viu ganho). LEIA-ME seção 10.
+   Carrossel: o roteiro traz "### Carrossel do TikTok" (prompt do Canva + Título/Descrição/Hashtags); o `preparar` cria
+   `tiktok/_prompt-carrossel-canva.txt`, `tiktok/carrossel/` (o usuário baixa as imagens do Canva ali) e `tiktok/carrossel.txt`.
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).
@@ -42,7 +44,8 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 ## Tipos de evento mais usados (perfil diadia-v2)
 `gancho` (texto, centro) · `palavras` (itens com `em`) · `frase` (`linhas` [{texto, em}], `realce`) · `citacao` (de/ate; mostra a fala) ·
 `referencia` (`ref`; `painel: false` = só o selo no canto; ou `em` + `leitura: {de, ate}` = painel com karaokê) ·
-`numero` (`valor`, `rotulo`) · `inscricao` (`texto`, `duracao`) · `encerramento` (`em`) · `broll` (vem do `insercao.json`; ids `br*`).
+`numero` (`valor`, `rotulo`) · `inscricao` (`texto`, `duracao`) · `encerramento` (`em`) · `broll` (vem do `insercao.json`; ids `br*`; `titulo` = legenda na tela, vem do "NN — Título" do roteiro).
+Trilha: a música de `canal/trilhas/TRILHA-ATUAL.txt` (sem ele, a última colocada na pasta).
 
 ## Quando algo der errado
 - Erro de âncora: o `relatorio.txt` mostra "mais parecido: ..."; copie o trecho certo de `fala.txt`.

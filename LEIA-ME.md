@@ -49,6 +49,11 @@ Os prompts vão sempre em inglês: as descrições em português são traduzidas
 
 Estilo e modelo: `"imagens"` no perfil (`modelo`: `zimage` padrão, Z-Image Turbo, US$ 0,005/MP; `schnell` FLUX rápido; `dev` FLUX qualidade; `pro` FLUX pro; `estilo` em inglês). Por vídeo, um `imagens.json` na pasta do vídeo muda o `estilo` e descreve os `personagens` (ex.: `{"personagens": {"Noé": "elderly man, long white beard, beige linen robe"}}`); a descrição do personagem entra no prompt sempre que o nome aparece na inserção, para manter a mesma aparência.
 
+**Legenda na imagem.** Cada imagem mostra na tela o título que o roteiro deu a ela (`**NN — Título da imagem**`): no 16:9 embaixo à
+esquerda (some quando há painel, palavras ou outro texto ao mesmo tempo); nos shorts e partes, no alto, abaixo do selo da Bíblia.
+Para mudar o texto: `"titulo": "..."` na inserção do `cenaN/insercao.json` (ou `"titulo": false` para não mostrar) e rode `broll` + `gerar`.
+Para desligar no canal: `"broll": { "titulo": false }` no perfil.
+
 Linha de comando: `node orquestrador/cli.js imagens <cena> [--sim] [--opcoes N] [--modelo zimage|schnell|dev|pro]` (sem `--sim` só mostra o plano).
 
 ## 6. Acervo: tirar do PC o vídeo concluído
@@ -58,7 +63,7 @@ o vídeo final (ou o completo de cada cena, se não juntou), os shorts, as parte
 e `receita-<video>.zip` (folhas, insercao, transcrições, imagens, roteiro e o resto da pasta `tiktok`: imagens, carrosséis e .txt).
 `saida/` e os completos de cada cena não vão (recriáveis). Só depois de conferir no GitHub cada arquivo, com o mesmo tamanho, a pasta é apagada do PC (com a pasta `tiktok` junto).
 O modelo do .txt das mídias não se perde: ele fica em `canal/tiktok-modelo-de-legenda.txt`, e todo vídeo novo (opção `12`/`0`) já nasce
-com a pasta `tiktok` vazia, só com `_MODELO-de-legenda.txt`.
+com a pasta `tiktok` só com `_MODELO-de-legenda.txt` (e, se o roteiro tiver a seção "Carrossel do TikTok", com o carrossel já encaminhado, veja a seção 10).
 Para trazer de volta: `gh release download <video> -R <usuário>/diadia-acervo -D projetos/<video>`. Linha de comando: `node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]`.
 
 ## 7. Paletas (cada vídeo com a sua)
@@ -178,6 +183,10 @@ Os shorts são do YouTube e não vão. Para mandar os shorts também, use `--com
 - uma imagem (`.jpg`, `.png`, `.webp`) = 1 post de foto (ex.: `cartao-lembrai-vos.png`);
 - uma subpasta com imagens = 1 **carrossel** (as imagens na ordem do nome: `1.jpg`, `2.jpg`, … até 35).
 
+**Carrossel pelo roteiro.** O roteirista escreve a seção "### Carrossel do TikTok" (prompt para o Canva + Título, Descrição e Hashtags).
+No `preparar`, o programa cria em `tiktok/`: `_prompt-carrossel-canva.txt` (cole no Canva), a pasta `carrossel/` (baixe nela as imagens
+01, 02, … do Canva) e `carrossel.txt` (o texto do post, já no formato abaixo). Se não fizer o carrossel, apague a pasta vazia.
+
 **Foto e carrossel, por enquanto, você posta pelo app.** A API do TikTok só aceita foto vinda de um endereço de internet verificado
 pelo dono do app (não aceita o arquivo do computador). O programa avisa e deixa o texto pronto no `tiktok-legendas.txt`.
 
@@ -242,7 +251,7 @@ Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--s
 ## Folha Mestre v0.1 (resumo)
 | Tipo | Âncora | Campos |
 |---|---|---|
-| `broll` | `de` + `ate` | `asset`, `movimento` (`nenhum`, `zoom_in_lento`, `zoom_out_lento`, `pan_esquerda`, `pan_direita`), `entrada`/`saida` (`corte`, `fade`), `foco` [x, y] |
+| `broll` | `de` + `ate` | `asset`, `movimento` (`nenhum`, `zoom_in_lento`, `zoom_out_lento`, `pan_esquerda`, `pan_direita`), `entrada`/`saida` (`corte`, `fade`), `foco` [x, y], `titulo` (legenda na tela; `false` = sem) |
 | `referencia` | `em` + `leitura: { de, ate }` (recomendado) · ou `de` + `ate` · ou `em` | `ref` ("Gn 24:12-14"), `texto` (opcional). Com `leitura`: a Bíblia abre no centro no `em`, vai para o canto superior esquerdo e fica até o fim da leitura; o painel sobe na leitura com o texto em karaokê (`texto` vira o título) |
 | `destaque` | `de` + `ate` ou `em` | `texto` — painel com o texto e barra de destaque |
 | `camera` | `de` + `ate` | `movimento` (`aproximar`, `afastar`, `deriva`) |

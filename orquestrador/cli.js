@@ -204,6 +204,19 @@ export function gerar(projeto, { log = console.log } = {}) {
   return { ok: true, plano: r.plano };
 }
 
+// Trilha do canal: a música escrita em canal/trilhas/TRILHA-ATUAL.txt (é só trocar o nome lá para mudar a dos próximos vídeos);
+// sem esse arquivo (ou com um nome que não existe), a música colocada por último na pasta.
+export const ARQ_TRILHA_ATUAL = 'TRILHA-ATUAL.txt';
+export function trilhaMaisNova(pasta) {
+  const musicas = listar(pasta, AUDIO);
+  let escolhida = '';
+  try { escolhida = fs.readFileSync(path.join(pasta, ARQ_TRILHA_ATUAL), 'utf8').split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('#')) ?? ''; } catch { /* sem o arquivo */ }
+  const achada = escolhida && musicas.find(f => f === escolhida || f.replace(/\.[^.]+$/, '') === escolhida.replace(/\.[^.]+$/, ''));
+  if (achada) return path.join(pasta, achada);
+  const quando = (f) => { const st = fs.statSync(f); return Math.max(st.birthtimeMs || 0, st.mtimeMs); };
+  return musicas.map(f => path.join(pasta, f)).sort((a, b) => quando(b) - quando(a) || a.localeCompare(b))[0] ?? null;
+}
+
 // Sons, trilha e marca do canal: escolhe os arquivos (variações em rodízio), copia para assets/ da saída e mede a duração.
 function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
   const duracoes = new Map(), dur = (f) => { if (!duracoes.has(f)) duracoes.set(f, duracaoPorFfprobe(f)); return duracoes.get(f); };
@@ -220,7 +233,7 @@ function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
   }
   if (s.trilha) {
     const pastaT = path.join(CANAL, perfil.trilha?.pasta ?? 'trilhas');
-    const origem = s.trilha.arquivo ? path.join(base, s.trilha.arquivo) : (listar(pastaT, AUDIO)[0] && path.join(pastaT, listar(pastaT, AUDIO)[0]));
+    const origem = s.trilha.arquivo ? path.join(base, s.trilha.arquivo) : trilhaMaisNova(pastaT);
     const d = origem && fs.existsSync(origem) ? dur(origem) : null;
     if (!origem || !d) avisos.push(`Saída ${s.id}: sem trilha (coloque uma música em canal/trilhas ou use "trilha": { "arquivo": ... } na folha).`);
     else {
@@ -538,6 +551,14 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   // pasta das mídias do TikTok, já com o modelo do .txt (o modelo fica em canal/; o resto o usuário põe à mão)
   fs.mkdirSync(path.join(dest, 'tiktok'), { recursive: true });
   if (fs.existsSync(MODELO_TIKTOK)) fs.copyFileSync(MODELO_TIKTOK, path.join(dest, 'tiktok', '_MODELO-de-legenda.txt'));
+  // carrossel do roteiro: o prompt para o Canva e o texto do post; as imagens do Canva vão em tiktok/carrossel/
+  const carr = tt.lerCarrossel(texto);
+  if (carr) {
+    fs.mkdirSync(path.join(dest, 'tiktok', tt.PASTA_CARROSSEL), { recursive: true });
+    if (carr.prompt) fs.writeFileSync(path.join(dest, 'tiktok', '_prompt-carrossel-canva.txt'),
+      `Cole no Canva o texto abaixo. Baixe as imagens (01, 02, 03...) dentro da pasta tiktok\\${tt.PASTA_CARROSSEL}.\n\n${carr.prompt}\n`, 'utf8');
+    if (carr.titulo || carr.descricao) fs.writeFileSync(path.join(dest, 'tiktok', `${tt.PASTA_CARROSSEL}.txt`), tt.textoDoCarrossel(carr), 'utf8');
+  }
   for (const c of r.cenas) {
     const dir = path.join(dest, `cena${c.n}`);
     fs.mkdirSync(dir, { recursive: true });

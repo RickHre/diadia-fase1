@@ -23,7 +23,7 @@ FORMATO DO SCRIPT
 ---
 
 ### CENA 1 — Título da cena
-**NN — Título Da Imagem**
+**NN — Título da imagem**
 **Onde inserir:** Em `trecho copiado da fala`
 **Descrição:** (em português, 1 linha)
 
@@ -46,6 +46,9 @@ REGRAS PARA AS IMAGENS
   nunca em trechos de aplicação abstrata. Mínimo de 8 s entre duas imagens.
 - "Onde inserir": copie da fala, palavra por palavra, o trecho onde a imagem deve COMEÇAR (8–15 palavras).
   A imagem entra no início desse trecho e fica no máximo 6 s. Nada de resumir ou parafrasear.
+- O "Título da imagem" aparece NA TELA, como legenda, enquanto a imagem está no vídeo. Escreva como legenda de
+  documentário: frase curta de até 6 palavras (cerca de 35 letras) que diga quem e o quê ("Ló puxado pela mão dos anjos",
+  "A mulher olha para trás"); maiúscula só no começo e nos nomes próprios; sem ponto final, sem aspas, sem referência bíblica.
 - Prompt sempre com esta estrutura:
   Cinematic biblical photorealistic image, 1:1 square, [luz], realistic, no text, no watermark — [cena],
   centered composition, generous margins, all important elements inside central safe zone
@@ -97,6 +100,25 @@ e um convite para comentar e se inscrever; sem links, sem "<" ou ">"; até 1.500
 **Títulos dos shorts:**
 - nome-curto: Título do short (o MESMO nome-curto da lista de Shorts acima; até 70 caracteres, que dê vontade de assistir)
 
+E, depois da Publicação, o carrossel do TikTok (eu monto no Canva), EXATAMENTE neste formato:
+### Carrossel do TikTok
+**Prompt para o Canva:**
+```
+(um prompt pronto para colar no Canva, em português: "Crie um carrossel para TikTok, 1080x1350, 7 slides, estilo
+cinematográfico bíblico, [fundo e clima do vídeo], fonte bold branca, texto pequeno embaixo "Estudo Bíblico | Livro N"
+em todos os slides. Nomeie cada imagem gerada conforme a ordem: 01, 02, 03, 04, 05, 06, 07."
+e depois uma linha por slide: Slide 01 - imagem 01: "texto grande" / "texto menor", imagem de [cena].
+Slide 01 = título forte (gancho) + subtítulo com a pergunta do vídeo e a referência;
+slides 02 a 06 = os pontos principais do estudo, na ordem do vídeo (uma ideia por slide; frase grande de até 8 palavras
+e frase menor de até 15, com a referência bíblica quando houver);
+slide 07 = fechamento com Jesus + "Diálogo Diário | Livro N" + uma pergunta para comentar.
+As imagens descritas seguem as mesmas cenas e personagens do vídeo.)
+```
+**Título:** (até 90 caracteres; ex.: 3 lições da mulher de Ló)
+**Descrição:**
+(2 a 3 linhas curtas para o post: o gancho e "Arraste para ver..."; sem hashtags aqui)
+**Hashtags:** (4 a 6 hashtags sem acento, incluindo #estudobiblico #biblia #dialogodiario)
+
 Exemplo:
 **Gancho na tela:** E quando a promessa demora?
 **Paleta:** caramelo
@@ -120,3 +142,19 @@ Deixe nos comentários: qual promessa você ainda está esperando?
 **Hashtags:** #genesis #abraao #promessa
 **Títulos dos shorts:**
 - sinceridade: Deus aguenta a sua honestidade?
+
+### Carrossel do TikTok
+**Prompt para o Canva:**
+```
+Crie um carrossel para TikTok, 1080x1350, 7 slides, estilo cinematográfico bíblico, céu noturno estrelado azul e dourado, deserto ao fundo, fonte bold branca, texto pequeno embaixo "Estudo Bíblico | Gênesis 15" em todos os slides. Nomeie cada imagem gerada conforme a ordem: 01, 02, 03, 04, 05, 06, 07.
+
+Slide 01 - imagem 01: Título gigante "QUANDO A PROMESSA DEMORA", subtítulo "O que Deus fez com Abrão? | Gênesis 15", imagem de homem idoso olhando um céu cheio de estrelas.
+Slide 02 - imagem 02: "Abrão tinha a promessa." / "Mas os anos passavam e o filho não vinha.", imagem de tenda no deserto ao entardecer.
+(... slides 03 a 06 ...)
+Slide 07 - imagem 07: "Jesus cumpre o que promete." / "Diálogo Diário | Gênesis 15 - Comenta: qual promessa você ainda espera?", imagem de caminho iluminado pelo amanhecer.
+```
+**Título:** 3 lições de Abrão para quem espera
+**Descrição:**
+Deus mandou Abrão contar as estrelas.
+Arraste para ver o que fazer quando a promessa demora.
+**Hashtags:** #estudobiblico #biblia #genesis #abraao #dialogodiario

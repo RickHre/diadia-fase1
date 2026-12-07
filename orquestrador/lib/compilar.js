@@ -48,7 +48,11 @@ export function compilarSaida(s, perfil) {
       ? `<video id="${b.id}-m" src="${src}" data-start="${b.inicio}" data-duration="${d}" data-media-start="${n(b.inicioNoArquivo)}" muted playsinline style="${pos}"></video>`
       : `<img id="${b.id}-m" src="${src}" alt="" style="${pos}">`;
     const nasce = b.entrada === 'fade' ? ' style="opacity:0"' : '';
-    html.push(`<div id="${b.id}" class="clip broll" data-start="${b.inicio}" data-duration="${d}" data-track-index="1"${nasce}><div id="${b.id}-z" class="z" data-layout-allow-overflow style="transform-origin:${fx}% ${fy}%">${midia}</div></div>`);
+    // legenda com o título da imagem (vem do roteiro): entra logo depois da imagem e sai junto com ela
+    const comTitulo = b.titulo && b.fim - b.inicio >= 2;
+    const leg = comTitulo ? `<div id="${b.id}-t" class="br-leg" style="opacity:0"><span class="br-barra"></span><span>${esc(b.titulo)}</span></div>` : '';
+    html.push(`<div id="${b.id}" class="clip broll" data-start="${b.inicio}" data-duration="${d}" data-track-index="1"${nasce}><div id="${b.id}-z" class="z" data-layout-allow-overflow style="transform-origin:${fx}% ${fy}%">${midia}</div>${leg}</div>`);
+    if (comTitulo) tw.push(`tl.fromTo('#${b.id}-t', { opacity: 0, y: ${vertical ? -14 : 14} }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, ${n(b.inicio + 0.35)});`);
     const z = M.zoom, p = M.pan, f = Math.min(D.fade, d / 3);
     if (b.movimento === 'zoom_in_lento') tw.push(`tl.fromTo('#${b.id}-z', { scale: 1 }, { scale: ${1 + z}, duration: ${d}, ease: 'none' }, ${b.inicio});`);
     if (b.movimento === 'zoom_out_lento') tw.push(`tl.fromTo('#${b.id}-z', { scale: ${1 + z} }, { scale: 1, duration: ${d}, ease: 'none' }, ${b.inicio});`);
@@ -155,6 +159,10 @@ html,body{margin:0;padding:0;background:#000}
 .broll{z-index:10;overflow:hidden;background:#000}
 .broll .z{position:absolute;inset:0}
 .broll img,.broll video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.br-leg{position:absolute;display:flex;align-items:center;gap:${Math.round(H * (vertical ? 0.009 : 0.016))}px;box-sizing:border-box;font-family:'${perfil.fonteDestaque?.familia ?? perfil.fonte.familia}',Georgia,serif;font-weight:600;color:${C.texto};line-height:1.15;text-shadow:0 2px 10px rgba(0,0,0,.9),0 0 3px rgba(0,0,0,.8);${vertical
+  ? `left:6%;right:6%;top:${Math.round(H * 0.165)}px;justify-content:center;text-align:center;font-size:${Math.round(W * 0.044)}px;padding:${Math.round(H * 0.008)}px ${Math.round(W * 0.04)}px;background:radial-gradient(ellipse at center, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 72%)`
+  : `left:${Math.round(W * 0.045)}px;bottom:${Math.round(H * 0.075)}px;max-width:60%;font-size:${Math.round(H * 0.037)}px;padding:${Math.round(H * 0.013)}px ${Math.round(W * 0.03)}px ${Math.round(H * 0.013)}px ${Math.round(W * 0.012)}px;background:linear-gradient(90deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.35) 65%, rgba(0,0,0,0) 100%)`}}
+.br-barra{flex:none;width:${Math.max(4, Math.round(H * (vertical ? 0.003 : 0.005)))}px;height:1.15em;background:${C.acento};border-radius:99px}
 .leg{z-index:20;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;padding:0 7% ${Math.round(F.legendaBase * H)}px}
 .leg .linha{display:flex;flex-wrap:wrap;justify-content:center;column-gap:.4em;row-gap:.12em;font-weight:800;font-size:${F.legendaFonte}px;line-height:1.15;text-align:center;text-shadow:0 3px 10px rgba(0,0,0,.95),0 0 4px #000,0 0 18px rgba(0,0,0,.7)}
 .w{display:inline-block;color:${C.texto};opacity:${K.opacidadeFutura};transform-origin:50% 80%}

@@ -665,6 +665,14 @@ test('preparar: base -> projetos/<nome> com cenas, fala, insercao, folha e víde
     assert.deepEqual(fs.readdirSync(path.join(d, 'tiktok')), ['_MODELO-de-legenda.txt'], 'pasta tiktok nova só com o modelo');
     fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE);
     assert.throws(() => preparar(base, 'Meu Vídeo', { log: () => {}, raiz: proj }), /já existe/);
+    // com a seção do carrossel no roteiro: prompt do Canva + texto do post (casa com a pasta tiktok/carrossel)
+    fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE + '\n### Carrossel do TikTok\n**Prompt para o Canva:**\n```\nCrie um carrossel.\nSlide 01 - imagem 01: "X"\n```\n**Título:** 3 lições\n**Descrição:**\nArraste.\n**Hashtags:** #biblia\n');
+    fs.writeFileSync(path.join(base, 'Cena 1.mp4'), 'v');
+    preparar(base, 'Outro', { log: () => {}, raiz: proj });
+    const tk = path.join(proj, 'outro', 'tiktok');
+    assert.deepEqual(fs.readdirSync(tk).sort(), ['_MODELO-de-legenda.txt', '_prompt-carrossel-canva.txt', 'carrossel', 'carrossel.txt']);
+    assert.match(fs.readFileSync(path.join(tk, '_prompt-carrossel-canva.txt'), 'utf8'), /tiktok\\carrossel\.\n\nCrie um carrossel\.\nSlide 01/);
+    assert.equal(fs.readFileSync(path.join(tk, 'carrossel.txt'), 'utf8'), 'Título: 3 lições\nDescrição:\nArraste.\nHashtags: #biblia\n');
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
 
@@ -886,4 +894,56 @@ test('plano: o short não pega a fala vizinha e a parte do TikTok não tem inscr
   const sh = plano.saidas.find(x => x.id === 'short-a'), muita = ws.find(w => w.text === 'Muita');
   assert.ok(sh.origem.fim < muita.start, 'termina antes de "Muita"');
   assert.ok(!plano.saidas.find(x => x.id === 'parte-1').elementos.some(e => e.tipo === 'inscricao'), 'parte sem inscrição');
+});
+
+test('imagens: legenda com o título do roteiro; some no 16:9 quando as palavras estão na tela', async () => {
+  const { tituloDaImagem } = await import('../lib/insercoes.js');
+  assert.equal(tituloDaImagem({ nome_sugestivo: ' Ló  puxado pela mão ' }), 'Ló puxado pela mão');
+  assert.equal(tituloDaImagem({ titulo: 'Outro', nome_sugestivo: 'X' }), 'Outro');
+  assert.equal(tituloDaImagem({ titulo: false, nome_sugestivo: 'X' }), false);
+  const w = 'no começo Abrão viu as estrelas e depois Deus passou sozinho entre os pedaços e foi a casa as amigas e as filhas'.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.9 }));
+  const ins = { insercoes: [{ nome_arquivo: '01-estrelas.jpg', nome_sugestivo: 'Abrão olha as estrelas', onde: 'Abrão viu as estrelas', duracao: 4 },
+    { nome_arquivo: '02-pedacos.jpg', nome_sugestivo: 'A aliança', onde: 'foi a casa as amigas', duracao: 4 }] };
+  const r = importarInsercoes({ eventos: [] }, ins, w, [{ nome: '01-estrelas.jpg', rel: '01-estrelas.jpg' }, { nome: '02-pedacos.jpg', rel: '02-pedacos.jpg' }]);
+  assert.deepEqual(r.folha.eventos.map(e => e.titulo), ['Abrão olha as estrelas', 'A aliança']);
+  const pv2 = ler('../perfis/diadia-v2.json');
+  const f = { folhaMestre: '0.1', perfil: 'diadia-v2', fonte: { video: 'avatar.mp4', transcricao: 't.json' }, assets: r.folha.assets,
+    saidas: [{ id: 'completo', formato: '16:9' }, { id: 'short-a', formato: '9:16' }],
+    eventos: [...r.folha.eventos, { id: 'p1', tipo: 'palavras', de: 'a casa', ate: 'as filhas', itens: [{ texto: 'A casa', em: 'a casa' }, { texto: 'As amigas', em: 'as amigas' }, { texto: 'As filhas', em: 'as filhas' }] }] };
+  const { plano, erros } = montarPlano(f, w, pv2, { duracaoVideo: w.at(-1).end + 0.5 });
+  assert.deepEqual(erros, []);
+  const h = plano.saidas.find(s => s.id === 'completo'), v = plano.saidas.find(s => s.id === 'short-a');
+  assert.deepEqual(h.broll.map(b => b.titulo), ['Abrão olha as estrelas', null], 'no 16:9 a 2ª some (palavras embaixo ao mesmo tempo)');
+  assert.deepEqual(v.broll.map(b => b.titulo), ['Abrão olha as estrelas', 'A aliança'], 'no 9:16 a legenda fica no alto');
+  const html = compilarSaida(h, pv2).html ?? compilarSaida(h, pv2);
+  assert.match(String(html), /class="br-leg"[^>]*>.*Abrão olha as estrelas/);
+});
+
+test('roteiro: seção do carrossel do TikTok (prompt do Canva e texto do post)', async () => {
+  const { lerCarrossel, textoDoCarrossel, lerTextoDaMidia } = await import('../lib/tiktok.js');
+  const t = '### Publicação\n**Tags:** a, b\n\n### Carrossel do TikTok\n**Prompt para o Canva:**\n```\nCrie um carrossel para TikTok, 1080x1350, 7 slides.\nSlide 01 - imagem 01: Título "NÃO OLHE"\n```\n**Título:** 3 lições da mulher de Ló\n**Descrição:**\nEla já estava fora.\nArraste para ver.\n**Hashtags:** #biblia #genesis\n';
+  const c = lerCarrossel(t);
+  assert.equal(c.prompt, 'Crie um carrossel para TikTok, 1080x1350, 7 slides.\nSlide 01 - imagem 01: Título "NÃO OLHE"');
+  assert.equal(c.titulo, '3 lições da mulher de Ló');
+  assert.equal(c.descricao, 'Ela já estava fora.\nArraste para ver.');
+  const x = lerTextoDaMidia(textoDoCarrossel(c));
+  assert.deepEqual(x, { titulo: '3 lições da mulher de Ló', descricao: 'Ela já estava fora.\nArraste para ver.', hashtags: '#biblia #genesis' });
+  assert.equal(lerCarrossel('### Publicação\n**Tags:** a'), null);
+});
+
+test('trilha: a de TRILHA-ATUAL.txt; sem ele, a colocada por último em canal/trilhas', async () => {
+  const { trilhaMaisNova } = await import('../cli.js');
+  const os = await import('node:os'), path = await import('node:path');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'trilhas-'));
+  try {
+    fs.writeFileSync(path.join(d, '00-antiga.mp3'), 'a'); fs.utimesSync(path.join(d, '00-antiga.mp3'), new Date(2020, 0, 1), new Date(2020, 0, 1));
+    await new Promise(ok => setTimeout(ok, 60));                       // a nova chega depois na pasta
+    fs.writeFileSync(path.join(d, 'nova-piano.mp3'), 'b'); fs.writeFileSync(path.join(d, 'leia.txt'), 'c');
+    assert.equal(path.basename(trilhaMaisNova(d)), 'nova-piano.mp3');
+    fs.writeFileSync(path.join(d, 'TRILHA-ATUAL.txt'), '# comentário\n00-antiga\n');             // escolhida pelo nome (com ou sem extensão)
+    assert.equal(path.basename(trilhaMaisNova(d)), '00-antiga.mp3');
+    fs.writeFileSync(path.join(d, 'TRILHA-ATUAL.txt'), 'nao-existe.mp3\n');                      // nome errado: volta para a mais nova
+    assert.equal(path.basename(trilhaMaisNova(d)), 'nova-piano.mp3');
+    assert.equal(trilhaMaisNova(path.join(d, 'nada')), null);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

@@ -40,6 +40,13 @@ export function trechoPelaFrase(words, onde, max = DURACAO_MAX) {
   return null;
 }
 
+// Legenda da imagem na tela: "titulo" do insercao.json (false = sem legenda) ou o título que o roteiro deu à imagem.
+export function tituloDaImagem(x) {
+  if (x.titulo === false) return false;
+  const t = String(x.titulo ?? x.nome_sugestivo ?? '').replace(/\s+/g, ' ').trim();
+  return t || null;
+}
+
 const frase = (words, a, b) => words.slice(a, b + 1).map(w => w.text).join(' ');
 
 // "de": a menor frase (mín. 3 palavras) começando em i que só aparece uma vez na transcrição.
@@ -88,7 +95,8 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
     const chave = PREFIXO_ASSET + String(x.nome_arquivo).replace(/\.[^.]+$/, '').replace(/^\d+[-_ ]*/, '').slice(0, 40);
     assets[chave] = { arquivo: arq.rel };
     eventos.push({ id: '', tipo: 'broll', de, ate: ancoraAte(words, t.i, t.j), asset: chave, inicio: words[t.i].start, fim: words[t.j].end, texto: x.texto,
-      ...(Array.isArray(x.foco) ? { foco: x.foco } : {}), ...(x.movimento ? { movimento: x.movimento } : {}) });   // ajuste por imagem
+      ...(Array.isArray(x.foco) ? { foco: x.foco } : {}), ...(x.movimento ? { movimento: x.movimento } : {}),   // ajuste por imagem
+      ...(tituloDaImagem(x) != null ? { titulo: tituloDaImagem(x) } : {}) });
   });
   // Dois b-rolls não podem se sobrepor: corta o anterior onde o próximo começa. Colados = corte seco entre eles (sem piscar o avatar).
   const final = [];

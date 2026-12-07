@@ -302,6 +302,29 @@ export function lerTextoDaMidia(txt) {
   return { titulo: c.titulo?.split('\n')[0].trim() || null, descricao: c.descricao ?? '', hashtags: separarHashtags(c.hashtags ?? '').join(' ') };
 }
 
+// Seção "### Carrossel do TikTok" do roteiro: o prompt para o Canva (bloco ```) e o texto do post (Título/Descrição/Hashtags).
+export const PASTA_CARROSSEL = 'carrossel';
+export function lerCarrossel(textoRoteiro) {
+  const t = String(textoRoteiro ?? '').replace(/\r\n/g, '\n');
+  const ini = t.search(/^#{2,4}\s*Carrossel\b/im);
+  if (ini < 0) return null;
+  const resto = t.slice(ini).replace(/^.*\n?/, '');
+  const fim = resto.search(/^#{1,4}\s/m);
+  const bloco = fim >= 0 ? resto.slice(0, fim) : resto;
+  const prompt = /```[a-z]*\n([\s\S]*?)```/i.exec(bloco)?.[1]?.trim() ?? null;
+  const semPrompt = bloco.replace(/```[\s\S]*?```/g, '').replace(/^\*\*Prompt[^*]*\*\*.*$/gim, '');
+  const campo = (re) => re.exec(semPrompt)?.[1]?.trim() || null;
+  const titulo = campo(/^\*\*T[íi]tulo:\*\*[ \t]*(.+)$/im);
+  const descricao = campo(/^\*\*Descri[çc][ãa]o:\*\*[ \t]*([\s\S]*?)(?=^\*\*[^*\n]+:\*\*|(?![\s\S]))/im);
+  const hashtags = campo(/^\*\*Hashtags:\*\*[ \t]*(.+)$/im);
+  if (!prompt && !titulo && !descricao) return null;
+  return { prompt, titulo, descricao, hashtags };
+}
+// Texto do .txt do carrossel, no formato que o envio lê.
+export function textoDoCarrossel(c) {
+  return [c.titulo && `Título: ${c.titulo}`, c.descricao && `Descrição:\n${c.descricao}`, c.hashtags && `Hashtags: ${c.hashtags}`].filter(Boolean).join('\n') + '\n';
+}
+
 export function midiasParaTiktok(base, { historia, tags = '', rodape = '' } = {}) {
   const dir = path.join(base, PASTA_MIDIAS), avisos = [], itens = [];
   const ler = (arq) => { try { return fs.readFileSync(arq, 'utf8').trim(); } catch { return ''; } };

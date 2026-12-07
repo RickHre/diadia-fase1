@@ -168,7 +168,10 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
         const a = assets[e.asset];
         return { id: e.id, inicio: e.inicio, fim: e.fim, arquivo: a.arquivo, midia: tipoDoArquivo(a.arquivo),
           foco: e.foco ?? a.foco ?? [0.5, 0.4], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
-          inicioNoArquivo: e.inicioNoArquivo ?? 0 };
+          inicioNoArquivo: e.inicioNoArquivo ?? 0,
+          // legenda da imagem: no 16:9 fica embaixo à esquerda; some se houver painel ou outro texto na tela ao mesmo tempo
+          titulo: perfil.broll?.titulo === false || typeof e.titulo !== 'string' || !e.titulo.trim()
+            || (!vertical && [...paineis.filter(p => !p.soSelo), ...elementos.filter(x => x.tipo !== 'encerramento')].some(x => x.inicio < e.fim && e.inicio < (x.fim ?? x.inicio))) ? null : e.titulo.trim() };
       }),
       paineis, elementos, camera, cameraAuto, deslocar, transicao,
       deriva: perfil.movimento?.derivaContinua ?? 0,
