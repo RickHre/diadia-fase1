@@ -7,7 +7,8 @@ import { lerPublicacao, lerRegistro, gravarRegistro } from './youtube.js';
 //  - o programa manda o vídeo; o TikTok avisa no celular e a pessoa termina a postagem no app (legenda, capa, público);
 //  - esse modo não precisa da auditoria do TikTok (a postagem direta precisa, e sem ela só posta como "só eu");
 //  - a API não aceita legenda no rascunho: as legendas ficam em <video>/tiktok-legendas.txt (e aparecem na tela);
-//  - ordem: as partes (parte-1 … parte-T) primeiro, uma de cada vez, esperando o TikTok receber; depois, se pedido, os shorts;
+//  - o que vai: as partes (parte-1 … parte-T) e as mídias da pasta <video>/tiktok (clipe, cartão, carrossel), ou só um dos dois;
+//  - ordem: mídias "antes-", partes, o resto das mídias; uma de cada vez, esperando o TikTok receber (shorts só se pedido);
 //  - o TikTok aceita no máximo 5 rascunhos esperando em 24 h: ao bater o limite, para sem erro e o resto vai na próxima vez;
 //  - registro em <video>/tiktok.json: o que já foi não vai de novo.
 // Configuração no .env: TT_CLIENT_KEY, TT_CLIENT_SECRET, TT_REFRESH_TOKEN (criado pelo "tiktok-login"; o TikTok troca
@@ -19,7 +20,6 @@ const API = 'https://open.tiktokapis.com/v2';
 export const PORTA_PADRAO = 3455;
 export const CAMINHO_RETORNO = '/callback/';
 export const HASHTAGS_PADRAO = '#estudobiblico #biblia #fe #jesus #dialogodiario';
-export const HORAS_PADRAO = '09:00,12:00,15:00,18:00,21:00';
 export const MAX_PENDENTES = 5;                    // rascunhos esperando no app, por 24 h (regra do TikTok)
 const MB = 1000 * 1000;
 export const PEDACO = 10 * MB;                     // pedaços de 10 MB (o TikTok aceita de 5 a 64 MB; o último leva a sobra)
@@ -43,8 +43,6 @@ export function lerConfigTiktok(textoEnv, env = process.env) {
     hashtags: separarHashtags(v('TT_HASHTAGS', HASHTAGS_PADRAO)),
     rodape: v('TT_RODAPE').replace(/\\n/g, '\n'),
     porta: Number.isInteger(porta) && porta > 0 && porta < 65536 ? porta : PORTA_PADRAO,
-    // horários sugeridos para agendar no TikTok Studio (um vídeo por horário, na ordem; continua no dia seguinte)
-    horas: v('TT_HORAS', HORAS_PADRAO).split(/[,;\s]+/).filter(Boolean),
   };
 }
 
@@ -115,14 +113,6 @@ export function montarEnviosTiktok({ video, arquivos, textoRoteiro = '', config,
     }
   }
   return { envios, avisos, historia };
-}
-
-// Texto do tiktok-legendas.txt (na ordem de postar).
-export function textoDasLegendas(envios, registro = {}) {
-  return envios.map((e, k) => {
-    const r = registro.enviados?.[e.chave];
-    return `===== ${k + 1}. ${e.chave}${r ? ` (enviado ${new Date(r.enviadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''} =====\n${e.legenda}\n`;
-  }).join('\n');
 }
 
 // ---------------- Erros ----------------
@@ -282,86 +272,128 @@ export async function esperarProcessar(publishId, { token, fetch: f = globalThis
   return 'PROCESSANDO';
 }
 
-// ---------------- TikTok Studio (no computador, sem API) ----------------
-// O jeito mais prático de postar e AGENDAR: o próprio TikTok Studio (tiktok.com/tiktokstudio/upload).
-// O programa só prepara: uma pasta <video>/para-tiktok com os vídeos na ordem de postar ("1 - parte-1.mp4" …),
-// as legendas e os horários sugeridos em tiktok-legendas.txt, e (no cli) copia cada legenda quando a pessoa pede.
+// ---------------- Mídias (pasta <video>/tiktok) ----------------
+// O que você puser em <video>/tiktok vai junto com as partes:
+//   - um vídeo (.mp4/.mov/.webm) = 1 post de vídeo (ex.: clipe de divulgação do estudo);
+//   - uma imagem (.jpg/.jpeg/.png/.webp) = 1 post de foto (ex.: um cartão);
+//   - uma subpasta com imagens = 1 CARROSSEL (as imagens na ordem do nome; o TikTok aceita até 35).
+// Texto: um .txt com o mesmo nome (clipe.mp4 → clipe.txt; pasta carrossel → carrossel.txt ou legenda.txt dentro dela),
+// no formato "Título: …" (opcional; post de foto/carrossel tem campo de título, até 90 caracteres), "Descrição:" e "Hashtags:"
+// (ou só o texto, sem rótulos). Sem nenhuma # no texto, as hashtags do canal entram no fim. Sem .txt: nome da história + hashtags.
+// Ordem: pelo nome; o que começa com "antes-" vai ANTES das partes, o resto depois.
+export const PASTA_MIDIAS = 'tiktok';
+const VIDEO = /\.(mp4|mov|webm)$/i, IMAGEM = /\.(jpe?g|png|webp)$/i;
+export const MAX_FOTOS = 35;
+export const MAX_TITULO = 90;
+const porNome = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
 
-export const URL_STUDIO = 'https://www.tiktok.com/tiktokstudio/upload';
-export const DIAS_MAX_AGENDAR = 10;               // o Studio agenda de 15 min até ~10 dias à frente
-
-const horaMin = (s) => { const m = /^(\d{1,2})(?::|h)?(\d{2})?$/.exec(String(s).trim()); if (!m || +m[1] > 23 || +(m[2] ?? 0) > 59) throw new Error(`Horário inválido em TT_HORAS: "${s}" (use 18:00).`); return [+m[1], +(m[2] ?? 0)]; };
-
-// n horários a partir do "dia", um por horário de "horas" (em ordem), pulando os que já passaram ou faltam menos de 15 min.
-export function sugerirHorarios(n, { dia, horas, agora = new Date() }) {
-  const slots = [...horas].map(horaMin).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  if (!slots.length) throw new Error('TT_HORAS está vazio.');
-  const minimo = agora.getTime() + 15 * 60 * 1000, out = [];
-  for (let d = 0; out.length < n && d < 400; d++)
-    for (const [h, m] of slots) {
-      const t = new Date(dia.getFullYear(), dia.getMonth(), dia.getDate() + d, h, m, 0, 0);
-      if (t.getTime() > minimo && out.length < n) out.push(t);
-    }
-  return out;
-}
-
-const dataHora = (t) => t.toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-
-// Liga (hard link: não ocupa espaço a mais) ou copia o arquivo para a pasta.
-function ligar(origem, destino) {
-  try { fs.rmSync(destino, { force: true }); fs.linkSync(origem, destino); } catch { fs.copyFileSync(origem, destino); }
-}
-
-// Prepara a pasta para o Studio. Devolve { pasta, itens: [{ n, chave, tipo, arquivo, legenda, quando }], avisos, legendas }.
-export function prepararParaStudio(base, { config, comShorts = false, soShorts = false, textoRoteiro = '', dia = null, agora = new Date() } = {}) {
-  const video = path.basename(base);
-  const arqs = arquivosParaTiktok(base);
-  const m = montarEnviosTiktok({ video, arquivos: arqs, textoRoteiro, config, comShorts, soShorts });
-  if (!m.envios.length) throw new Error(`Nada para preparar em ${base}. ${m.avisos.join(' ') || 'Rode o finalizar com S (opção 16) antes.'}`);
-  const avisos = [...m.avisos];
-  const quando = dia ? sugerirHorarios(m.envios.length, { dia, horas: config.horas ?? HORAS_PADRAO.split(','), agora }) : [];
-  const limite = agora.getTime() + DIAS_MAX_AGENDAR * 24 * 3600 * 1000;
-  if (quando.some(t => t.getTime() > limite)) avisos.push(`Algum horário sugerido passa de ${DIAS_MAX_AGENDAR} dias: o TikTok Studio pode não deixar agendar tão longe.`);
-  const pasta = path.join(base, 'para-tiktok');
-  fs.mkdirSync(pasta, { recursive: true });
-  for (const f of fs.readdirSync(pasta)) if (/\.mp4$/i.test(f)) fs.rmSync(path.join(pasta, f), { force: true });   // a ordem pode ter mudado
-  const itens = m.envios.map((e, k) => {
-    const nome = `${String(k + 1).padStart(m.envios.length > 9 ? 2 : 1, '0')} - ${e.chave}`;
-    ligar(e.arquivo, path.join(pasta, nome));
-    return { n: k + 1, chave: e.chave, tipo: e.tipo, arquivo: path.join(pasta, nome), legenda: e.legenda, quando: quando[k] ?? null };
+// "Título: …" / "Descrição: …" / "Hashtags: …" (rótulos opcionais, com ou sem acento, valor na mesma linha ou nas de baixo).
+export function lerTextoDaMidia(txt) {
+  const t = String(txt ?? '').replace(/^﻿/, '').replace(/\r\n/g, '\n').trim();
+  const sem = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const marcas = [...t.matchAll(/^(t[íi]tulo|descri[çc][ãa]o|legenda|hashtags?)\s*:[ \t]*/gim)];
+  if (!marcas.length) return { titulo: null, descricao: t, hashtags: '' };
+  const c = {};
+  if (marcas[0].index > 0) c.descricao = t.slice(0, marcas[0].index).trim();
+  marcas.forEach((m, k) => {
+    const nome = sem(m[1]).replace(/^legenda$/, 'descricao').replace(/^hashtag$/, 'hashtags');
+    c[nome] = [c[nome], t.slice(m.index + m[0].length, k + 1 < marcas.length ? marcas[k + 1].index : t.length).trim()].filter(Boolean).join('\n\n');
   });
-  const texto = itens.map(i => `===== ${i.n}. ${i.chave}${i.quando ? ` · agendar para ${dataHora(i.quando)}` : ''} =====\n${i.legenda}\n`).join('\n');
-  const legendas = path.join(base, 'tiktok-legendas.txt');
-  fs.writeFileSync(legendas, texto);
-  fs.writeFileSync(path.join(pasta, 'legendas.txt'), texto);
-  return { pasta, itens, avisos, legendas, historia: m.historia };
+  return { titulo: c.titulo?.split('\n')[0].trim() || null, descricao: c.descricao ?? '', hashtags: separarHashtags(c.hashtags ?? '').join(' ') };
 }
 
-export const descreverHorario = dataHora;
+export function midiasParaTiktok(base, { historia, tags = '', rodape = '' } = {}) {
+  const dir = path.join(base, PASTA_MIDIAS), avisos = [], itens = [];
+  const ler = (arq) => { try { return fs.readFileSync(arq, 'utf8').trim(); } catch { return ''; } };
+  // devolve { titulo, legenda } (legenda = descrição + hashtags; sem nenhuma #, as do canal)
+  const textos = (txt, nome) => {
+    if (!txt) return { titulo: null, legenda: limparLegenda(`${historia ?? ''}${rodape ? `\n\n${rodape}` : ''}\n\n${tags}`) };
+    const x = lerTextoDaMidia(txt);
+    const temTags = x.hashtags || /#\w/.test(x.descricao);
+    if (x.titulo && [...x.titulo].length > MAX_TITULO) avisos.push(`O título de ${nome} tem mais de ${MAX_TITULO} caracteres (limite do TikTok para foto/carrossel).`);
+    return { titulo: x.titulo, legenda: limparLegenda([x.descricao, x.hashtags || (temTags ? '' : tags)].filter(Boolean).join('\n\n')) };
+  };
+  for (const d of dirs(dir).sort((a, b) => porNome(a.name, b.name))) {
+    const semExt = d.name.replace(/\.[^.]+$/, '');
+    const chave = `${PASTA_MIDIAS}/${d.name}`;
+    if (d.isDirectory()) {
+      const sub = path.join(dir, d.name);
+      const todas = dirs(sub).filter(f => f.isFile()).map(f => f.name);
+      const fotos = todas.filter(f => IMAGEM.test(f)).sort(porNome);
+      if (!fotos.length) { avisos.push(`A pasta ${chave} não tem imagens: ficou de fora.`); continue; }
+      if (fotos.length > MAX_FOTOS) avisos.push(`O carrossel ${d.name} tem ${fotos.length} imagens; o TikTok aceita até ${MAX_FOTOS}.`);
+      const outros = todas.filter(f => !IMAGEM.test(f) && !/\.txt$/i.test(f));
+      if (outros.length) avisos.push(`No carrossel ${d.name}, só imagens entram (ficou de fora: ${outros.join(', ')}).`);
+      itens.push({ chave, tipo: 'carrossel', fotos: fotos.map(f => path.join(sub, f)), antes: /^antes-/i.test(d.name),
+        ...textos(ler(path.join(dir, `${d.name}.txt`)) || ler(path.join(sub, 'legenda.txt')), d.name) });
+    } else if (d.isFile() && (VIDEO.test(d.name) || IMAGEM.test(d.name))) {
+      itens.push({ chave, tipo: VIDEO.test(d.name) ? 'video' : 'foto', arquivo: path.join(dir, d.name), antes: /^antes-/i.test(d.name),
+        ...textos(ler(path.join(dir, `${semExt}.txt`)), d.name) });
+    } else if (d.isFile() && !/\.txt$/i.test(d.name)) avisos.push(`${chave}: tipo de arquivo que o TikTok não aceita; ficou de fora.`);
+  }
+  return { itens, avisos };
+}
+
+// A lista do que vai, na ordem: mídias "antes-", partes (e shorts, se pedido), o resto das mídias.
+// oque: 'tudo' (partes + mídias), 'partes' (só as partes) ou 'midias' (só a pasta tiktok).
+export function listaParaTiktok(base, { config, textoRoteiro = '', oque = 'tudo', comShorts = false, soShorts = false } = {}) {
+  if (!['tudo', 'partes', 'midias'].includes(oque)) throw new Error(`Opção desconhecida: ${oque} (use tudo, partes ou midias).`);
+  const video = path.basename(base);
+  const pub = lerPublicacao(textoRoteiro);
+  const m = montarEnviosTiktok({ video, arquivos: arquivosParaTiktok(base), textoRoteiro, config, comShorts, soShorts });
+  const md = oque === 'partes' ? { itens: [], avisos: [] }
+    : midiasParaTiktok(base, { historia: m.historia, tags: juntarHashtags(config.hashtags ?? [], pub.hashtags ?? []), rodape: config.rodape });
+  const principais = oque === 'midias' ? [] : m.envios;
+  const lista = [...md.itens.filter(x => x.antes), ...principais, ...md.itens.filter(x => !x.antes)];
+  const avisos = [...(oque === 'midias' ? [] : m.avisos), ...md.avisos];
+  if (!lista.length) {
+    const pasta = path.join(base, PASTA_MIDIAS);
+    throw new Error(oque === 'midias' ? `Nada em ${pasta}: ponha lá as mídias (vídeo, imagem ou pasta de carrossel, com o .txt) e rode de novo.`
+      : `Nada para enviar ao TikTok em ${base}. ${avisos.join(' ') || 'Rode o finalizar com S (opção 16) antes.'}`);
+  }
+  return { lista, avisos, historia: m.historia };
+}
+
+// Texto do tiktok-legendas.txt (na ordem de postar).
+export function textoDasLegendas(lista, registro = {}) {
+  const rotulo = (e) => ({ carrossel: ` (carrossel, ${e.fotos?.length} imagens)`, foto: ' (foto)' })[e.tipo] ?? '';
+  return lista.map((e, k) => {
+    const r = registro.enviados?.[e.chave];
+    return `===== ${k + 1}. ${e.chave}${rotulo(e)}${r ? ` (enviado ${new Date(r.enviadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''} =====\n${e.titulo ? `Título: ${e.titulo}\n\n` : ''}${e.legenda}\n`;
+  }).join('\n');
+}
+
+const ehVideo = (e) => e.tipo === 'parte' || e.tipo === 'short' || e.tipo === 'video';
+const descricao = (e) => ({ parte: `parte ${e.n}`, short: 'short', video: 'vídeo', foto: 'foto', carrossel: `carrossel, ${e.fotos?.length} imagens` })[e.tipo];
 
 // ---------------- O comando "tiktok" ----------------
-// base = pasta do vídeo. opções: sim (só mostra), comShorts / soShorts, textoRoteiro (o roteiro.md).
-export async function enviarAoTiktok(base, { config, sim = false, comShorts = false, soShorts = false, textoRoteiro = '', fetch: f = globalThis.fetch,
+// base = pasta do vídeo. opções: sim (só mostra), oque ('tudo' | 'partes' | 'midias'), comShorts / soShorts, textoRoteiro (o roteiro.md).
+// Vídeos (partes, shorts, clipes) vão como rascunho para o app. Foto e carrossel: a API do TikTok só aceita imagens tiradas de um
+// endereço de internet verificado pelo dono do app (não aceita o arquivo do computador); por isso, por enquanto, ficam na lista de
+// legendas para postar pelo app e o programa avisa.
+export async function enviarAoTiktok(base, { config, sim = false, oque = 'tudo', comShorts = false, soShorts = false, textoRoteiro = '', fetch: f = globalThis.fetch,
   log = console.log, esperar = esperarPadrao, pedaco = PEDACO, umSo = UM_SO, token: tk = null, aoRenovar = () => {} } = {}) {
-  const video = path.basename(base);
-  const arqs = arquivosParaTiktok(base);
-  const m = montarEnviosTiktok({ video, arquivos: arqs, textoRoteiro, config, comShorts, soShorts });
-  if (!m.envios.length) throw new Error(`Nada para enviar ao TikTok em ${base}. ${m.avisos.join(' ') || 'Rode o finalizar com S (opção 16) antes.'}`);
+  const { lista, avisos } = listaParaTiktok(base, { config, textoRoteiro, oque, comShorts, soShorts });
   const arqReg = path.join(base, 'tiktok.json');
   const reg = lerRegistro(arqReg);
   const arqLeg = path.join(base, 'tiktok-legendas.txt');
-  const jaFoi = m.envios.filter(e => reg.enviados[e.chave]);
-  const faltam = m.envios.filter(e => !reg.enviados[e.chave]);
+  const jaFoi = lista.filter(e => reg.enviados[e.chave]);
+  const faltam = lista.filter(e => !reg.enviados[e.chave] && ehVideo(e));
+  const fotos = lista.filter(e => !reg.enviados[e.chave] && !ehVideo(e));
   // os de 24 h atrás para cá que ainda podem estar esperando no app (o programa não sabe se já foram postados)
   const recentes = Object.values(reg.enviados).filter(x => Date.now() - new Date(x.enviadoEm).getTime() < 24 * 3600 * 1000).length;
 
-  for (const a of m.avisos) log(`! ${a}`);
+  for (const a of avisos) log(`! ${a}`);
   for (const e of jaFoi) log(`= já enviado: ${e.chave} (${new Date(reg.enviados[e.chave].enviadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})`);
-  for (const e of faltam) log(`${sim ? '→ vai enviar' : '→'} ${e.chave} (${e.tipo === 'parte' ? `parte ${e.n}` : 'short'}, rascunho)\n    legenda: ${e.legenda.split('\n')[0]}`);
+  for (const e of faltam) log(`${sim ? '→ vai enviar' : '→'} ${e.chave} (${descricao(e)}, rascunho)\n    legenda: ${e.legenda.split('\n')[0]}`);
+  for (const e of fotos) log(`! ${e.chave} (${descricao(e)}): poste pelo app do TikTok — a API só aceita foto vinda de um endereço de internet verificado. O texto está em tiktok-legendas.txt.`);
   if (faltam.length > MAX_PENDENTES - recentes) log(`  (o TikTok aceita só ${MAX_PENDENTES} rascunhos esperando em 24 h${recentes ? `, e ${recentes} já foram nas últimas 24 h` : ''}: se bater o limite, ele para e o resto vai na próxima vez, depois que você postar os que estão no app)`);
-  fs.writeFileSync(arqLeg, textoDasLegendas(m.envios, reg));
-  if (!faltam.length) { log(`Tudo já foi enviado (veja tiktok.json). Legendas em ${arqLeg}.`); return { enviados: [], registro: reg, avisos: m.avisos, legendas: arqLeg }; }
-  if (sim) return { plano: faltam, registro: reg, avisos: m.avisos, legendas: arqLeg };
+  fs.writeFileSync(arqLeg, textoDasLegendas(lista, reg));
+  if (!faltam.length) {
+    log(fotos.length ? `Nenhum vídeo para enviar. Legendas em ${arqLeg}.` : `Tudo já foi enviado (veja tiktok.json). Legendas em ${arqLeg}.`);
+    return { enviados: [], registro: reg, avisos, fotos, legendas: arqLeg };
+  }
+  if (sim) return { plano: faltam, registro: reg, avisos, fotos, legendas: arqLeg };
 
   const token = tk ?? sessaoTiktok(config, { fetch: f, aoRenovar });
   const enviados = [];
@@ -371,7 +403,8 @@ export async function enviarAoTiktok(base, { config, sim = false, comShorts = fa
     try {
       const r = await enviarRascunho(e.arquivo, { token, fetch: f, esperar, pedaco, umSo,
         progresso: (feito, total) => { const p = Math.floor(feito / total * 10) * 10; if (p !== ultimo) { ultimo = p; log(`   ${e.chave}: ${p}%`); } } });
-      const item = { publishId: r.publishId, tipo: e.tipo, ...(e.n ? { n: e.n } : {}), legenda: e.legenda, tamanho: fs.statSync(e.arquivo).size, enviadoEm: new Date().toISOString(), situacao: 'PROCESSANDO' };
+      const item = { publishId: r.publishId, tipo: e.tipo, ...(e.n ? { n: e.n } : {}), ...(e.titulo ? { titulo: e.titulo } : {}), legenda: e.legenda,
+        tamanho: fs.statSync(e.arquivo).size, enviadoEm: new Date().toISOString(), situacao: 'PROCESSANDO' };
       reg.enviados[e.chave] = item; gravarRegistro(arqReg, reg);
       // espera chegar ao app antes de mandar o próximo: assim a Parte 1 chega antes da 2
       try { item.situacao = await esperarProcessar(r.publishId, { token, fetch: f, esperar, nome: e.chave }); }
@@ -384,6 +417,6 @@ export async function enviarAoTiktok(base, { config, sim = false, comShorts = fa
       throw x;
     }
   }
-  fs.writeFileSync(arqLeg, textoDasLegendas(m.envios, reg));
-  return { enviados, registro: reg, avisos: m.avisos, legendas: arqLeg, parou };
+  fs.writeFileSync(arqLeg, textoDasLegendas(lista, reg));
+  return { enviados, registro: reg, avisos, fotos, legendas: arqLeg, parou };
 }

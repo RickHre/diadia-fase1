@@ -156,37 +156,55 @@ e `node orquestrador/cli.js youtube-login [client_secret.json]`.
 
 ## 10. Postar no TikTok
 
-`projeto.cmd` → pasta do vídeo → `20` (depois do `16` finalizar com S). Ele pergunta se inclui os shorts e o jeito:
+`projeto.cmd` → pasta do vídeo → `20` (depois do `16` finalizar com S). O programa manda tudo como **rascunho** para o app do TikTok
+no celular (testado em 07/12/2026). Lá você confere, cola o texto e posta. Ele pergunta **o que** mandar:
+- **T** (ou Enter) = tudo: as **4 partes** e as **mídias** da pasta `tiktok` do vídeo (abaixo);
+- **P** = só as partes;
+- **M** = só as mídias (ex.: as partes já foram postadas, ou é um vídeo só de divulgação).
 
-**E = TikTok Studio no computador (recomendado; dá para agendar).** Não usa a API nem precisa de configuração.
-1. Ele pergunta o primeiro dia (Enter = amanhã) e monta `projetos/<video>/para-tiktok` com os vídeos **na ordem de postar**
-   (`1 - parte-1.mp4`, `2 - parte-2.mp4`, …, depois os shorts; não ocupa espaço a mais) e um horário sugerido para cada um
-   (`TT_HORAS` do `.env`, padrão 09:00, 12:00, 15:00, 18:00, 21:00; continua no dia seguinte).
-2. Abre essa pasta e o TikTok Studio (https://www.tiktok.com/tiktokstudio/upload).
-3. Para cada vídeo: arraste o arquivo para o Studio, volte à janela do programa e aperte **Enter**: a legenda (com as hashtags)
-   vai para a área de transferência. Cole no Studio (Ctrl+V), em "Quando postar" escolha **Agendar** com o horário sugerido e clique em Agendar.
-   (P pula um vídeo; S sai.) As legendas e horários também ficam em `para-tiktok/legendas.txt` e `tiktok-legendas.txt`.
-   O Studio agenda de 15 min até uns 10 dias à frente (o programa avisa se passar disso).
-   Linha de comando: `node orquestrador/cli.js tiktok-studio <pasta-do-video> [--com-shorts|--so-shorts] [--dia amanha|hoje|AAAA-MM-DD] [--sem-horarios] [--sem-abrir]`.
+Os shorts são do YouTube e não vão. Para mandar os shorts também, use `--com-shorts` na linha de comando.
 
-**R = rascunho no app do celular (pela API; testado em 07/12/2026, funciona, mas é pouco prático).** O programa sobe os vídeos e eles
-chegam como notificação **só no app comum do TikTok** (não no app/site TikTok Studio, nem em Rascunhos do Studio). No app, você ainda
-cola legenda e hashtags e posta; não dá para agendar. Serve quando quiser postar do celular sem passar os arquivos para ele.
-1. Ele mostra o que vai (as partes primeiro, em ordem) e pergunta se manda. Manda uma de cada vez, esperando o TikTok receber a anterior.
-2. No celular: app do TikTok → Caixa de entrada → notificações do sistema; toque em cada aviso e poste **na ordem** (ou salve como rascunho).
-3. As legendas ficam em `projetos/<video>/tiktok-legendas.txt`, na ordem de postar.
+1. Ele mostra o que vai, na ordem, e pergunta se manda. Manda um de cada vez, esperando o TikTok receber o anterior.
+2. No celular, no **app comum do TikTok** (o rascunho não aparece no TikTok Studio): Caixa de entrada → notificações do sistema.
+   Toque em cada aviso e poste **na ordem** (ou salve como rascunho). Não dá para agendar por esse caminho.
+3. Os textos (título, descrição e hashtags de cada post), na ordem de postar, ficam em `projetos/<video>/tiktok-legendas.txt`.
+   A API não deixa o programa preencher a legenda.
 
-**Legendas.** Parte: "nome da história | Parte N/T", a chamada "Continua na Parte N+1 (no perfil)" (na última, "Fim! Assista desde a
-Parte 1 no perfil") e as hashtags. Short: o título dele (seção `### Publicação` do roteiro), "A história completa está em partes no perfil"
-e as hashtags. Hashtags = `TT_HASHTAGS` do `.env` (padrão `#estudobiblico #biblia #fe #jesus #dialogodiario`) + as do campo
-`**Hashtags:**` da seção Publicação do roteiro (o `PROMPT-ROTEIRISTA.md` já pede). `TT_RODAPE` põe um texto fixo antes das hashtags.
+**Mídias (clipe de divulgação, cartões, carrossel).** Ponha em `projetos/<video>/tiktok`:
+- um vídeo (`.mp4`, `.mov`, `.webm`) = 1 post de vídeo (ex.: `clipe-divulgacao.mp4`): vai como rascunho, igual às partes;
+- uma imagem (`.jpg`, `.png`, `.webp`) = 1 post de foto (ex.: `cartao-lembrai-vos.png`);
+- uma subpasta com imagens = 1 **carrossel** (as imagens na ordem do nome: `1.jpg`, `2.jpg`, … até 35).
 
-**Limites do modo R.** No máximo **5 rascunhos esperando** a cada 24 h. Ao bater o limite, o programa para sem erro. Poste (ou apague)
-os rascunhos que estão no app e rode o `20` de novo: o que já foi não vai de novo (fica em `projetos/<video>/tiktok.json`).
-Por isso as 4 partes vão primeiro; os shorts, depois que você postar as partes (ou no dia seguinte). Cada vídeo pode ter até 10 min.
-Se a internet cair no meio, rode de novo: o arquivo que estava indo começa de novo e os que já foram não vão de novo.
+**Foto e carrossel, por enquanto, você posta pelo app.** A API do TikTok só aceita foto vinda de um endereço de internet verificado
+pelo dono do app (não aceita o arquivo do computador). O programa avisa e deixa o texto pronto no `tiktok-legendas.txt`.
 
-**Configuração do modo R (uma vez só, uns 20 minutos; feita em 07/12/2026 — funcionou no modo Sandbox, sem análise do TikTok):**
+O texto de cada mídia fica num `.txt` com o mesmo nome (`clipe-divulgacao.txt`). No carrossel, use `carrossel-licoes.txt` ao lado
+da pasta ou `legenda.txt` dentro dela. Formato (há um modelo em `tiktok/_MODELO-de-legenda.txt`):
+```
+Título: 3 lições da mulher de Ló          (só foto e carrossel têm título no TikTok; até 90 caracteres; pode omitir)
+Descrição:
+Ela já estava fora de Sodoma e mesmo assim olhou para trás.
+Hashtags: #estudobiblico #genesis #mulherdelo
+```
+Também vale só o texto, sem rótulos. Se não houver nenhuma `#`, as hashtags do canal entram no fim. Sem `.txt`, a legenda é o nome da
+história mais as hashtags.
+
+Ordem: pelo nome. O que começa com `antes-` (ex.: `antes-teaser.mp4`) vai ANTES das partes; o resto vai depois.
+
+**Legendas.**
+- Parte: "nome da história | Parte N/T", a chamada "Continua na Parte N+1 (no perfil)" e as hashtags. Na última, a chamada é
+  "Fim! Assista desde a Parte 1 no perfil".
+- Short: o título dele (seção `### Publicação` do roteiro), "A história completa está em partes no perfil" e as hashtags.
+- Hashtags = `TT_HASHTAGS` do `.env` (padrão `#estudobiblico #biblia #fe #jesus #dialogodiario`) + as do campo `**Hashtags:**` da
+  seção Publicação do roteiro (o `PROMPT-ROTEIRISTA.md` já pede).
+- `TT_RODAPE` põe um texto fixo antes das hashtags.
+
+**Limites.** No máximo **5 rascunhos esperando** a cada 24 h; cada vídeo pode ter até 10 min.
+- Ao bater o limite, o programa para sem erro. Poste (ou apague) os rascunhos que estão no app e rode o `20` de novo.
+- O que já foi não vai de novo (fica em `projetos/<video>/tiktok.json`).
+- Se a internet cair no meio, rode de novo: o arquivo que estava indo começa de novo, e os que já foram não vão de novo.
+
+**Configuração (uma vez só, uns 20 minutos; feita em 07/12/2026 — funcionou no modo Sandbox, sem análise do TikTok):**
 1. Em https://developers.tiktok.com → **Gerenciar apps**, o app **Dialogo Diario Envio** já existe. NÃO use a parte **Production**
    nem o botão **Submit for review**: tudo fica no **Sandbox**.
 2. No topo do app, clique em **Sandbox** → sandbox **teste**. Em **App details**: descrição, ícone, **Platforms = Desktop** e os links
@@ -206,7 +224,7 @@ Se a internet cair no meio, rode de novo: o arquivo que estava indo começa de n
    Porta 3455 ocupada? Mude `TT_PORTA` no `.env` e o Redirect URI do app para a mesma porta.
    Para trocar de conta ou de chaves: mude no `.env` e rode o `21` de novo. No sandbox, só as contas em Target Users podem ser autorizadas.
 
-Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--com-shorts|--so-shorts]` e `node orquestrador/cli.js tiktok-login`.
+Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--so-partes|--so-midias] [--com-shorts|--so-shorts]` e `node orquestrador/cli.js tiktok-login`.
 
 ## Regras importantes
 - **Uma Folha Mestre por bloco** importado no Blueprint.

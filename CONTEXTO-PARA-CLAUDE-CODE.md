@@ -100,7 +100,11 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    Hashtags: TT_HASHTAGS + `**Hashtags:**` da seção Publicação. CONFIRMADO em 07/12: o modo Sandbox aceita o envio ao inbox (app
    "Dialogo Diario Envio", sandbox "teste", target user dialogodiario; as 4 partes de mulher-de-lo-genesis-19 chegaram, ~2,5 min cada).
    O TikTok exige termos/privacidade/site até no sandbox: páginas em `docs/` publicadas pelo GitHub Pages (rickhre.github.io/diadia-fase1).
-   Na prática: o rascunho só aparece no app COMUM do TikTok (não no TikTok Studio, que o usuário usa), sem legenda e sem agendar.
-   O usuário achou pouco prático → modo principal virou `tiktok-studio` (opção 20 → E): sem API, prepara `<video>/para-tiktok`
-   com os vídeos numerados na ordem, horários sugeridos (TT_HORAS) e legendas; abre a pasta e o Studio; Enter copia cada legenda
-   (PowerShell Set-Clipboard). O usuário agenda no próprio Studio. Postagem direta (auditoria) descartada por ora.
+   Na prática: o rascunho só aparece no app COMUM do TikTok (não no TikTok Studio), sem legenda e sem agendar.
+   Tentamos um modo `tiktok-studio` (pasta para-tiktok, horários, Enter copia a legenda): o usuário não viu ganho real e ele foi
+   tirado. Ficou só a API em rascunho (opção 20: T = partes + mídias, P = só partes, M = só mídias).
+   Padrão do canal: no TikTok vão só as 4 partes (shorts = YouTube). Mídias feitas à mão (gerar por API sai caro) na pasta
+   `<video>/tiktok` (vídeo, foto, carrossel = subpasta de imagens; texto em .txt; `antes-` = antes das partes); chave no
+   registro = `tiktok/<nome>`. Vídeos vão por FILE_UPLOAD. Foto/carrossel pela API só com PULL_FROM_URL (content/init, PHOTO,
+   MEDIA_UPLOAD, título até 90, descrição até 4000), de URL de domínio/prefixo verificado no portal ("URL properties"), em JPEG/WebP:
+   ainda não feito (falta decidir onde hospedar); hoje o programa avisa e o usuário posta pelo app.

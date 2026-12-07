@@ -19,11 +19,12 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
    Só com as 4 aprovadas: revisão dos shorts e partes (opção 14 com S), aprovar (15 com S), `finalizar` (16, N e S) e `arquivar` (11).
    O `produzir` renderiza só as 4 cenas; o programa recusa shorts/partes antes das cenas aprovadas.
 7. Publicar: YouTube = `publicar <video>` (opção 18; vai privado por padrão).
-   TikTok (opção 20): o usuário prefere **E = TikTok Studio no computador** = `tiktok-studio <video> [--com-shorts] [--dia amanha]`:
-   monta `<video>/para-tiktok` (vídeos numerados na ordem de postar, hard links), horários sugeridos (`TT_HORAS`) e legendas; abre a pasta
-   e o Studio; cada Enter copia a próxima legenda. Ele agenda no Studio (a API não agenda nem aceita legenda no rascunho).
-   R = `tiktok <video>` (API, rascunho no app comum do celular; máx. 5 esperando/24 h; conta via `tiktok-login`, opção 21,
-   chaves `TT_*` no `.env`, nunca no chat). Funciona, mas o usuário achou pouco prático. LEIA-ME seção 10.
+   TikTok (opção 20) = `tiktok <video> [--so-partes|--so-midias]`: tudo vai como RASCUNHO pela API para o app comum do celular
+   (o usuário posta lá; máx. 5 esperando/24 h; conta via `tiktok-login`, opção 21, chaves `TT_*` no `.env`, nunca no chat).
+   Vão as 4 partes (shorts são do YouTube; `--com-shorts` inclui) e as mídias que o usuário faz à mão em `<video>/tiktok`:
+   vídeo = post, imagem = foto, subpasta de imagens = carrossel, `.txt` de mesmo nome com `Título:`/`Descrição:`/`Hashtags:`,
+   prefixo `antes-` = antes das partes. Foto/carrossel não vão pela API (exige URL verificada): ficam avisados para postar no app.
+   Textos de tudo em `<video>/tiktok-legendas.txt`. O modo TikTok Studio foi tirado (o usuário não viu ganho). LEIA-ME seção 10.
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).

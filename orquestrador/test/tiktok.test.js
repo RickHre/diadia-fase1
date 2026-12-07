@@ -231,40 +231,84 @@ test('tiktok: internet cai no meio do pedaço, token vence e vídeo recusado', a
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(base2, 'tiktok.json'), 'utf8')).enviados, {}, 'recusado não conta como enviado');
 });
 
-// ---------- TikTok Studio (sem API) ----------
-test('tiktok studio: horários sugeridos na ordem, pulando os que já passaram e seguindo no dia seguinte', () => {
-  const agora = new Date(2026, 11, 8, 11, 50);                 // 08/12 11:50: 09:00 já passou, 12:00 está a menos de 15 min
-  const t = tt.sugerirHorarios(5, { dia: new Date(2026, 11, 8), horas: ['21:00', '09:00', '12:00', '15:00'], agora });
-  assert.deepEqual(t.map(d => [d.getDate(), d.getHours()]), [[8, 15], [8, 21], [9, 9], [9, 12], [9, 15]]);
-  assert.throws(() => tt.sugerirHorarios(1, { dia: agora, horas: ['25:00'], agora }), /TT_HORAS/);
-  assert.deepEqual(tt.lerConfigTiktok('', {}).horas, tt.HORAS_PADRAO.split(','));
-  assert.deepEqual(tt.lerConfigTiktok('TT_HORAS=10:00; 19:30\n', {}).horas, ['10:00', '19:30']);
+// ---------- Mídias (pasta <video>/tiktok) ----------
+function comMidias(base) {
+  const md = path.join(base, 'tiktok');
+  fs.mkdirSync(path.join(md, 'carrossel-licoes'), { recursive: true });
+  fs.writeFileSync(path.join(md, 'antes-clipe.mp4'), Buffer.alloc(700, 7));
+  fs.writeFileSync(path.join(md, 'antes-clipe.txt'), 'Amanhã: a história da mulher de Ló');
+  fs.writeFileSync(path.join(md, 'cartao.png'), 'png');
+  fs.writeFileSync(path.join(md, 'cartao.txt'), 'Título: Lembrai-vos\nDescrição: Lucas 17:32\nHashtags: #lucas');
+  for (const f of ['10.jpg', '2.jpg', '1.jpg']) fs.writeFileSync(path.join(md, 'carrossel-licoes', f), f);
+  fs.writeFileSync(path.join(md, 'carrossel-licoes', 'legenda.txt'), `Título: ${'x'.repeat(95)}\nDescrição: Arraste para ver.`);
+  fs.writeFileSync(path.join(md, 'carrossel-licoes', 'notas.docx'), 'x');
+  fs.writeFileSync(path.join(md, 'teaser.mp4'), Buffer.alloc(600, 6));
+  fs.writeFileSync(path.join(md, '_MODELO-de-legenda.txt'), 'modelo');
+  fs.mkdirSync(path.join(md, 'vazia'));
+  fs.writeFileSync(path.join(md, 'planilha.xlsx'), 'x');
+  return md;
+}
+
+test('tiktok mídias: texto do .txt com Título/Descrição/Hashtags (com ou sem acento, com BOM, ou só o texto)', () => {
+  assert.deepEqual(tt.lerTextoDaMidia('Título: 3 lições\nDescrição:\nA mulher de Ló olhou.\nE virou sal.\nHashtags: #fe biblia'),
+    { titulo: '3 lições', descricao: 'A mulher de Ló olhou.\nE virou sal.', hashtags: '#fe #biblia' });
+  assert.deepEqual(tt.lerTextoDaMidia('\uFEFFtitulo: T\nlegenda: L'), { titulo: 'T', descricao: 'L', hashtags: '' });
+  assert.deepEqual(tt.lerTextoDaMidia('Só um texto #x'), { titulo: null, descricao: 'Só um texto #x', hashtags: '' });
 });
 
-test('tiktok studio: pasta para-tiktok com os vídeos na ordem de postar, legendas com horário e sem chamar a internet', () => {
-  const base = pastaVideo();
-  const agora = new Date(2026, 11, 7, 20, 0);
-  const r = tt.prepararParaStudio(base, { config: config({ horas: ['09:00', '18:00'] }), comShorts: true, textoRoteiro: ROTEIRO, dia: new Date(2026, 11, 8), agora });
-  assert.equal(r.pasta, path.join(base, 'para-tiktok'));
-  assert.deepEqual(fs.readdirSync(r.pasta).filter(f => f.endsWith('.mp4')).sort(),
-    ['1 - parte-1.mp4', '2 - parte-2.mp4', '3 - parte-3.mp4', '4 - parte-4.mp4', '5 - short-curiosidade.mp4', '6 - short-sem-titulo.mp4']);
-  assert.ok(fs.readFileSync(path.join(r.pasta, '3 - parte-3.mp4')).equals(fs.readFileSync(path.join(base, 'cena3', 'renders', 'parte-3.mp4'))));
-  assert.deepEqual(r.itens.map(i => [i.quando.getDate(), i.quando.getHours()]), [[8, 9], [8, 18], [9, 9], [9, 18], [10, 9], [10, 18]]);
-  const txt = fs.readFileSync(r.legendas, 'utf8');
-  assert.match(txt, /===== 1\. parte-1\.mp4 · agendar para .*08\/12.*09:00 =====\nA mulher de Ló não olhou por curiosidade \| Parte 1\/4/);
-  assert.equal(fs.readFileSync(path.join(r.pasta, 'legendas.txt'), 'utf8'), txt);
-  assert.ok(!fs.existsSync(path.join(base, 'tiktok.json')), 'não mexe no registro do modo rascunho');
-  // rodar de novo só com as partes: a pasta fica só com elas (sem sobras da vez anterior)
-  const r2 = tt.prepararParaStudio(base, { config: config(), textoRoteiro: ROTEIRO, dia: null, agora });
-  assert.equal(fs.readdirSync(r2.pasta).filter(f => f.endsWith('.mp4')).length, 4);
-  assert.equal(r2.itens[0].quando, null);
-  // longe demais para o Studio agendar: avisa
-  const r3 = tt.prepararParaStudio(base, { config: config({ horas: ['09:00'] }), textoRoteiro: ROTEIRO, dia: new Date(2026, 11, 20), agora });
-  assert.ok(r3.avisos.some(a => /10 dias/.test(a)));
-  // com 10 ou mais vídeos, a numeração ganha zero à esquerda (01, 02…) para a ordem da pasta não embaralhar
-  const muitos = pastaVideo({ shorts: ['a', 'b', 'c', 'd'] });
-  for (const n of ['e', 'f']) fs.writeFileSync(path.join(muitos, 'cena4', 'renders', `short-${n}.mp4`), 'x');
-  const r4 = tt.prepararParaStudio(muitos, { config: config(), comShorts: true, textoRoteiro: ROTEIRO, agora });
-  assert.equal(path.basename(r4.itens[0].arquivo), '01 - parte-1.mp4');
-  assert.equal(path.basename(r4.itens.at(-1).arquivo), '10 - short-f.mp4');
+test('tiktok mídias: tudo / só partes / só mídias, na ordem (antes-, partes, resto), com legenda própria ou padrão', () => {
+  const base = pastaVideo({ shorts: ['curiosidade'] });
+  comMidias(base);
+  const tudo = tt.listaParaTiktok(base, { config: config(), textoRoteiro: ROTEIRO });
+  assert.deepEqual(tudo.lista.map(i => [i.chave, i.tipo]), [
+    ['tiktok/antes-clipe.mp4', 'video'], ['parte-1.mp4', 'parte'], ['parte-2.mp4', 'parte'], ['parte-3.mp4', 'parte'], ['parte-4.mp4', 'parte'],
+    ['tiktok/carrossel-licoes', 'carrossel'], ['tiktok/cartao.png', 'foto'], ['tiktok/teaser.mp4', 'video']]);
+  const [clipe, , , , , carrossel, cartao, teaser] = tudo.lista;
+  assert.match(clipe.legenda, /^Amanhã: a história da mulher de Ló\n\n#estudobiblico/, 'sem # no .txt: hashtags do canal no fim');
+  assert.equal(cartao.titulo, 'Lembrai-vos');
+  assert.equal(cartao.legenda, 'Lucas 17:32\n\n#lucas');
+  assert.match(carrossel.legenda, /^Arraste para ver\.\n\n#estudobiblico/);
+  assert.deepEqual(carrossel.fotos.map(f => path.basename(f)), ['1.jpg', '2.jpg', '10.jpg'], 'imagens na ordem do número');
+  assert.match(teaser.legenda, /^A mulher de Ló não olhou por curiosidade\n\n#estudobiblico/, 'sem .txt: nome da história + hashtags');
+  for (const p of [/vazia/, /planilha/, /notas\.docx/, /mais de 90/]) assert.ok(tudo.avisos.some(a => p.test(a)), String(p));
+  assert.deepEqual(tt.listaParaTiktok(base, { config: config(), textoRoteiro: ROTEIRO, oque: 'partes' }).lista.map(i => i.tipo), ['parte', 'parte', 'parte', 'parte']);
+  const so = tt.listaParaTiktok(base, { config: config(), textoRoteiro: ROTEIRO, oque: 'midias' });
+  assert.deepEqual(so.lista.map(i => i.chave), ['tiktok/antes-clipe.mp4', 'tiktok/carrossel-licoes', 'tiktok/cartao.png', 'tiktok/teaser.mp4']);
+  assert.ok(!so.avisos.some(a => /parte/i.test(a)), 'sem aviso de partes quando ficam de fora');
+  assert.throws(() => tt.listaParaTiktok(base, { config: config(), oque: 'outra' }), /tudo, partes ou midias/);
+  // só mídias num vídeo sem partes: funciona; pasta vazia: erro claro
+  const div = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tt-')), 'divulgacao');
+  fs.mkdirSync(path.join(div, 'tiktok'), { recursive: true });
+  fs.writeFileSync(path.join(div, 'tiktok', 'teaser.mp4'), 'x');
+  assert.equal(tt.listaParaTiktok(div, { config: config(), oque: 'midias' }).lista.length, 1);
+  fs.rmSync(path.join(div, 'tiktok'), { recursive: true });
+  assert.throws(() => tt.listaParaTiktok(div, { config: config(), oque: 'midias' }), /Nada em .*tiktok/);
+  assert.throws(() => tt.listaParaTiktok(div, { config: config() }), /Nada para enviar/);
+});
+
+test('tiktok mídias: vídeos da pasta vão como rascunho na ordem; foto e carrossel ficam para o app, com aviso e o texto no arquivo', async () => {
+  const base = pastaVideo({ shorts: [] });
+  comMidias(base);
+  const f = tiktokFalso();
+  const linhas = [];
+  const r = await tt.enviarAoTiktok(base, { config: config(), textoRoteiro: ROTEIRO, fetch: f.fetch, esperar: semEsperar, log: (x) => linhas.push(x) });
+  assert.deepEqual(r.enviados.map(e => e.tipo), ['video', 'parte', 'parte', 'parte', 'parte', 'video']);
+  assert.deepEqual(Object.values(f.envios).map(e => e.si.video_size), [700, 901, 902, 903, 904, 600]);
+  assert.deepEqual(r.fotos.map(e => e.chave), ['tiktok/carrossel-licoes', 'tiktok/cartao.png']);
+  assert.ok(linhas.some(l => /cartao\.png \(foto\): poste pelo app/.test(l)));
+  const reg = JSON.parse(fs.readFileSync(path.join(base, 'tiktok.json'), 'utf8'));
+  assert.equal(reg.enviados['tiktok/teaser.mp4'].publishId, 'p6');
+  assert.ok(!reg.enviados['tiktok/cartao.png']);
+  const leg = fs.readFileSync(path.join(base, 'tiktok-legendas.txt'), 'utf8');
+  assert.match(leg, /===== 1\. tiktok\/antes-clipe\.mp4 \(enviado/);
+  assert.match(leg, /===== 7\. tiktok\/cartao\.png \(foto\) =====\nTítulo: Lembrai-vos\n\nLucas 17:32/);
+  assert.match(leg, /tiktok\/carrossel-licoes \(carrossel, 3 imagens\)/);
+  // um clipe novo depois: com "só mídias" vai só ele
+  fs.writeFileSync(path.join(base, 'tiktok', 'zz-novo.mp4'), Buffer.alloc(650, 5));
+  const s = await tt.enviarAoTiktok(base, { config: config(), textoRoteiro: ROTEIRO, oque: 'midias', sim: true, fetch: f.fetch, log: mudo });
+  assert.deepEqual(s.plano.map(e => e.chave), ['tiktok/zz-novo.mp4']);
+  // só fotos faltando: nada a enviar (o projeto.cmd não pergunta)
+  fs.rmSync(path.join(base, 'tiktok', 'zz-novo.mp4'));
+  const n = await tt.enviarAoTiktok(base, { config: config(), textoRoteiro: ROTEIRO, oque: 'midias', sim: true, fetch: f.fetch, log: mudo });
+  assert.ok(!n.plano && n.fotos.length === 2);
 });

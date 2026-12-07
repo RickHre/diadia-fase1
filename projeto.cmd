@@ -30,8 +30,8 @@ echo  --- YouTube (digite so a pasta do video) ---
 echo 18 = publicar no YouTube o video completo e os shorts finais (privado ou agendado)
 echo 19 = conectar ao canal do YouTube (uma vez so; abre o navegador)
 echo  --- TikTok (digite so a pasta do video) ---
-echo 20 = TikTok: preparar as partes (e shorts) para agendar no TikTok Studio, ou mandar como rascunho ao app
-echo 21 = conectar a conta do TikTok (uma vez so; so para o modo rascunho; abre o navegador)
+echo 20 = TikTok: mandar como rascunho para o app as partes e as midias da pasta tiktok (clipe, cartoes, carrossel)
+echo 21 = conectar a conta do TikTok (uma vez so; abre o navegador)
 echo  --- tudo de uma vez ---
 echo  0 = produzir: preparar, transcrever, rascunho, imagens, b-roll, gerar e revisao (retoma de onde parou)
 set /p ACAO=Acao: 
@@ -161,25 +161,15 @@ pause
 goto :eof
 
 :tiktok
-set "SH="
-set /p SH=Incluir tambem os shorts? (S/N): 
+rem Partes (cenaN\renders\parte-N.mp4) e midias de projetos\NOME-DO-VIDEO\tiktok (clipe, cartoes, carrossel com o .txt).
+echo  T = tudo (partes + midias da pasta tiktok)
+echo  P = so as partes
+echo  M = so as midias da pasta tiktok
+set "OQUE="
+set /p OQUE=O que mandar? (Enter = T; P; M): 
 set "FLAG="
-if /i "%SH%"=="S" set "FLAG=--com-shorts"
-echo.
-echo  E = preparar para o TikTok Studio no computador (pasta na ordem, horarios e legendas; voce agenda la) - recomendado
-echo  R = mandar como RASCUNHO para o app do TikTok no celular (maximo 5 por dia)
-set "MODO="
-set /p MODO=Como? (E/R): 
-if /i "%MODO%"=="R" goto :tiktokrascunho
-if /i not "%MODO%"=="E" goto :eof
-set "DIA="
-set /p DIA=Primeiro dia para agendar (Enter = amanha; ou hoje; ou 25/12/2026): 
-if "%DIA%"=="" set "DIA=amanha"
-node orquestrador\cli.js tiktok-studio "projetos\%PROJ%" %FLAG% --dia "%DIA%"
-pause
-goto :eof
-
-:tiktokrascunho
+if /i "%OQUE%"=="P" set "FLAG=--so-partes"
+if /i "%OQUE%"=="M" set "FLAG=--so-midias"
 node orquestrador\cli.js tiktok "projetos\%PROJ%" %FLAG% --sim
 if errorlevel 1 (
   pause
