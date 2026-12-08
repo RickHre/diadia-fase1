@@ -29,7 +29,7 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
    Carrossel: o roteiro traz "### Carrossel do TikTok" (prompt do Canva + Título/Descrição/Hashtags); o `preparar` cria
    `tiktok/_prompt-carrossel-canva.txt`, `tiktok/carrossel/` (o usuário baixa as imagens do Canva ali) e `tiktok/carrossel.txt`.
    Capa: "### Capa do YouTube" no roteiro → `capa-prompt.txt` na pasta do vídeo; o usuário gera a imagem fora e salva `capa.jpg`
-   (o `publicar` envia como miniatura). Regra do canal: o título pergunta, a capa responde (2–3 palavras, nunca repete o título).
+   (o `publicar` envia como miniatura). Regra do canal: o título pergunta, a capa responde (1–3 palavras, nunca repete o título; luz, pose e personagens seguem a história).
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).

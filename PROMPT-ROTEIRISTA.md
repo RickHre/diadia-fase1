@@ -121,7 +121,7 @@ As imagens descritas seguem as mesmas cenas e personagens do vídeo.)
 
 E, por último, a capa do vídeo no YouTube, EXATAMENTE neste formato (nunca mude o padrão):
 ### Capa do YouTube
-**Texto da capa:** LINHA 1 / LINHA 2
+**Texto da capa:** LINHA 1 / LINHA 2 (1 a 3 linhas)
 **Cor dominante:** (a cor que domina esta capa, diferente dos vídeos anteriores; ex.: laranja fogo, azul tempestade, azul noite, pôr do sol)
 **Prompt da capa:**
 ```
@@ -135,22 +135,36 @@ REGRAS DA CAPA
   palavras. Certo: título "Por que a única janela da Arca olhava só para cima? | Gênesis 6" + capa "OLHE PARA CIMA";
   título "Por que a mulher de Ló virou estátua de sal? | Gênesis 19" + capa "ONDE ESTÁ O SEU CORAÇÃO?".
   Errado: título "Por que Deus te faz esperar?" + capa "TEMPO DE ESPERA" (repete o título e desperdiça o clique).
-- Texto da capa: 2 palavras (ideal) ou 3 se for uma pergunta forte; 4 só em pergunta como "ONDE ESTÁ O SEU CORAÇÃO?", e aí em
-  3 linhas. Sempre em CAIXA ALTA, com os acentos certos. Uma ordem, pergunta ou revelação que faça a pessoa parar o scroll.
-  Em "Texto da capa", separe as linhas com " / " (2 ou 3 linhas).
+- Texto da capa: 1 a 3 palavras (o ideal são 2; 1 palavra forte também vale, ex.: "IREI"); 4 só em pergunta como
+  "ONDE ESTÁ O SEU CORAÇÃO?", e aí em 3 linhas. Sempre em CAIXA ALTA, com os acentos certos. Uma ordem, pergunta ou
+  revelação que faça a pessoa parar o scroll. Em "Texto da capa", separe as linhas com " / " (1 a 3 linhas).
 - Modelo do prompt (troque só o que está entre colchetes; o resto fica igual):
-  YouTube thumbnail, 16:9, minimalist, cinematic, photorealistic, high contrast. Dark background with warm golden light,
-  dominant color: [cor dominante em inglês]. RIGHT side of the frame: [personagem, com a mesma ficha em inglês usada nos
-  prompts das imagens], [looking straight at the camera / looking up to the sky], [cenário da cena principal do vídeo],
-  the person fills the right 40% of the frame and stays clear of any text. LEFT side: open dark empty space holding the
-  title. Title text, left-aligned, covering 55% of the width, in [2 ou 3] lines: "[LINHA 1]" / "[LINHA 2]" / "[LINHA 3]",
-  giant extra-bold condensed sans-serif font in pure white, Anton / Archivo Black / Oswald Bold style, readable on a phone
+  YouTube thumbnail, 16:9, minimalist, cinematic, photorealistic, high contrast. [luz e hora do dia da cena, ex.: dark
+  stormy night with a warm golden glow / golden hour desert sunlight / burning orange sky at dawn], dominant color: [cor
+  dominante em inglês]. RIGHT side of the frame: [personagem principal, com a mesma ficha em inglês usada nos prompts das
+  imagens], [pose, olhar e expressão em inglês, escolhidos pela emoção da capa], [personagem secundário ao fundo, se a
+  história pedir; senão apague este colchete], [cenário com 1 ou 2 elementos que contam a história], the main person fills
+  the right 40% of the frame and stays clear of any text. LEFT side: open, calm, uncluttered area holding the title.
+  Title text, left-aligned, covering 55% of the width, in [1, 2 ou 3] lines: "[LINHA 1]" / "[LINHA 2]" / "[LINHA 3]",
+  giant extra-bold sans-serif font in pure white, Anton / Archivo Black / Montserrat Black style, readable on a phone
   from 2 meters away. Directly under the title, aligned to its left edge: "Estudo Bíblico | [Livro] [Capítulo]" in bold
   white sans-serif, about one fifth of the title height. These are the only words in the image, spelled exactly as written,
-  with the Portuguese accents.
+  with the Portuguese accents (Gênesis with a circumflex ê).
 - No rodapé, sempre "Estudo Bíblico | Livro Capítulo" com o número (nunca só "Gênesis").
-- A pessoa fica à DIREITA, nunca no centro; o lado esquerdo fica livre para o título. Fonte do título nunca serifada, fina,
-  elegante ou dourada.
+- O personagem principal fica à DIREITA, nunca no centro; o lado esquerdo fica livre para o título. Pose, olhar e expressão
+  dependem do vídeo e da emoção que a capa quer passar: de costas olhando a cidade em chamas (apego), olhando para o alto com
+  esperança, sorrindo para a câmera com a decisão tomada, encarando a câmera sério e firme. Escolha o que reforça o texto da capa.
+- A luz segue a história: noite escura com brilho dourado, deserto na hora dourada, céu de fogo. A cor dominante muda a cada
+  vídeo para diferenciar no feed. Fonte do título nunca serifada, fina, elegante ou dourada.
+- Capas do canal que deram certo (siga este nível):
+  "OLHE PARA CIMA" (Gênesis 6): noite de tempestade azul, a arca com a única janela acesa em dourado, Noé à direita de perfil
+    olhando para o alto, sorrindo de esperança.
+  "ONDE ESTÁ O SEU CORAÇÃO?" (Gênesis 19): céu laranja de fogo, a cidade queimando à esquerda, a mulher de Ló à direita, de costas,
+    olhando para a cidade.
+  "IREI" (Gênesis 24): deserto na hora dourada, camelos e o poço, Rebeca à direita abraçando o cântaro e sorrindo para a câmera,
+    o servo de Abraão ao fundo.
+  "NÃO FUGIU?" (Gênesis 22): pôr do sol no monte, o altar de pedra e o carneiro, Isaque jovem à direita encarando a câmera,
+    Abraão idoso com a faca ao fundo.
 
 Exemplo:
 **Gancho na tela:** E quando a promessa demora?
@@ -197,5 +211,5 @@ Arraste para ver o que fazer quando a promessa demora.
 **Cor dominante:** azul noite
 **Prompt da capa:**
 ```
-YouTube thumbnail, 16:9, minimalist, cinematic, photorealistic, high contrast. Dark background with warm golden light, dominant color: deep night blue. RIGHT side of the frame: elderly man, long grey beard, weathered face, beige linen tunic, brown head cloth, looking up to the sky, standing outside a tent under a sky full of stars, the person fills the right 40% of the frame and stays clear of any text. LEFT side: open dark empty space holding the title. Title text, left-aligned, covering 55% of the width, in 2 lines: "ESPERE" / "NA PROMESSA", giant extra-bold condensed sans-serif font in pure white, Anton / Archivo Black / Oswald Bold style, readable on a phone from 2 meters away. Directly under the title, aligned to its left edge: "Estudo Bíblico | Gênesis 15" in bold white sans-serif, about one fifth of the title height. These are the only words in the image, spelled exactly as written, with the Portuguese accents.
+YouTube thumbnail, 16:9, minimalist, cinematic, photorealistic, high contrast. Starry desert night with a warm golden glow from a tent lamp, dominant color: deep night blue. RIGHT side of the frame: elderly man, long grey beard, weathered face, beige linen tunic, brown head cloth, seen in profile looking up at the countless stars with quiet hope, a lit tent behind him in the desert, the main person fills the right 40% of the frame and stays clear of any text. LEFT side: open, calm, uncluttered area holding the title. Title text, left-aligned, covering 55% of the width, in 2 lines: "ESPERE" / "NA PROMESSA", giant extra-bold sans-serif font in pure white, Anton / Archivo Black / Montserrat Black style, readable on a phone from 2 meters away. Directly under the title, aligned to its left edge: "Estudo Bíblico | Gênesis 15" in bold white sans-serif, about one fifth of the title height. These are the only words in the image, spelled exactly as written, with the Portuguese accents (Gênesis with a circumflex ê).
 ```
