@@ -120,6 +120,9 @@ foi enviado antes, o link vem do `publicado.json`) e `#Shorts`. O "Vídeo relaci
 longo no YouTube Studio (short → Vídeo relacionado).
 **Miniatura:** ponha `thumbnail.jpg` (ou `.png`, até 2 MB, 1280×720) na pasta do vídeo. Só vale para o vídeo completo (nos shorts o YouTube
 ignora) e exige o canal verificado por telefone (YouTube Studio → Configurações → Canal → Qualificação de recursos).
+**Capa pelo roteiro:** o roteirista escreve a seção "### Capa do YouTube" (texto da capa de 2–3 palavras, cor dominante e o prompt).
+No `preparar`, o programa cria `capa-prompt.txt` na pasta do vídeo: cole o prompt no Leonardo AI / Midjourney e salve a imagem
+escolhida ali mesmo como `capa.jpg` (1280×720, até 2 MB). O arquivo também avisa se a capa repete palavra do título.
 **Playlist dos shorts:** cada vídeo ganha uma playlist só com os shorts dele, **"Shorts | <título do vídeo>"** (pública, com o link
 do vídeo completo na descrição). O próximo vídeo cria a dele. O link fica no `publicado.json` ("playlist").
 No `.env`: `YT_PLAYLIST_SHORTS` muda o modelo do nome (`{titulo}` = título do vídeo; sem `{titulo}`, vira uma playlist só para todos);

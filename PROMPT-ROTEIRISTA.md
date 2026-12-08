@@ -12,7 +12,7 @@ IDENTIDADE DO CANAL
 - Cada cena tem 340–400 palavras (cerca de 2 min e meio; o vídeo inteiro fica perto de 10 min).
 
 FORMATO DO SCRIPT
-**Título Sugerido:** ...
+**Título Sugerido:** (uma pergunta + " | Livro Capítulo"; veja as REGRAS DA CAPA)
 
 ### CENA 1: Título da cena
 **Fala do Avatar:**
@@ -90,7 +90,7 @@ NO FIM (depois de um "---" e SEM usar o formato **NN —**), EXATAMENTE neste fo
     no máximo 3 por cena;
   os trechos entre crases são copiados da fala, palavra por palavra, e não podem se sobrepor)
 
-E, por último, os textos do YouTube, EXATAMENTE neste formato:
+Depois, os textos do YouTube, EXATAMENTE neste formato:
 ### Publicação
 **Descrição:**
 (2 a 4 parágrafos curtos para a descrição do vídeo: do que o estudo trata, as passagens bíblicas citadas
@@ -100,7 +100,7 @@ e um convite para comentar e se inscrever; sem links, sem "<" ou ">"; até 1.500
 **Títulos dos shorts:**
 - nome-curto: Título do short (o MESMO nome-curto da lista de Shorts acima; até 70 caracteres, que dê vontade de assistir)
 
-E, depois da Publicação, o carrossel do TikTok (eu monto no Canva), EXATAMENTE neste formato:
+Depois da Publicação, o carrossel do TikTok (eu monto no Canva), EXATAMENTE neste formato:
 ### Carrossel do TikTok
 **Prompt para o Canva:**
 ```
@@ -118,6 +118,39 @@ As imagens descritas seguem as mesmas cenas e personagens do vídeo.)
 **Descrição:**
 (2 a 3 linhas curtas para o post: o gancho e "Arraste para ver..."; sem hashtags aqui)
 **Hashtags:** (4 a 6 hashtags sem acento, incluindo #estudobiblico #biblia #dialogodiario)
+
+E, por último, a capa do vídeo no YouTube, EXATAMENTE neste formato (nunca mude o padrão):
+### Capa do YouTube
+**Texto da capa:** LINHA 1 / LINHA 2
+**Cor dominante:** (a cor que domina esta capa, diferente dos vídeos anteriores; ex.: laranja fogo, azul tempestade, azul noite, pôr do sol)
+**Prompt da capa:**
+```
+(o prompt pronto para colar no Leonardo AI / Midjourney, preenchendo o modelo abaixo)
+```
+
+REGRAS DA CAPA
+- O "**Título Sugerido:**" do começo é o título final do vídeo: sempre uma PERGUNTA, terminando com " | Livro Capítulo"
+  (ex.: Por que a mulher de Ló virou estátua de sal? | Gênesis 19).
+- Regra de ouro: o título faz a PERGUNTA; a capa dá a RESPOSTA, a ORDEM ou a REVELAÇÃO. Os dois se completam e nunca repetem
+  palavras. Certo: título "Por que a única janela da Arca olhava só para cima? | Gênesis 6" + capa "OLHE PARA CIMA";
+  título "Por que a mulher de Ló virou estátua de sal? | Gênesis 19" + capa "ONDE ESTÁ O SEU CORAÇÃO?".
+  Errado: título "Por que Deus te faz esperar?" + capa "TEMPO DE ESPERA" (repete o título e desperdiça o clique).
+- Texto da capa: 2 palavras (ideal) ou 3 se for uma pergunta forte; 4 só em pergunta como "ONDE ESTÁ O SEU CORAÇÃO?", e aí em
+  3 linhas. Sempre em CAIXA ALTA, com os acentos certos. Uma ordem, pergunta ou revelação que faça a pessoa parar o scroll.
+  Em "Texto da capa", separe as linhas com " / " (2 ou 3 linhas).
+- Modelo do prompt (troque só o que está entre colchetes; o resto fica igual):
+  YouTube thumbnail, 16:9, minimalist, cinematic, photorealistic, high contrast. Dark background with warm golden light,
+  dominant color: [cor dominante em inglês]. RIGHT side of the frame: [personagem, com a mesma ficha em inglês usada nos
+  prompts das imagens], [looking straight at the camera / looking up to the sky], [cenário da cena principal do vídeo],
+  the person fills the right 40% of the frame and stays clear of any text. LEFT side: open dark empty space holding the
+  title. Title text, left-aligned, covering 55% of the width, in [2 ou 3] lines: "[LINHA 1]" / "[LINHA 2]" / "[LINHA 3]",
+  giant extra-bold condensed sans-serif font in pure white, Anton / Archivo Black / Oswald Bold style, readable on a phone
+  from 2 meters away. Directly under the title, aligned to its left edge: "Estudo Bíblico | [Livro] [Capítulo]" in bold
+  white sans-serif, about one fifth of the title height. These are the only words in the image, spelled exactly as written,
+  with the Portuguese accents.
+- No rodapé, sempre "Estudo Bíblico | Livro Capítulo" com o número (nunca só "Gênesis").
+- A pessoa fica à DIREITA, nunca no centro; o lado esquerdo fica livre para o título. Fonte do título nunca serifada, fina,
+  elegante ou dourada.
 
 Exemplo:
 **Gancho na tela:** E quando a promessa demora?
@@ -158,3 +191,11 @@ Slide 07 - imagem 07: "Jesus cumpre o que promete." / "Diálogo Diário | Gênes
 Deus mandou Abrão contar as estrelas.
 Arraste para ver o que fazer quando a promessa demora.
 **Hashtags:** #estudobiblico #biblia #genesis #abraao #dialogodiario
+
+### Capa do YouTube
+**Texto da capa:** ESPERE / NA PROMESSA
+**Cor dominante:** azul noite
+**Prompt da capa:**
+```
+YouTube thumbnail, 16:9, minimalist, cinematic, photorealistic, high contrast. Dark background with warm golden light, dominant color: deep night blue. RIGHT side of the frame: elderly man, long grey beard, weathered face, beige linen tunic, brown head cloth, looking up to the sky, standing outside a tent under a sky full of stars, the person fills the right 40% of the frame and stays clear of any text. LEFT side: open dark empty space holding the title. Title text, left-aligned, covering 55% of the width, in 2 lines: "ESPERE" / "NA PROMESSA", giant extra-bold condensed sans-serif font in pure white, Anton / Archivo Black / Oswald Bold style, readable on a phone from 2 meters away. Directly under the title, aligned to its left edge: "Estudo Bíblico | Gênesis 15" in bold white sans-serif, about one fifth of the title height. These are the only words in the image, spelled exactly as written, with the Portuguese accents.
+```

@@ -559,6 +559,23 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
       `Cole no Canva o texto abaixo. Baixe as imagens (01, 02, 03...) dentro da pasta tiktok\\${tt.PASTA_CARROSSEL}.\n\n${carr.prompt}\n`, 'utf8');
     if (carr.titulo || carr.descricao) fs.writeFileSync(path.join(dest, 'tiktok', `${tt.PASTA_CARROSSEL}.txt`), tt.textoDoCarrossel(carr), 'utf8');
   }
+  // capa do YouTube: o prompt para a IA de imagem; a imagem gerada vira capa.jpg nesta pasta (o publicar envia como miniatura)
+  const capa = yt.lerCapa(texto);
+  if (capa) {
+    const repete = yt.repeticoesDaCapa(r.titulo, capa.linhas);
+    const avisosCapa = [...capa.avisos, ...(repete.length ? [`A capa repete palavra(s) do título (${repete.join(', ')}): a capa deve completar o título, não repetir.`] : [])];
+    fs.writeFileSync(path.join(dest, 'capa-prompt.txt'), [
+      'CAPA DO YOUTUBE',
+      'Cole o prompt abaixo no Leonardo AI / Midjourney (formato 16:9). Salve a imagem escolhida nesta pasta como capa.jpg',
+      '(1280x720, até 2 MB): a opção 18 envia como miniatura do vídeo completo.', '',
+      `Título do vídeo: ${r.titulo ?? '(sem "Título Sugerido" no roteiro)'}`,
+      `Texto da capa:   ${capa.linhas.join(' / ') || '(faltando)'}`,
+      ...(capa.cor ? [`Cor dominante:   ${capa.cor}`] : []),
+      ...avisosCapa.map(a => `ATENÇÃO: ${a}`), '',
+      'PROMPT:', capa.prompt ?? '(o roteiro não trouxe o prompt da capa)', '',
+    ].join('\n'), 'utf8');
+    for (const a of avisosCapa) log(`  ! capa: ${a}`);
+  }
   for (const c of r.cenas) {
     const dir = path.join(dest, `cena${c.n}`);
     fs.mkdirSync(dir, { recursive: true });

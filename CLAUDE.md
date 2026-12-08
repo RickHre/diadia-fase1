@@ -28,6 +28,8 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
    no acervo (vídeos como `tiktok-<nome>.mp4`, o resto na receita) e apaga junto. Textos de tudo em `<video>/tiktok-legendas.txt`. O modo TikTok Studio foi tirado (o usuário não viu ganho). LEIA-ME seção 10.
    Carrossel: o roteiro traz "### Carrossel do TikTok" (prompt do Canva + Título/Descrição/Hashtags); o `preparar` cria
    `tiktok/_prompt-carrossel-canva.txt`, `tiktok/carrossel/` (o usuário baixa as imagens do Canva ali) e `tiktok/carrossel.txt`.
+   Capa: "### Capa do YouTube" no roteiro → `capa-prompt.txt` na pasta do vídeo; o usuário gera a imagem fora e salva `capa.jpg`
+   (o `publicar` envia como miniatura). Regra do canal: o título pergunta, a capa responde (2–3 palavras, nunca repete o título).
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).

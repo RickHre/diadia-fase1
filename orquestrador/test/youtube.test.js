@@ -369,3 +369,16 @@ test('youtube: permissão antiga (sem playlists) não perde o envio; depois de r
   assert.equal(f2.chamadas.length, antes);                              // tudo feito: nada mais
   assert.equal(f2.playlists.length, 1);
 });
+
+test('capa: texto, cor e prompt da seção do roteiro; avisos de tamanho, caixa alta e repetição do título', async () => {
+  const { lerCapa, repeticoesDaCapa } = await import('../lib/youtube.js');
+  const c = lerCapa('### Publicação\n**Tags:** a\n\n### Capa do YouTube\n**Texto da capa:** ONDE ESTÁ / O SEU / CORAÇÃO?\n**Cor dominante:** laranja fogo\n**Prompt da capa:**\n```\nYouTube thumbnail, 16:9.\nRIGHT side.\n```\n');
+  assert.deepEqual(c.linhas, ['ONDE ESTÁ', 'O SEU', 'CORAÇÃO?']);
+  assert.equal(c.cor, 'laranja fogo');
+  assert.equal(c.prompt, 'YouTube thumbnail, 16:9.\nRIGHT side.');
+  assert.deepEqual(c.avisos, [], '"ONDE ESTÁ O SEU CORAÇÃO?" é a exceção de 4 palavras (artigo não conta)');
+  assert.equal(lerCapa('### Capa do YouTube\n**Texto da capa:** Tempo de espera longo e cansado\n').avisos.length, 2);
+  assert.deepEqual(repeticoesDaCapa('Por que Deus te faz esperar? | Gênesis 15', ['TEMPO DE', 'ESPERAR']), ['esperar']);
+  assert.deepEqual(repeticoesDaCapa('Por que a mulher de Ló virou estátua de sal? | Gênesis 19', ['ONDE ESTÁ', 'O SEU', 'CORAÇÃO?']), []);
+  assert.equal(lerCapa('### Publicação\n**Tags:** a'), null);
+});

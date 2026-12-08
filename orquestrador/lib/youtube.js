@@ -524,3 +524,31 @@ export async function publicarVideo(base, { config, sim = false, agendar: ag = n
   await shortsNaPlaylist(reg, arqReg, config, nomePlaylist, { token, fetch: f, log, linkVideo, tituloVideo: m.tituloVideo });
   return { enviados, registro: reg, avisos };
 }
+
+// Seção "### Capa do YouTube" do roteiro: texto da capa (linhas separadas por " / "), cor dominante e o prompt (bloco ```).
+export function lerCapa(textoRoteiro) {
+  const t = String(textoRoteiro ?? '').replace(/\r\n/g, '\n');
+  const ini = t.search(/^#{2,4}\s*Capa\b/im);
+  if (ini < 0) return null;
+  const resto = t.slice(ini).replace(/^.*\n?/, '');
+  const fim = resto.search(/^#{1,4}\s/m);
+  const bloco = fim >= 0 ? resto.slice(0, fim) : resto;
+  const prompt = /```[a-z]*\n([\s\S]*?)```/i.exec(bloco)?.[1]?.trim() ?? null;
+  const fora = bloco.replace(/```[\s\S]*?```/g, '');
+  const texto = /^\*\*Texto da capa:\*\*[ \t]*(.+)$/im.exec(fora)?.[1]?.trim() ?? null;
+  const cor = /^\*\*Cor dominante:\*\*[ \t]*(.+)$/im.exec(fora)?.[1]?.trim() ?? null;
+  if (!prompt && !texto) return null;
+  const linhas = texto ? texto.split('/').map(x => x.trim()).filter(Boolean) : [];
+  const avisos = [];
+  const palavras = linhas.join(' ').split(/\s+/).filter(w => w && !/^(o|a|os|as)$/i.test(w));   // artigos não contam
+  if (palavras.length > 4) avisos.push(`Texto da capa com ${palavras.length} palavras (o padrão é 2 ou 3; 4 só em pergunta forte).`);
+  if (texto && texto !== texto.toLocaleUpperCase('pt-BR')) avisos.push('Texto da capa fora de CAIXA ALTA.');
+  return { texto, linhas, cor, prompt, avisos };
+}
+// Palavras do texto da capa que já estão no título (a capa completa o título, nunca repete).
+export function repeticoesDaCapa(titulo, linhas) {
+  const sem = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ');
+  const curtas = new Set(['o', 'a', 'os', 'as', 'de', 'do', 'da', 'e', 'em', 'no', 'na', 'que', 'se', 'por', 'para', 'seu', 'sua', 'um', 'uma']);
+  const doTitulo = new Set(sem(String(titulo ?? '').split('|')[0]).split(/\s+/));
+  return [...new Set(sem(linhas.join(' ')).split(/\s+/).filter(w => w && !curtas.has(w) && doTitulo.has(w)))];
+}

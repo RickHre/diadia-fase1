@@ -673,6 +673,16 @@ test('preparar: base -> projetos/<nome> com cenas, fala, insercao, folha e víde
     assert.deepEqual(fs.readdirSync(tk).sort(), ['_MODELO-de-legenda.txt', '_prompt-carrossel-canva.txt', 'carrossel', 'carrossel.txt']);
     assert.match(fs.readFileSync(path.join(tk, '_prompt-carrossel-canva.txt'), 'utf8'), /tiktok\\carrossel\.\n\nCrie um carrossel\.\nSlide 01/);
     assert.equal(fs.readFileSync(path.join(tk, 'carrossel.txt'), 'utf8'), 'Título: 3 lições\nDescrição:\nArraste.\nHashtags: #biblia\n');
+    // com a seção da capa: capa-prompt.txt na pasta do vídeo (título, texto, cor, prompt e o aviso de palavra repetida)
+    fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE + '\n### Capa do YouTube\n**Texto da capa:** ESPERE / NA PROMESSA\n**Cor dominante:** azul noite\n**Prompt da capa:**\n```\nYouTube thumbnail, 16:9.\n```\n');
+    fs.writeFileSync(path.join(base, 'Cena 1.mp4'), 'v');
+    const logs = [];
+    const r3 = preparar(base, 'Terceiro', { log: (m) => logs.push(m), raiz: proj });
+    const cp = fs.readFileSync(path.join(proj, 'terceiro', 'capa-prompt.txt'), 'utf8');
+    assert.match(cp, /Salve a imagem escolhida nesta pasta como capa\.jpg/);
+    assert.match(cp, /Texto da capa: {3}ESPERE \/ NA PROMESSA\nCor dominante: {3}azul noite\n/);
+    assert.match(cp, /PROMPT:\nYouTube thumbnail, 16:9\.\n$/);
+    assert.ok(cp.includes(`Título do vídeo: ${r3.roteiro.titulo}`));
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
 
