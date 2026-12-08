@@ -5,7 +5,8 @@ a partir do script e dos vídeos do avatar. Fale com o usuário em português, d
 Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e decisões).
 
 ## O dia a dia (o normal é só isto)
-1. O usuário põe em `base/` o `script.txt` (feito com `PROMPT-ROTEIRISTA.md`) e `cena1.mp4` … `cena4.mp4`.
+1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito com `PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
+   e, se já tiver, a capa (`capa.png/.jpg`: o `preparar` converte para `capa.jpg` 1280×720 ≤ 2 MB).
    Ou um vídeo só, de qualquer nome: o `transcrever` divide nas cenas sozinho (corta nas pausas entre as cenas).
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
    Faz preparar → transcrever → rascunho das folhas → imagens por IA → b-roll → gerar → revisão no GitHub.

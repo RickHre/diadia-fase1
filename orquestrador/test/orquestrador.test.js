@@ -683,6 +683,16 @@ test('preparar: base -> projetos/<nome> com cenas, fala, insercao, folha e víde
     assert.match(cp, /Texto da capa: {3}ESPERE \/ NA PROMESSA\nCor dominante: {3}azul noite\n/);
     assert.match(cp, /PROMPT:\nYouTube thumbnail, 16:9\.\n$/);
     assert.ok(cp.includes(`Título do vídeo: ${r3.roteiro.titulo}`));
+    // capa pronta na base (PNG grande, como sai do Leonardo): vira capa.jpg 1280x720 até 2 MB e o original vai junto
+    const { spawnSync } = await import('node:child_process');
+    fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE); fs.writeFileSync(path.join(base, 'Cena 1.mp4'), 'v');
+    spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1792x1024', '-frames:v', '1', path.join(base, 'Capa.png')]);
+    preparar(base, 'Quarto', { log: () => {}, raiz: proj });
+    const q = path.join(proj, 'quarto');
+    assert.ok(fs.existsSync(path.join(q, 'capa-original.png')) && !fs.existsSync(path.join(base, 'Capa.png')));
+    const dim = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(q, 'capa.jpg')], { encoding: 'utf8' }).stdout.trim();
+    assert.equal(dim, '1280,720');
+    assert.ok(fs.statSync(path.join(q, 'capa.jpg')).size <= 2 * 1024 * 1024);
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
 

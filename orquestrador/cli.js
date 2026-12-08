@@ -559,6 +559,19 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
       `Cole no Canva o texto abaixo. Baixe as imagens (01, 02, 03...) dentro da pasta tiktok\\${tt.PASTA_CARROSSEL}.\n\n${carr.prompt}\n`, 'utf8');
     if (carr.titulo || carr.descricao) fs.writeFileSync(path.join(dest, 'tiktok', `${tt.PASTA_CARROSSEL}.txt`), tt.textoDoCarrossel(carr), 'utf8');
   }
+  // capa já pronta na base (capa/thumbnail/miniatura .png/.jpg/.webp): vira capa.jpg 1280x720 até 2 MB (limite do YouTube);
+  // o arquivo original vai junto para a pasta do vídeo (capa-original.*)
+  const arqCapa = listar(pb, /^(capa|thumbnail|miniatura)[^.]*\.(png|jpe?g|webp)$/i)[0];
+  if (arqCapa) {
+    const orig = path.join(dest, `capa-original${path.extname(arqCapa).toLowerCase()}`);
+    fs.renameSync(path.join(pb, arqCapa), orig);
+    const capaJpg = path.join(dest, 'capa.jpg');
+    for (const q of [2, 4, 7]) {
+      const x = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', orig, '-vf', 'scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720', '-q:v', String(q), capaJpg], { encoding: 'utf8' });
+      if (x.status !== 0) { log(`  ! capa: o ffmpeg não converteu ${arqCapa} (${(x.stderr || '').trim().slice(0, 150)}); salve capa.jpg à mão.`); break; }
+      if (fs.statSync(capaJpg).size <= 2 * 1024 * 1024) { log(`  Capa: ${arqCapa} → capa.jpg (1280×720, ${(fs.statSync(capaJpg).size / 1024).toFixed(0)} KB)`); break; }
+    }
+  }
   // capa do YouTube: o prompt para a IA de imagem; a imagem gerada vira capa.jpg nesta pasta (o publicar envia como miniatura)
   const capa = yt.lerCapa(texto);
   if (capa) {

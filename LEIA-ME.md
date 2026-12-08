@@ -123,6 +123,8 @@ ignora) e exige o canal verificado por telefone (YouTube Studio → Configuraç�
 **Capa pelo roteiro:** o roteirista escreve a seção "### Capa do YouTube" (texto da capa de 1 a 3 palavras, cor dominante e o prompt).
 No `preparar`, o programa cria `capa-prompt.txt` na pasta do vídeo: cole o prompt no Leonardo AI / Midjourney e salve a imagem
 escolhida ali mesmo como `capa.jpg` (1280×720, até 2 MB). O arquivo também avisa se a capa repete palavra do título.
+Se a capa já estiver pronta, ponha-a na `base` junto com o roteiro e as cenas (`capa.png`, `capa.jpg` ou `.webp`): o `preparar`
+converte para `capa.jpg` 1280×720 até 2 MB e guarda o original como `capa-original.*`.
 **Playlist dos shorts:** cada vídeo ganha uma playlist só com os shorts dele, **"Shorts | <título do vídeo>"** (pública, com o link
 do vídeo completo na descrição). O próximo vídeo cria a dele. O link fica no `publicado.json` ("playlist").
 No `.env`: `YT_PLAYLIST_SHORTS` muda o modelo do nome (`{titulo}` = título do vídeo; sem `{titulo}`, vira uma playlist só para todos);
