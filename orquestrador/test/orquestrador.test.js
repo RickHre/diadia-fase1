@@ -621,11 +621,12 @@ test('respiro: nenhum trecho com mais de 7 s sem estímulo; começa em frase; fr
   assert.deepEqual(respiros(10, [[0, 4], [6, 10]], pal), [], 'sem vazio longo, nada entra');
 });
 
-test('corretor: grafia e pontuação do script com o tempo do Whisper; palavra não ouvida entra, extra fica', async () => {
+test('corretor: grafia e pontuação do script com o tempo do Whisper; palavra não ouvida entra, extra sai (ou fica, com manterExtras)', async () => {
   const { corrigirComScript } = await import('../lib/corretor.js');
   const ouvido = 'abraao creu no senhor e isso foi creditado como justica ta'.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.8 }));
   const r = corrigirComScript(ouvido, '"Abrão creu no Senhor, e isso lhe foi creditado como justiça."');
-  assert.equal(r.words.map(w => w.text).join(' '), '"Abrão creu no Senhor, e isso lhe foi creditado como justiça." ta');
+  assert.equal(r.words.map(w => w.text).join(' '), '"Abrão creu no Senhor, e isso lhe foi creditado como justiça."');
+  assert.equal(corrigirComScript(ouvido, '"Abrão creu no Senhor, e isso lhe foi creditado como justiça."', { manterExtras: true }).words.at(-1).text, 'ta');
   assert.deepEqual(r.words[6], { text: 'lhe', start: 5.4, end: 5.8 });                     // dividiu o tempo de "isso"
   assert.deepEqual(r.words[5], { text: 'isso', start: 5, end: 5.4 });
   assert.equal(r.relatorio.faltando.length, 1);
@@ -924,7 +925,7 @@ test('plano: o short não pega a fala vizinha e a parte do TikTok não tem inscr
   assert.equal(semCanal.saidas.find(x => x.id === 'parte-1').parte.canal, undefined);
 });
 
-test('imagens: legenda com o título do roteiro; some no 16:9 quando as palavras estão na tela', async () => {
+test('imagens: legenda com o título do roteiro; no 16:9 só no trecho livre (sem trecho livre, some)', async () => {
   const { tituloDaImagem } = await import('../lib/insercoes.js');
   assert.equal(tituloDaImagem({ nome_sugestivo: ' Ló  puxado pela mão ' }), 'Ló puxado pela mão');
   assert.equal(tituloDaImagem({ titulo: 'Outro', nome_sugestivo: 'X' }), 'Outro');
@@ -941,7 +942,10 @@ test('imagens: legenda com o título do roteiro; some no 16:9 quando as palavras
   const { plano, erros } = montarPlano(f, w, pv2, { duracaoVideo: w.at(-1).end + 0.5 });
   assert.deepEqual(erros, []);
   const h = plano.saidas.find(s => s.id === 'completo'), v = plano.saidas.find(s => s.id === 'short-a');
-  assert.deepEqual(h.broll.map(b => b.titulo), ['Abrão olha as estrelas', null], 'no 16:9 a 2ª some (palavras embaixo ao mesmo tempo)');
+  assert.deepEqual(h.broll.map(b => b.titulo), ['Abrão olha as estrelas', null], 'no 16:9 a 2ª some (palavras a imagem toda)');
+  const { trechoLivre } = await import('../lib/plano.js');
+  assert.deepEqual(trechoLivre(10, 17, [{ inicio: 14, fim: 16 }], 2), { de: 10, ate: 13.7 });   // o título sai antes do texto entrar
+  assert.equal(trechoLivre(10, 17, [{ inicio: 11, fim: 16.5 }], 2), null);
   assert.deepEqual(v.broll.map(b => b.titulo), ['Abrão olha as estrelas', 'A aliança'], 'no 9:16 a legenda fica no alto');
   const html = compilarSaida(h, pv2).html ?? compilarSaida(h, pv2);
   assert.match(String(html), /class="br-leg"[^>]*>.*Abrão olha as estrelas/);
@@ -974,4 +978,20 @@ test('trilha: a de TRILHA-ATUAL.txt; sem ele, a colocada por último em canal/tr
     assert.equal(path.basename(trilhaMaisNova(d)), 'nova-piano.mp3');
     assert.equal(trilhaMaisNova(path.join(d, 'nada')), null);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('b-roll: fica 7 s por padrão, mas para antes da próxima imagem, de uma câmera ou no fim da fala', async () => {
+  const { importarInsercoes } = await import('../lib/insercoes.js');
+  const txt = 'um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove vinte vinteum vintedois';
+  const words = txt.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.9 }));
+  const cands = [{ nome: 'a.jpg', rel: 'imagens/a.jpg' }, { nome: 'b.jpg', rel: 'imagens/b.jpg' }, { nome: 'c.jpg', rel: 'imagens/c.jpg' }];
+  const folha = { eventos: [{ id: 'k1', tipo: 'camera', em: 'quinze dezesseis' }], saidas: [] };
+  const ins = { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres' }, { nome_arquivo: 'b.jpg', onde: 'nove dez onze' }, { nome_arquivo: 'c.jpg', onde: 'dezoito dezenove vinte' }] };
+  const r = importarInsercoes(folha, ins, words, cands);
+  const t = r.importados.map(b => [b.inicio, b.fim]);
+  assert.deepEqual(t[0], [0, 6.9]);          // 7 s (até "sete")
+  assert.deepEqual(t[1], [8, 13.9]);         // para antes da câmera em "quinze" (14 s)
+  assert.deepEqual(t[2], [17, 21.9]);        // fim da fala
+  const fixa = importarInsercoes(folha, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres', duracao: 4 }] }, words, cands).importados[0];
+  assert.ok(fixa.fim - fixa.inicio <= 4);    // "duracao" na inserção manda
 });

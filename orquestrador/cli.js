@@ -830,10 +830,10 @@ function gravarTranscricao(c, bruta, fala, fim, log) {
   if (fala) {
     const r = corrigirComScript(bruta, fala, { fim }), R = r.relatorio;
     words = r.words;
-    linhas.push(`Corrigida pelo script: ${(R.taxa * 100).toFixed(0)}% iguais · ${R.corrigidas.length} grafias corrigidas · ${R.faltando.length} palavras do script inseridas · ${R.extras.length} faladas fora do script.`);
+    linhas.push(`Corrigida pelo script: ${(R.taxa * 100).toFixed(0)}% iguais · ${R.corrigidas.length} grafias corrigidas · ${R.faltando.length} palavras do script inseridas · ${R.extras.length} ouvidas fora do script (descartadas).`);
     if (R.corrigidas.length) linhas.push('', 'GRAFIA CORRIGIDA:', ...R.corrigidas.map(t => '  ' + t));
     if (R.faltando.length) linhas.push('', 'NO SCRIPT, NÃO OUVIDAS (inseridas com o tempo da vizinha):', ...R.faltando.map(t => '  ' + t));
-    if (R.extras.length) linhas.push('', 'FALADAS FORA DO SCRIPT (mantidas):', ...R.extras.map(t => '  ' + t));
+    if (R.extras.length) linhas.push('', 'OUVIDAS FORA DO SCRIPT (descartadas: o avatar lê o script; confira se não faltou nada):', ...R.extras.map(t => '  ' + t));
   } else linhas.push('Sem fala.txt: transcrição sem correção.');
   fs.writeFileSync(path.join(c, 'transcricao.json'), JSON.stringify({ words }), 'utf8');
   fs.writeFileSync(path.join(c, 'relatorio-transcricao.txt'), linhas.join('\n') + '\n', 'utf8');

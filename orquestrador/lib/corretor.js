@@ -4,7 +4,8 @@ import { norm } from './texto.js';
 // dinâmica, como um "diff" de palavras) e usa a grafia do script (acentos, nomes, pontuação, maiúsculas) com o TEMPO do Whisper.
 //  - palavra igual ou parecida: fica a do script;
 //  - palavra do script que o Whisper não ouviu: entra dividindo o tempo da palavra vizinha;
-//  - palavra que o avatar falou e não está no script: fica como o Whisper ouviu, e vai para o relatório.
+//  - palavra ouvida que não está no script: SAI do texto (o avatar lê o script palavra por palavra, então é erro de escuta do
+//    Whisper, ex.: "sinal em Caim, Tem para que"); vai para o relatório. opcoes.manterExtras = true mantém (fala livre).
 
 function parecida(a, b) {                       // 0..1, pelas letras em comum (distância de edição)
   if (a === b) return 1;
@@ -92,7 +93,7 @@ export function corrigirComScript(words, scriptTexto, opcoes = {}) {
       out.push({ text: x.s.text, start: x.w.start, end: x.w.end });
     } else if (x.w) {
       rel.extras.push(`"${x.w.text}" em ${x.w.start.toFixed(1)} s (…${ctx(k)}…)`);
-      out.push({ text: x.w.text, start: x.w.start, end: x.w.end });
+      if (opcoes.manterExtras) out.push({ text: x.w.text, start: x.w.start, end: x.w.end });
     } else {
       rel.faltando.push(`"${x.s.text}" (…${ctx(k)}…)`);
       out.push({ text: x.s.text, start: null, end: null });

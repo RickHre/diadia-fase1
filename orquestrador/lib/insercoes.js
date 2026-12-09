@@ -1,4 +1,4 @@
-import { ocorrencias } from './ancoras.js';
+import { ocorrencias, resolverQuando } from './ancoras.js';
 import { norm, tokens } from './texto.js';
 
 // Importa o insercao.json (tempos de b-roll em segundos) para a Folha Mestre como eventos "broll" ancorados em FRASES
@@ -20,6 +20,9 @@ function trechoDaFala(words, inicio, fim) {
 // Trecho pelo texto do script: acha o começo de "onde" (as primeiras 8 palavras, encurtando até 3) e vai até o fim do trecho
 // falado ou até "max" segundos, o que vier antes (o script costuma marcar trechos longos; a imagem não deve cobrir o avatar demais).
 export const DURACAO_MAX = 6, DURACAO_MIN = 4;
+// Tempo padrão da imagem na tela (padrão do canal): ela fica DURACAO_ALVO s, a não ser que esbarre na próxima imagem, numa câmera,
+// gancho ou encerramento, na borda de um short/parte ou no fim da fala (aí termina antes). "duracao" na inserção manda nela.
+export const DURACAO_ALVO = 7;
 export function trechoPelaFrase(words, onde, max = DURACAO_MAX) {
   const alvo = tokens(onde);
   for (let n = Math.min(8, alvo.length); n >= Math.min(3, alvo.length); n--) {
@@ -95,6 +98,7 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
     const chave = PREFIXO_ASSET + String(x.nome_arquivo).replace(/\.[^.]+$/, '').replace(/^\d+[-_ ]*/, '').slice(0, 40);
     assets[chave] = { arquivo: arq.rel };
     eventos.push({ id: '', tipo: 'broll', de, ate: ancoraAte(words, t.i, t.j), asset: chave, inicio: words[t.i].start, fim: words[t.j].end, texto: x.texto,
+      _i: t.i, _j: t.j, _alvo: x.duracao ?? (x.onde ? insercao.duracao_alvo ?? DURACAO_ALVO : null),
       ...(Array.isArray(x.foco) ? { foco: x.foco } : {}), ...(x.movimento ? { movimento: x.movimento } : {}),   // ajuste por imagem
       ...(tituloDaImagem(x) != null ? { titulo: tituloDaImagem(x) } : {}) });
   });
@@ -108,7 +112,20 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
     if (colado) ant.saida = 'corte';
     final.push({ ...e, id: `${PREFIXO_EV}${final.length + 1}`, movimento: e.movimento ?? MOVIMENTOS[final.length % 2], ...(colado ? { entrada: 'corte' } : {}) });
   });
-  const limpos = final.map(({ inicio, fim, texto, ...ev }) => ev);
+  // Estica cada imagem até o tempo padrão, parando antes do que viria a atrapalhar
+  const barreiras = [];
+  for (const ev of folha.eventos ?? []) if (['camera', 'gancho', 'encerramento'].includes(ev.tipo)) { const q = resolverQuando(words, ev); if (!q.erro) barreiras.push(q.inicio); }
+  for (const s of folha.saidas ?? []) if (s.de || s.t != null) { const q = resolverQuando(words, s); if (!q.erro) barreiras.push(q.inicio, ...(q.fim != null ? [q.fim] : [])); }
+  final.forEach((e, k) => {
+    if (!e._alvo || e.fim - e.inicio >= e._alvo) return;
+    const prox = final[k + 1];
+    const limite = Math.min(e.inicio + e._alvo, prox ? prox.inicio : Infinity, ...barreiras.filter(b => b > e.fim + 0.01));
+    let j = e._j; while (j + 1 < words.length && words[j + 1].end <= limite + 0.01) j++;
+    if (j === e._j) return;
+    e._j = j; e.fim = words[j].end; e.ate = ancoraAte(words, e._i, j);
+    if (prox && prox.inicio - e.fim < 0.3) { e.saida = 'corte'; prox.entrada = 'corte'; }
+  });
+  const limpos = final.map(({ inicio, fim, texto, _i, _j, _alvo, ...ev }) => ev);
   const outrosEv = (folha.eventos ?? []).filter(e => !(e.tipo === 'broll' && new RegExp(`^${PREFIXO_EV}\\d+$`).test(e.id)));
   const outrosAssets = Object.fromEntries(Object.entries(folha.assets ?? {}).filter(([k]) => !k.startsWith(PREFIXO_ASSET)));
   return {

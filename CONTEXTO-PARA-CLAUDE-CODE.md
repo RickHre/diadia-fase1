@@ -59,7 +59,7 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
    (fal any-llm); chave FAL_KEY em `.env` (ignorado). Só gera o que falta; sem `--sim` só mostra plano e custo.
 7. **Fluxo pela pasta base** (LEIA-ME §7): `cli.js preparar` (lib/roteiro.js lê o script; ":" do script = pausa, vira vírgula),
    `transcrever` (lib/whisper.js: upload initiate+PUT em rest.alpha.fal.ai, fal-ai/whisper chunk_level word, apaga o áudio;
-   lib/corretor.js alinha com fala.txt), insercao com `"onde"` (âncora pelo começo, máx. 6 s; insercoes.js trechoPelaFrase),
+   lib/corretor.js alinha com fala.txt), insercao com `"onde"` (âncora pelo começo; a imagem fica 7 s, DURACAO_ALVO, parando antes da próxima imagem, câmera, gancho, encerramento, borda de short ou fim da fala; insercoes.js),
    `revisao` (rascunho remoto SEM aprovação, paralelo, juntado em <video>-revisao.mp4), `aprovar-tudo` (só o usuário roda),
    `finalizar` (final só aprovadas + juntar + apaga rascunhos). Próximo vídeo: Abrão / Gênesis 15 (script em base/; paleta nova
    para combinar com o avatar novo, a definir ao ver o vídeo).

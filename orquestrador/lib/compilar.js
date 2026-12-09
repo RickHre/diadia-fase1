@@ -48,11 +48,13 @@ export function compilarSaida(s, perfil) {
       ? `<video id="${b.id}-m" src="${src}" data-start="${b.inicio}" data-duration="${d}" data-media-start="${n(b.inicioNoArquivo)}" muted playsinline style="${pos}"></video>`
       : `<img id="${b.id}-m" src="${src}" alt="" style="${pos}">`;
     const nasce = b.entrada === 'fade' ? ' style="opacity:0"' : '';
-    // legenda com o título da imagem (vem do roteiro): entra logo depois da imagem e sai junto com ela
-    const comTitulo = b.titulo && b.fim - b.inicio >= 2;
+    // legenda com o título da imagem (vem do roteiro): aparece no trecho livre da imagem (tituloDe…tituloAte; sem eles, a imagem toda)
+    const tDe = b.tituloDe ?? b.inicio + 0.35, tAte = b.tituloAte ?? b.fim;
+    const comTitulo = b.titulo && tAte - tDe >= 1.5;
     const leg = comTitulo ? `<div id="${b.id}-t" class="br-leg" style="opacity:0"><span class="br-barra"></span><span>${esc(b.titulo)}</span></div>` : '';
     html.push(`<div id="${b.id}" class="clip broll" data-start="${b.inicio}" data-duration="${d}" data-track-index="1"${nasce}><div id="${b.id}-z" class="z" data-layout-allow-overflow style="transform-origin:${fx}% ${fy}%">${midia}</div>${leg}</div>`);
-    if (comTitulo) tw.push(`tl.fromTo('#${b.id}-t', { opacity: 0, y: ${vertical ? -14 : 14} }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, ${n(b.inicio + 0.35)});`);
+    if (comTitulo) tw.push(`tl.fromTo('#${b.id}-t', { opacity: 0, y: ${vertical ? -14 : 14} }, { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' }, ${n(tDe)});`);
+    if (comTitulo && b.fim - tAte > 0.05) tw.push(`tl.to('#${b.id}-t', { opacity: 0, duration: 0.4, ease: 'power1.in' }, ${n(Math.max(tDe + 0.6, tAte - 0.4))});`);
     const z = M.zoom, p = M.pan, f = Math.min(D.fade, d / 3);
     if (b.movimento === 'zoom_in_lento') tw.push(`tl.fromTo('#${b.id}-z', { scale: 1 }, { scale: ${1 + z}, duration: ${d}, ease: 'none' }, ${b.inicio});`);
     if (b.movimento === 'zoom_out_lento') tw.push(`tl.fromTo('#${b.id}-z', { scale: ${1 + z} }, { scale: 1, duration: ${d}, ease: 'none' }, ${b.inicio});`);

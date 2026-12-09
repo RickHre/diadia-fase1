@@ -166,12 +166,15 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       legendaAtiva: !!legenda,
       broll: ev.filter(e => e.tipo === 'broll').map(e => {
         const a = assets[e.asset];
+        // legenda da imagem: no 16:9 fica embaixo à esquerda e aparece só no maior trecho da imagem sem painel ou outro texto
+        // na tela (mín. 2 s); sem trecho livre, a imagem fica sem legenda. No 9:16 fica no alto, a imagem toda.
+        const tit = perfil.broll?.titulo === false || typeof e.titulo !== 'string' || !e.titulo.trim() ? null
+          : vertical ? { de: e.inicio + 0.35, ate: e.fim }
+          : trechoLivre(e.inicio + 0.35, e.fim, [...paineis.filter(p => !p.soSelo), ...elementos.filter(x => x.tipo !== 'encerramento')], 2);
         return { id: e.id, inicio: e.inicio, fim: e.fim, arquivo: a.arquivo, midia: tipoDoArquivo(a.arquivo),
           foco: e.foco ?? a.foco ?? [0.5, 0.4], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
           inicioNoArquivo: e.inicioNoArquivo ?? 0,
-          // legenda da imagem: no 16:9 fica embaixo à esquerda; some se houver painel ou outro texto na tela ao mesmo tempo
-          titulo: perfil.broll?.titulo === false || typeof e.titulo !== 'string' || !e.titulo.trim()
-            || (!vertical && [...paineis.filter(p => !p.soSelo), ...elementos.filter(x => x.tipo !== 'encerramento')].some(x => x.inicio < e.fim && e.inicio < (x.fim ?? x.inicio))) ? null : e.titulo.trim() };
+          titulo: tit && tit.ate - tit.de >= 2 ? e.titulo.trim() : null, ...(tit && tit.ate - tit.de >= 2 ? { tituloDe: seg(tit.de), tituloAte: seg(tit.ate) } : {}) };
       }),
       paineis, elementos, camera, cameraAuto, deslocar, transicao,
       deriva: perfil.movimento?.derivaContinua ?? 0,
@@ -291,6 +294,16 @@ export function momentoDoSelo(p, D) {
 
 // Câmera automática: aproxima de leve quando entra uma palavra-chave, número, contador ou tópico (sem b-roll por cima,
 // sem câmera manual e sem o avatar deslocado pelo painel). Trechos próximos viram um só.
+// Maior trecho dentro de [de, ate] sem nenhum dos itens na tela (com 0,3 s de folga em volta de cada um); null se < min.
+export function trechoLivre(de, ate, itens, min = 0) {
+  const ocup = itens.map(x => [x.inicio - 0.3, (x.fim ?? x.inicio) + 0.3]).filter(([a, b]) => a < ate && b > de).sort((p, q) => p[0] - q[0]);
+  let melhor = null, t = de;
+  const tenta = (a, b) => { if (b - a >= min && (!melhor || b - a > melhor.ate - melhor.de)) melhor = { de: a, ate: b }; };
+  for (const [a, b] of ocup) { tenta(t, Math.min(a, ate)); t = Math.max(t, b); }
+  tenta(t, ate);
+  return melhor;
+}
+
 export function camerasAutomaticas(zs, manuais, deslocar, brolls, cfg) {
   const livre = (a, b) => ![...manuais, ...deslocar, ...brolls].some(x => a < x.fim && x.inicio < b);
   const alvos = zs.filter(z => z.zona === 'inferior' || z.zona === 'lateral').filter(z => livre(z.inicio, z.fim)).sort((a, b) => a.inicio - b.inicio);

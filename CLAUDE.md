@@ -47,7 +47,7 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 ## Tipos de evento mais usados (perfil diadia-v2)
 `gancho` (texto, centro) · `palavras` (itens com `em`) · `frase` (`linhas` [{texto, em}], `realce`) · `citacao` (de/ate; mostra a fala) ·
 `referencia` (`ref`; `painel: false` = só o selo no canto; ou `em` + `leitura: {de, ate}` = painel com karaokê) ·
-`numero` (`valor`, `rotulo`) · `inscricao` (`texto`, `duracao`) · `encerramento` (`em`) · `broll` (vem do `insercao.json`; ids `br*`; `titulo` = legenda na tela, vem do "NN — Título" do roteiro).
+`numero` (`valor`, `rotulo`) · `inscricao` (`texto`, `duracao`) · `encerramento` (`em`) · `broll` (vem do `insercao.json`; ids `br*`; `titulo` = legenda na tela, vem do "NN — Título" do roteiro e, no 16:9, aparece só no trecho da imagem sem outro texto na tela (mín. 2 s); a imagem fica 7 s, menos se esbarrar na próxima imagem, câmera, gancho, encerramento ou borda de short).
 Trilha: a música de `canal/trilhas/TRILHA-ATUAL.txt` (sem ele, a última colocada na pasta).
 
 ## Quando algo der errado
