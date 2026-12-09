@@ -198,6 +198,9 @@ export function parteDaSaida(s, duracao, zonas, perfil, avisos, paineis = []) {
   const cantos = paineis.filter(p => p.leitura || p.soSelo).map(p => [Math.max(0, (p.tMove ?? p.inicio) - 0.35), p.fim + 0.1]).sort((a, b) => a[0] - b[0]);
   for (const [a, b] of cantos) { const u = parte.cedeAoSelo.at(-1); if (u && a <= u[1] + 1.5) u[1] = Math.max(u[1], b); else parte.cedeAoSelo.push([a, b]); }
   parte.cedeAoSelo = parte.cedeAoSelo.map(([a, b]) => [seg(a), seg(Math.min(duracao, b))]);
+  // chamada para o canal do YouTube nos últimos segundos de toda parte ("Estudo completo no canal" / "@arroba"), discreta, no alto
+  const K = P.canal === false ? null : { duracao: 6, rotulo: 'Estudo completo no canal', arroba: '@DialogoDiarioOficial', ...(P.canal ?? {}) };
+  if (K?.arroba) parte.canal = { inicio: seg(Math.max(0, duracao - Math.min(K.duracao, duracao / 3))), fim: seg(duracao), rotulo: K.rotulo, arroba: K.arroba };
   if (n < total) {
     const fade = perfil.transicao?.fadeSaida ?? 0.45, d = Math.min(P.chamada ?? 3.4, duracao / 3);
     const inicio = seg(Math.max(0, duracao - d)), fim = seg(duracao);

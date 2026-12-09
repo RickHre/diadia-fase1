@@ -269,6 +269,10 @@ export function cssLayout(s, perfil) {
 .pt-n{font-weight:800;font-size:${px(v ? 30 : 26)};letter-spacing:.24em;text-transform:uppercase;color:${C.acento};${sombra}}
 .pt-b{width:${px(56)};height:${px(4)};margin:${px(10)} 0 ${px(8)};background:${C.acento};border-radius:99px;transform-origin:0% 50%}
 .pt-h{font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 44 : 38)};line-height:1.15;letter-spacing:.01em;color:#FFFFFF;opacity:${perfil.titulo?.opacidade ?? 0.55};text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.cn{z-index:43;pointer-events:none}
+.cn-cx{position:absolute;left:50%;transform:translateX(-50%);top:${px(H * (v ? 0.575 : 0.2))};display:flex;flex-direction:column;align-items:center;text-align:center;white-space:nowrap;padding:${px(12)} ${px(30)};border-radius:${px(18)};background:rgba(0,0,0,.38);opacity:.92}
+.cn-r{font-weight:600;font-size:${px(v ? 28 : 24)};text-transform:uppercase;letter-spacing:.18em;color:${C.acento};${sombra}}
+.cn-a{font-weight:800;font-size:${px(v ? 44 : 38)};letter-spacing:.01em;color:#FFFFFF;margin-top:${px(4)};${sombra}}
 .ch{z-index:42;pointer-events:none}
 .ch-veu{position:absolute;left:0;right:0;top:${px(H * (v ? 0.36 : 0.3))};height:${px(H * (v ? 0.34 : 0.42))};background:radial-gradient(ellipse 70% 50% at 50% 50%, ${fundo}C8 0%, ${fundo}80 45%, ${fundo}00 100%)}
 .ch-cx{position:absolute;left:0;right:0;top:${px(H * (v ? 0.43 : 0.38))};display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -292,6 +296,11 @@ export function compilarParte(s, perfil) {
   // o selo da Bíblia também vai para o canto superior esquerdo: a parte sai antes dele chegar e volta quando ele sai
   for (const [a, b] of P.cedeAoSelo ?? []) tw.push(`tl.to('#pt', { opacity: 0, x: -16, duration: 0.35, ease: 'power2.in' }, ${a});`,
     `tl.to('#pt', { opacity: 1, x: 0, duration: 0.5, ease: 'power2.out' }, ${b});`);
+  const K = P.canal;
+  if (K) {
+    html.push(`<div id="cn" class="clip cn" data-start="${K.inicio}" data-duration="${n2(K.fim - K.inicio)}" data-track-index="8"><div class="cn-cx" id="cn-cx"><div class="cn-r">${esc(K.rotulo)}</div><div class="cn-a">${esc(K.arroba)}</div></div></div>`);
+    tw.push(`tl.fromTo('#cn-cx', { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, ${n2(K.inicio)});`);
+  }
   const C = P.chamada;
   if (C) {
     html.push(`<div id="ch" class="clip ch" data-start="${C.inicio}" data-duration="${n2(C.fim - C.inicio)}" data-track-index="7"><div class="ch-veu" id="ch-veu"></div><div class="ch-cx"><div class="ch-t" id="ch-t">${esc(C.texto)}</div><div class="ch-m"><div class="ch-d" id="ch-d">${esc(C.destino)}</div></div><div class="ch-l" id="ch-l"></div></div></div>`);

@@ -247,7 +247,9 @@ Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--s
 - **Uma Folha Mestre por bloco** importado no Blueprint.
 - **Partes do TikTok** (`parte-1` … `parte-4`): o rascunho cria uma por cena, a cena INTEIRA em `9:16` com o visual dos shorts, o selo
   "PARTE N/T" + nome da história (do Título Sugerido) no topo à direita, fade nas duas pontas e, menos na última, a chamada
-  "Continua na Parte N+1" nos últimos ~3 s (só texto). Saem em `cenaN/renders/parte-N.mp4`, vão para o acervo e NÃO vão para o YouTube; vão ao TikTok pela opção `20` (seção 10).
+  "Continua na Parte N+1" nos últimos ~3 s (só texto). Nos últimos 6 s de toda parte aparece, discreta e centralizada na altura
+  do peito (acima da legenda, sem cobrir o rosto), a chamada "Estudo completo no canal / @DialogoDiarioOficial"
+  (texto no perfil: `"parte": { "canal": { "rotulo", "arroba", "duracao" } }`; `"canal": false` desliga). Saem em `cenaN/renders/parte-N.mp4`, vão para o acervo e NÃO vão para o YouTube; vão ao TikTok pela opção `20` (seção 10).
 - **Shorts** são saídas `9:16` com `de`/`ate` (frases da fala). O corte recomeça do zero e as imagens daquele trecho são recortadas para 9:16.
 - **Legenda**: por padrão ligada no 9:16 e desligada no 16:9 (perfil). Vale forçar por folha (`"legenda": { "ativa": false }`) ou por saída (`"legenda": true`). **Sempre some enquanto um painel (destaque ou referência) está na tela.**
 - **Preview obrigatório**: o render só aceita uma saída aprovada; se a composição mudar depois da aprovação, é preciso aprovar de novo.

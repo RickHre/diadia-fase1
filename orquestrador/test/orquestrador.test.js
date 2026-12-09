@@ -914,6 +914,14 @@ test('plano: o short não pega a fala vizinha e a parte do TikTok não tem inscr
   const sh = plano.saidas.find(x => x.id === 'short-a'), muita = ws.find(w => w.text === 'Muita');
   assert.ok(sh.origem.fim < muita.start, 'termina antes de "Muita"');
   assert.ok(!plano.saidas.find(x => x.id === 'parte-1').elementos.some(e => e.tipo === 'inscricao'), 'parte sem inscrição');
+  // chamada para o canal do YouTube nos últimos segundos da parte (até 1/3 dela); o short não tem
+  const pt = plano.saidas.find(x => x.id === 'parte-1');
+  assert.deepEqual({ ...pt.parte.canal, inicio: undefined }, { inicio: undefined, fim: pt.duracao, rotulo: 'Estudo completo no canal', arroba: '@DialogoDiarioOficial' });
+  assert.ok(Math.abs(pt.parte.canal.inicio - Math.max(0, pt.duracao - Math.min(6, pt.duracao / 3))) < 0.01);
+  assert.match(compilarSaida(pt, pv2).html ?? String(compilarSaida(pt, pv2)), /class="cn-a">@DialogoDiarioOficial</);
+  assert.equal(sh.parte, undefined);
+  const semCanal = montarPlano(f, ws, { ...pv2, parte: { ...(pv2.parte ?? {}), canal: false } }, { duracaoVideo: ws.at(-1).end + 0.5 }).plano;
+  assert.equal(semCanal.saidas.find(x => x.id === 'parte-1').parte.canal, undefined);
 });
 
 test('imagens: legenda com o título do roteiro; some no 16:9 quando as palavras estão na tela', async () => {
