@@ -946,7 +946,7 @@ test('imagens: legenda com o título do roteiro; no 16:9 só no trecho livre (se
   const { trechoLivre } = await import('../lib/plano.js');
   assert.deepEqual(trechoLivre(10, 17, [{ inicio: 14, fim: 16 }], 2), { de: 10, ate: 13.7 });   // o título sai antes do texto entrar
   assert.equal(trechoLivre(10, 17, [{ inicio: 11, fim: 16.5 }], 2), null);
-  assert.deepEqual(v.broll.map(b => b.titulo), ['Abrão olha as estrelas', 'A aliança'], 'no 9:16 a legenda fica no alto');
+  assert.deepEqual(v.broll.map(b => b.titulo), [null, null], 'no 9:16 (shorts e partes) não há legenda da imagem');
   const html = compilarSaida(h, pv2).html ?? compilarSaida(h, pv2);
   assert.match(String(html), /class="br-leg"[^>]*>.*Abrão olha as estrelas/);
 });
