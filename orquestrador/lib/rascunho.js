@@ -100,7 +100,8 @@ const LIVROS = Object.fromEntries(Object.entries({
 const PREFIXO = { 1: '1', 2: '2', 3: '3', primeira: '1', primeiro: '1', segunda: '2', segundo: '2', terceira: '3', terceiro: '3' };
 
 // [{ i, j, ref, livro, cap, versiculo, leituraDireta }]: i..j = palavras da referência ("Salmos 62:8,"); leituraDireta = termina em ":".
-// "no versículo 6" sozinho: usa o capítulo principal do vídeo (o mais citado), ou o da última referência.
+// "no versículo 6" sozinho: usa o capítulo da última referência da cena ("Gênesis 45:5 ... no versículo 8" = Gn 45:8;
+// "Salmos 105:17 ... o versículo 19" = Sl 105:19); sem referência antes na cena, o capítulo principal do vídeo (o mais citado).
 export function referencias(words, principal = null) {
   const out = [];
   let atual = null;                                          // livro e capítulo da última referência (para "no versículo 6")
@@ -120,7 +121,7 @@ export function referencias(words, principal = null) {
       out.push({ i: a, j: fimRef, ...atual, ref: `${pre}${LIVROS[kk]} ${m[1]}${vers ? ':' + vers : ''}`, versiculo: !!vers, leituraDireta: vers != null && /:$/.test(words[fimRef].text) });
       k = fimRef;
     } else if (/^vers[ií]culos?$/i.test(limpa(words[k].text)) && (principal ?? atual) && /^\d+/.test(words[k + 1]?.text ?? '')) {
-      const v = /^\d+(?:-\d+)?/.exec(words[k + 1].text)[0], c = principal ?? atual;
+      const v = /^\d+(?:-\d+)?/.exec(words[k + 1].text)[0], c = atual ?? principal;
       out.push({ i: k, j: k + 1, livro: c.livro, cap: c.cap, ref: `${c.livro} ${c.cap}:${v}`, versiculo: true, leituraDireta: /:$/.test(words[k + 1].text) });
       k++;
     }

@@ -43,9 +43,18 @@ REGRAS PARA AS FALAS
 
 REGRAS PARA AS IMAGENS
 - 4 a 5 imagens por cena, uma a cada ~25–35 s, em momentos NARRATIVOS (cena bíblica que dá para ver),
-  nunca em trechos de aplicação abstrata. Mínimo de 8 s entre duas imagens.
+  nunca em trechos de aplicação abstrata. Mínimo de 8 s entre duas imagens (fora a sequência, abaixo).
 - "Onde inserir": copie da fala, palavra por palavra, o trecho onde a imagem deve COMEÇAR (8–15 palavras).
-  A imagem entra no início desse trecho e fica no máximo 6 s. Nada de resumir ou parafrasear.
+  A imagem entra no início desse trecho e fica cerca de 7 s. Nada de resumir ou parafrasear.
+- Imersão: quando a fala convida a imaginar ("imagine a cena", "pensa nisso", "agora visualiza") e descreve um lugar,
+  uma cidade ou um acontecimento que dá para ver, ponha uma imagem exatamente ali, mostrando o que está sendo descrito
+  (a cidade, o lugar, o momento). Só quando a descrição for concreta; reflexão abstrata não ganha imagem.
+- Sequência (opcional, você decide): quando o contexto pedir movimento e ação (uma fuga, uma perseguição, uma chegada,
+  um antes e depois), use DUAS imagens seguidas, cada uma com o seu bloco e o seu "Onde inserir". A segunda deve
+  começar pelo menos 12 palavras (cerca de 5 s) depois do começo da primeira; aí a primeira sai e a segunda entra num
+  corte seco. Mais perto que isso, o programa descarta a segunda. As duas mostram a mesma cena em momentos diferentes
+  (mesma luz, mesmo lugar, personagens com a mesma ficha), para parecer continuação. No máximo 1 sequência por cena;
+  a sequência conta como 2 imagens no total da cena.
 - O "Título da imagem" aparece NA TELA, como legenda, enquanto a imagem está no vídeo. Escreva como legenda de
   documentário: frase curta de até 6 palavras (cerca de 35 letras) que diga quem e o quê ("Ló puxado pela mão dos anjos",
   "A mulher olha para trás"); maiúscula só no começo e nos nomes próprios; sem ponto final, sem aspas, sem referência bíblica.
@@ -55,6 +64,8 @@ REGRAS PARA AS IMAGENS
 - Personagens: no começo, crie uma FICHA fixa em inglês para cada personagem (ex.: Abram: "elderly man,
   long grey beard, weathered face, beige linen tunic, brown head cloth") e repita a ficha IGUAL em todo
   prompt em que ele aparecer.
+  Se o personagem envelhece na história (José com 17, 30 e 39 anos), mude só a idade e a roupa; o rosto continua
+  igual em todas as fases (mesmo cabelo, mesma barba, mesmos olhos e pele), para o público reconhecer que é ele.
 - Diga a quantidade de pessoas: "exactly ONE ...", "exactly TWO ...".
 - NÃO use "Negative" nem "avoid", "no crowd", "without X": o gerador não entende negação, e citar algo faz
   ele aparecer. Descreva só o que deve existir: em vez de "no crowd", escreva "empty desert, nobody else in

@@ -752,15 +752,34 @@ test('rascunho: lê as sugestões de edição do roteiro (gancho, paleta, shorts
   assert.deepEqual(lerSugestoes('sem seção').shorts, []);
 });
 
-test('rascunho: referências bíblicas, "versículo N" no capítulo principal e falas entre aspas', () => {
+test('rascunho: referências bíblicas, "versículo N" no capítulo da última referência e falas entre aspas', () => {
   const w = fala('encontramos Abrão em Gênesis, capítulo 15. Olha em 2 Coríntios 4:18: nós não fixamos os olhos. E no versículo 6: "Abrão creu no Senhor." Daniel 3 amigos.');
   const r = referencias(w, { livro: 'Gn', cap: '15' });
-  assert.deepEqual(r.map(x => x.ref), ['Gn 15', '2Co 4:18', 'Gn 15:6']);
+  assert.deepEqual(r.map(x => x.ref), ['Gn 15', '2Co 4:18', '2Co 4:6']);
+  assert.deepEqual(referencias(fala('E no versículo 6: "Abrão creu." Depois.'), { livro: 'Gn', cap: '15' }).map(x => x.ref), ['Gn 15:6']);   // nada antes na cena: capítulo principal
   assert.equal(r[1].leituraDireta, true);
   assert.deepEqual(capituloPrincipal([w, fala('lembre de Gênesis 15 hoje')]), { livro: 'Gn', cap: '15' });
   const q = aspas(w);
   assert.equal(q.length, 1);
   assert.equal(w[q[0].j].text, 'Senhor."');
+});
+
+test('rascunho: "versículo N" logo após uma referência fica no capítulo dela', () => {
+  const w = fala('E José diz em Gênesis 45:5: "Agora, pois, não vos entristeçais." E no versículo 8: "Assim, não fostes vós." Em Atos 7:9 lemos isto. E no versículo 10 também.');
+  assert.deepEqual(referencias(w, { livro: 'Gn', cap: '37' }).map(x => x.ref), ['Gn 45:5', 'Gn 45:8', 'At 7:9', 'At 7:10']);
+  assert.deepEqual(referencias(fala('Salmos 105:17: "Mandou um varão." e o versículo 19 completa'), { livro: 'Gn', cap: '37' }).map(x => x.ref), ['Sl 105:17', 'Sl 105:19']);
+});
+
+test('integridade: palavra esticada pelo Whisper por cima da fala não esconde a lacuna', async () => {
+  const { findGaps, activityFromIntervals, duracaoMaxDaPalavra } = await import('../lib/integridade/integrity.js');
+  const act = activityFromIntervals([[0, 2], [2.2, 8]], 10);
+  // o Whisper omitiu 2,5–8 s e esticou o "E" de 2,2 até 8 s
+  const words = [{ text: 'Gênesis', start: 0, end: 0.6 }, { text: '45,', start: 0.6, end: 1.2 }, { text: '5', start: 1.2, end: 2 }, { text: 'E', start: 2.2, end: 8 }];
+  const g = findGaps(words, act);
+  assert.equal(g.length, 1); assert.ok(g[0].start < 3 && g[0].end >= 7.9, JSON.stringify(g));
+  // palavras de duração normal continuam cobrindo a própria fala
+  assert.ok(duracaoMaxDaPalavra('entristeçais,') >= 1.5); assert.ok(duracaoMaxDaPalavra('E') < 0.7);
+  assert.deepEqual(findGaps([{ text: 'entristeçais,', start: 2.2, end: 3.6 }, { text: 'nem', start: 3.6, end: 4 }, { text: 'vos', start: 4, end: 4.4 }], activityFromIntervals([[2.2, 4.4]], 5)), []);
 });
 
 test('rascunho: listas de 3 parecidas viram palavras; números grandes falados viram número', () => {

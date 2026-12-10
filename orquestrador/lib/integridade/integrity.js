@@ -1,4 +1,4 @@
-// Cópia de blueprint/src/transcribe/integrity.js (o Blueprint continua com o original; mantenha os dois iguais).
+// Cópia de blueprint/src/transcribe/integrity.js (o Blueprint continua com o original). Diferença desta cópia: o teto de duração da palavra em cobertura().
 // Integridade da transcrição. Acha trechos em que o ÁUDIO tem fala e a transcrição não tem palavras (o modelo omitiu),
 // planeja onde recomeçar a transcrição e emenda o reparo no original. Funções puras: sem DOM, sem rede, sem estado.
 // A transcrição é determinística: repetir o MESMO corte repete a omissão. Por isso cada tentativa de reparo começa num ponto diferente.
@@ -40,12 +40,17 @@ export function activityFromIntervals(intervals, seconds, frame = 0.02) {
   return { frame, seconds, active, refDb: null, thresholdDb: null, floorDb: null, dynamicRangeDb: null, reliable: true };
 }
 
+// Quanto uma palavra pode durar de verdade: ~0,12 s por letra + folga (máx. 2,5 s). O Whisper, quando omite um trecho,
+// costuma "esticar" a palavra vizinha por cima dele (ex.: "E" de 51,3 a 55,1 s); sem esse teto a lacuna ficaria escondida.
+export const duracaoMaxDaPalavra = (texto) => Math.min(2.5, 0.5 + 0.12 * norm(texto).length);
+
 // Quadros cobertos por palavras (cada palavra alargada em 'pad': as bordas reais da fala passam um pouco do tempo da palavra).
+// Nesta cópia (fase1), a cobertura de cada palavra vai no máximo até duracaoMaxDaPalavra depois do início.
 function cobertura(words, n, frame, pad) {
   const cov = new Uint8Array(n);
   for (const w of words) {
     if (!valida(w)) continue;
-    const fim = Number.isFinite(w.end) ? w.end : w.start, a = Math.max(0, Math.floor((w.start - pad) / frame)), b = Math.min(n, Math.floor((fim + pad) / frame) + 1);
+    const fim = Math.min(Number.isFinite(w.end) ? w.end : w.start, w.start + duracaoMaxDaPalavra(w.text)), a = Math.max(0, Math.floor((w.start - pad) / frame)), b = Math.min(n, Math.floor((fim + pad) / frame) + 1);
     for (let k = a; k < b; k++) cov[k] = 1;
   }
   return cov;
