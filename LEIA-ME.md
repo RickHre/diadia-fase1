@@ -209,11 +209,11 @@ história mais as hashtags.
 Ordem: pelo nome. O que começa com `antes-` (ex.: `antes-teaser.mp4`) vai ANTES das partes; o resto vai depois.
 
 **Legendas.**
-- Parte: "nome da história | Parte N/T", a chamada "Continua na Parte N+1 (no perfil)" e as hashtags. Na última, a chamada é
+- Parte: "Estudo Bíblico : nome da história | Parte N/T" (o começo muda com `TT_PREFIXO_PARTE` no `.env`), a chamada "Continua na Parte N+1 (no perfil)" e as hashtags. Na última, a chamada é
   "Fim! Assista desde a Parte 1 no perfil".
 - Short: o título dele (seção `### Publicação` do roteiro), "A história completa está em partes no perfil" e as hashtags.
-- Hashtags = `TT_HASHTAGS` do `.env` (padrão `#estudobiblico #biblia #fe #jesus #dialogodiario`) + as do campo `**Hashtags:**` da
-  seção Publicação do roteiro (o `PROMPT-ROTEIRISTA.md` já pede).
+- Hashtags das partes = só `TT_HASHTAGS` do `.env` (padrão `#estudobiblico #jesus #deus #fe #biblia`). Shorts e mídias somam
+  as do campo `**Hashtags:**` da seção Publicação do roteiro.
 - `TT_RODAPE` põe um texto fixo antes das hashtags.
 
 **Limites.** No máximo **5 rascunhos esperando** a cada 24 h; cada vídeo pode ter até 10 min.

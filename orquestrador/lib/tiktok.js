@@ -19,7 +19,7 @@ const AUTH = 'https://www.tiktok.com/v2/auth/authorize/';
 const API = 'https://open.tiktokapis.com/v2';
 export const PORTA_PADRAO = 3455;
 export const CAMINHO_RETORNO = '/callback/';
-export const HASHTAGS_PADRAO = '#estudobiblico #biblia #fe #jesus #dialogodiario';
+export const HASHTAGS_PADRAO = '#estudobiblico #jesus #deus #fe #biblia';
 export const MAX_PENDENTES = 5;                    // rascunhos esperando no app, por 24 h (regra do TikTok)
 const MB = 1000 * 1000;
 export const PEDACO = 10 * MB;                     // pedaços de 10 MB (o TikTok aceita de 5 a 64 MB; o último leva a sobra)
@@ -35,6 +35,9 @@ const valorDoEnv = (texto, nome, env) => {
   return '';
 };
 
+// Começo da legenda de cada parte (padrão do canal): "Estudo Bíblico : <história> | Parte N/T".
+export const PREFIXO_PARTE = 'Estudo Bíblico : ';
+
 export function lerConfigTiktok(textoEnv, env = process.env) {
   const v = (n, padrao = '') => valorDoEnv(textoEnv, n, env) || padrao;
   const porta = Number(v('TT_PORTA', String(PORTA_PADRAO)));
@@ -42,6 +45,7 @@ export function lerConfigTiktok(textoEnv, env = process.env) {
     clientKey: v('TT_CLIENT_KEY'), clientSecret: v('TT_CLIENT_SECRET'), refreshToken: v('TT_REFRESH_TOKEN'),
     hashtags: separarHashtags(v('TT_HASHTAGS', HASHTAGS_PADRAO)),
     rodape: v('TT_RODAPE').replace(/\\n/g, '\n'),
+    prefixo: v('TT_PREFIXO_PARTE', PREFIXO_PARTE),
     porta: Number.isInteger(porta) && porta > 0 && porta < 65536 ? porta : PORTA_PADRAO,
   };
 }
@@ -89,6 +93,7 @@ export function montarEnviosTiktok({ video, arquivos, textoRoteiro = '', config,
   const pub = lerPublicacao(textoRoteiro);
   const historia = historiaDoTexto(textoRoteiro, pub) ?? humano(video);
   const tags = juntarHashtags(config.hashtags ?? [], pub.hashtags ?? []);
+  const tagsParte = juntarHashtags(config.hashtags ?? []);           // partes: só as fixas do canal (padrão do canal)
   const rodape = config.rodape ? `\n\n${config.rodape}` : '';
   const envios = [], avisos = [];
   const total = arquivos.partes.length ? Math.max(arquivos.partes.length, ...arquivos.partes.map(p => p.n)) : 0;
@@ -101,7 +106,7 @@ export function montarEnviosTiktok({ video, arquivos, textoRoteiro = '', config,
     for (const p of arquivos.partes) {
       const chamada = p.n < total ? `Continua na Parte ${p.n + 1} (no perfil).` : (total > 1 ? 'Fim! Assista desde a Parte 1 no perfil.' : '');
       envios.push({ chave: path.basename(p.arquivo), tipo: 'parte', n: p.n, arquivo: p.arquivo,
-        legenda: limparLegenda(`${historia} | Parte ${p.n}/${total}\n\n${chamada}${rodape}\n\n${tags}`) });
+        legenda: limparLegenda(`${config.prefixo ?? PREFIXO_PARTE}${historia} | Parte ${p.n}/${total}\n\n${chamada}${rodape}\n\n${tagsParte}`) });
     }
   }
   if (comShorts || soShorts) {

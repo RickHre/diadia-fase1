@@ -101,10 +101,11 @@ test('tiktok: partes em ordem (1…T), sem rascunhos; legendas com Parte N/T, ch
   const m = tt.montarEnviosTiktok({ video: 'mulher-de-lo', arquivos: a, textoRoteiro: ROTEIRO, config: config(), comShorts: true });
   assert.equal(m.historia, 'A mulher de Ló não olhou por curiosidade');
   assert.deepEqual(m.envios.map(e => e.chave), ['parte-1.mp4', 'parte-2.mp4', 'parte-3.mp4', 'parte-4.mp4', 'short-curiosidade.mp4', 'short-sem-titulo.mp4']);
-  assert.match(m.envios[0].legenda, /^A mulher de Ló não olhou por curiosidade \| Parte 1\/4\n\nContinua na Parte 2/);
+  assert.match(m.envios[0].legenda, /^Estudo Bíblico : A mulher de Ló não olhou por curiosidade \| Parte 1\/4\n\nContinua na Parte 2/);
   assert.match(m.envios[3].legenda, /Parte 4\/4\n\nFim! Assista desde a Parte 1/);
   const tags = m.envios[0].legenda.split('\n').at(-1).split(' ');
-  assert.deepEqual(tags, ['#estudobiblico', '#biblia', '#fe', '#jesus', '#dialogodiario', '#genesis', '#sodoma'], '#fe não repete');
+  assert.deepEqual(tags, ['#estudobiblico', '#jesus', '#deus', '#fe', '#biblia'], 'partes: só as fixas do canal');
+  assert.deepEqual(m.envios[4].legenda.split('\n').at(-1).split(' '), ['#estudobiblico', '#jesus', '#deus', '#fe', '#biblia', '#genesis', '#sodoma'], 'short: fixas + roteiro, #fe não repete');
   assert.match(m.envios[4].legenda, /^Só curiosidade\?\n\nA história completa/);
   assert.ok(m.avisos.some(x => /sem-titulo/.test(x)));
   // sem shorts: só as partes
