@@ -99,6 +99,9 @@ e um convite para comentar e se inscrever; sem links, sem "<" ou ">"; até 1.500
 **Hashtags:** (3 a 5 hashtags para o TikTok, separadas por espaço, sem acento; ex.: #genesis #abraao #promessa)
 **Títulos dos shorts:**
 - nome-curto: Título do short (o MESMO nome-curto da lista de Shorts acima; até 70 caracteres, que dê vontade de assistir)
+  REGRA: cada short tem um título ÚNICO. Nunca igual (nem quase igual, só trocando uma palavra) ao "Título Sugerido" do
+  vídeo completo nem ao de outro short. Cada título nasce do assunto daquele trecho, não da pergunta principal do vídeo.
+  Errado: vídeo "Com quem Caim se casou? | Gênesis 4" + short "Com quem Caim se casou?". Certo: short "Caim tinha medo de quem?".
 
 Depois da Publicação, o carrossel do TikTok (eu monto no Canva), EXATAMENTE neste formato:
 ### Carrossel do TikTok
