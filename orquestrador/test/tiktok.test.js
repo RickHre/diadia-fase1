@@ -321,3 +321,18 @@ test('carrossel: a marca do canal entra no prompt do Canva (uma vez só)', () =>
   assert.equal(tt.comMarca('Slides com @DiálogoDiárioOficial embaixo.'), 'Slides com @DiálogoDiárioOficial embaixo.');
   assert.equal(tt.comMarca(''), '');
 });
+
+test('legendas sem envio: partes + texto do carrossel ainda sem imagens (o finalizar grava)', () => {
+  const base = pastaVideo({ shorts: [] });
+  fs.mkdirSync(path.join(base, 'tiktok', 'carrossel'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'tiktok', 'carrossel.txt'), 'Título: 3 lições\nDescrição:\nArraste para ver.\nHashtags: #biblia\n');
+  const arq = tt.gravarLegendas(base, { config: config(), textoRoteiro: ROTEIRO });
+  const t = fs.readFileSync(arq, 'utf8');
+  assert.match(t, /1\. parte-1\.mp4/);
+  assert.match(t, /carrossel \(carrossel, imagens ainda não colocadas\) =====\nTítulo: 3 lições/);
+  // o envio continua deixando o carrossel vazio de fora
+  const r = tt.listaParaTiktok(base, { config: config(), textoRoteiro: ROTEIRO });
+  assert.ok(!r.lista.some(e => e.tipo === 'carrossel') && r.avisos.some(a => /não tem imagens/.test(a)));
+  // pasta sem nada para postar: não grava
+  assert.equal(tt.gravarLegendas(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tt-')), 'vazio'), { config: config() }), null);
+});

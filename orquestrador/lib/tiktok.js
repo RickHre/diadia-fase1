@@ -341,7 +341,8 @@ export function textoDoCarrossel(c) {
   return [c.titulo && `Título: ${c.titulo}`, c.descricao && `Descrição:\n${c.descricao}`, c.hashtags && `Hashtags: ${c.hashtags}`].filter(Boolean).join('\n') + '\n';
 }
 
-export function midiasParaTiktok(base, { historia, tags = '', rodape = '' } = {}) {
+// semImagens: carrossel ainda sem imagens entra só com o texto (para a lista de legendas; o envio deixa de fora).
+export function midiasParaTiktok(base, { historia, tags = '', rodape = '', semImagens = false } = {}) {
   const dir = path.join(base, PASTA_MIDIAS), avisos = [], itens = [];
   const ler = (arq) => { try { return fs.readFileSync(arq, 'utf8').trim(); } catch { return ''; } };
   // devolve { titulo, legenda } (legenda = descrição + hashtags; sem nenhuma #, as do canal)
@@ -359,7 +360,12 @@ export function midiasParaTiktok(base, { historia, tags = '', rodape = '' } = {}
       const sub = path.join(dir, d.name);
       const todas = dirs(sub).filter(f => f.isFile()).map(f => f.name);
       const fotos = todas.filter(f => IMAGEM.test(f)).sort(porNome);
-      if (!fotos.length) { avisos.push(`A pasta ${chave} não tem imagens: ficou de fora.`); continue; }
+      if (!fotos.length) {
+        const txt = ler(path.join(dir, `${d.name}.txt`)) || ler(path.join(sub, 'legenda.txt'));
+        if (semImagens && txt) itens.push({ chave, tipo: 'carrossel', fotos: [], antes: /^antes-/i.test(d.name), ...textos(txt, d.name) });
+        else avisos.push(`A pasta ${chave} não tem imagens: ficou de fora.`);
+        continue;
+      }
       if (fotos.length > MAX_FOTOS) avisos.push(`O carrossel ${d.name} tem ${fotos.length} imagens; o TikTok aceita até ${MAX_FOTOS}.`);
       const outros = todas.filter(f => !IMAGEM.test(f) && !/\.txt$/i.test(f));
       if (outros.length) avisos.push(`No carrossel ${d.name}, só imagens entram (ficou de fora: ${outros.join(', ')}).`);
@@ -375,13 +381,13 @@ export function midiasParaTiktok(base, { historia, tags = '', rodape = '' } = {}
 
 // A lista do que vai, na ordem: mídias "antes-", partes (e shorts, se pedido), o resto das mídias.
 // oque: 'tudo' (partes + mídias), 'partes' (só as partes) ou 'midias' (só a pasta tiktok).
-export function listaParaTiktok(base, { config, textoRoteiro = '', oque = 'tudo', comShorts = false, soShorts = false } = {}) {
+export function listaParaTiktok(base, { config, textoRoteiro = '', oque = 'tudo', comShorts = false, soShorts = false, semImagens = false } = {}) {
   if (!['tudo', 'partes', 'midias'].includes(oque)) throw new Error(`Opção desconhecida: ${oque} (use tudo, partes ou midias).`);
   const video = path.basename(base);
   const pub = lerPublicacao(textoRoteiro);
   const m = montarEnviosTiktok({ video, arquivos: arquivosParaTiktok(base), textoRoteiro, config, comShorts, soShorts });
   const md = oque === 'partes' ? { itens: [], avisos: [] }
-    : midiasParaTiktok(base, { historia: m.historia, tags: juntarHashtags(config.hashtags ?? [], pub.hashtags ?? []), rodape: config.rodape });
+    : midiasParaTiktok(base, { historia: m.historia, tags: juntarHashtags(config.hashtags ?? [], pub.hashtags ?? []), rodape: config.rodape, semImagens });
   const principais = oque === 'midias' ? [] : m.envios;
   const lista = [...md.itens.filter(x => x.antes), ...principais, ...md.itens.filter(x => !x.antes)];
   const avisos = [...(oque === 'midias' ? [] : m.avisos), ...md.avisos];
@@ -395,11 +401,21 @@ export function listaParaTiktok(base, { config, textoRoteiro = '', oque = 'tudo'
 
 // Texto do tiktok-legendas.txt (na ordem de postar).
 export function textoDasLegendas(lista, registro = {}) {
-  const rotulo = (e) => ({ carrossel: ` (carrossel, ${e.fotos?.length} imagens)`, foto: ' (foto)' })[e.tipo] ?? '';
+  const rotulo = (e) => ({ carrossel: e.fotos?.length ? ` (carrossel, ${e.fotos.length} imagens)` : ' (carrossel, imagens ainda não colocadas)', foto: ' (foto)' })[e.tipo] ?? '';
   return lista.map((e, k) => {
     const r = registro.enviados?.[e.chave];
     return `===== ${k + 1}. ${e.chave}${rotulo(e)}${r ? ` (enviado ${new Date(r.enviadoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })})` : ''} =====\n${e.titulo ? `Título: ${e.titulo}\n\n` : ''}${e.legenda}\n`;
   }).join('\n');
+}
+
+// Grava <video>/tiktok-legendas.txt sem enviar nada (o finalizar chama; para quem posta à mão pelo PC).
+// Inclui o texto do carrossel mesmo sem as imagens. Devolve o caminho, ou null se não houver nada.
+export function gravarLegendas(base, { config, textoRoteiro = '' } = {}) {
+  let lista;
+  try { ({ lista } = listaParaTiktok(base, { config, textoRoteiro, semImagens: true })); } catch { return null; }
+  const arq = path.join(base, 'tiktok-legendas.txt');
+  fs.writeFileSync(arq, textoDasLegendas(lista, lerRegistro(path.join(base, 'tiktok.json'))));
+  return arq;
 }
 
 const ehVideo = (e) => e.tipo === 'parte' || e.tipo === 'short' || e.tipo === 'video';

@@ -187,7 +187,7 @@ Os shorts são do YouTube e não vão. Para mandar os shorts também, use `--com
 1. Ele mostra o que vai, na ordem, e pergunta se manda. Manda um de cada vez, esperando o TikTok receber o anterior.
 2. No celular, no **app comum do TikTok** (o rascunho não aparece no TikTok Studio): Caixa de entrada → notificações do sistema.
    Toque em cada aviso e poste **na ordem** (ou salve como rascunho). Não dá para agendar por esse caminho.
-3. Os textos (título, descrição e hashtags de cada post), na ordem de postar, ficam em `projetos/<video>/tiktok-legendas.txt`.
+3. Os textos (título, descrição e hashtags de cada post), na ordem de postar, ficam em `projetos/<video>/tiktok-legendas.txt`. O `finalizar` já grava esse arquivo (partes + texto do carrossel, mesmo sem as imagens), para quem posta à mão pelo PC; a opção 20 só o atualiza.
    A API não deixa o programa preencher a legenda.
 
 **Mídias (clipe de divulgação, cartões, carrossel).** Ponha em `projetos/<video>/tiktok`:

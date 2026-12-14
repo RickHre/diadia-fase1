@@ -958,6 +958,10 @@ export async function finalizar(video, shorts = false) {
     console.log('Rascunhos de revisão apagados.');
   }
   fs.rmSync(path.join(path.resolve(video), '.logs'), { recursive: true, force: true });
+  // legendas do TikTok prontas para copiar (partes + carrossel), sem precisar da opção 20
+  const base = path.resolve(video), rot = path.join(base, 'roteiro.md');
+  const leg = tt.gravarLegendas(base, { config: tt.lerConfigTiktok(lerEnv()), textoRoteiro: fs.existsSync(rot) ? fs.readFileSync(rot, 'utf8') : '' });
+  if (leg && shorts) console.log(`Legendas do TikTok prontas para copiar: ${leg}`);
 }
 
 // ---------------- YouTube ----------------
