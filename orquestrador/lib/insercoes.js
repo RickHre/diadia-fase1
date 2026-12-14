@@ -23,6 +23,10 @@ export const DURACAO_MAX = 6, DURACAO_MIN = 4;
 // Tempo padrão da imagem na tela (padrão do canal): ela fica DURACAO_ALVO s, a não ser que esbarre na próxima imagem, numa câmera,
 // gancho ou encerramento, na borda de um short/parte ou no fim da fala (aí termina antes). "duracao" na inserção manda nela.
 export const DURACAO_ALVO = 7;
+// Imagens em sequência (uma emenda na outra): a anterior precisa ficar ao menos SEQUENCIA_MIN s antes de a próxima entrar.
+export const SEQUENCIA_MIN = 2.5;
+// Imagens a menos de EMENDA_MAX s uma da outra emendam num corte seco (o plano cobre o vão): o avatar não pisca entre elas.
+export const EMENDA_MAX = 1.5;
 export function trechoPelaFrase(words, onde, max = DURACAO_MAX) {
   const alvo = tokens(onde);
   for (let n = Math.min(8, alvo.length); n >= Math.min(3, alvo.length); n--) {
@@ -107,8 +111,18 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
   eventos.sort((a, b) => a.inicio - b.inicio);                 // pela fala (as do script não têm "inicio" no insercao.json)
   eventos.forEach((e, k) => {
     const ant = final[final.length - 1];
-    if (ant && e.inicio < ant.fim - 0.01) { avisos.push(`${ant.asset} e ${e.asset} se sobrepõem; mantive só a primeira inserção nesse trecho.`); return; }
-    const colado = ant && e.inicio - ant.fim < 0.3;
+    let sequencia = false;
+    if (ant && e.inicio < ant.fim - 0.01) {
+      // sequência ("Imagine a cena": o vau, o acampamento, Jacó): a próxima começa antes de a anterior completar o trecho
+      // mínimo. Se a anterior já ficou SEQUENCIA_MIN s na tela, ela sai onde a próxima entra (corte seco); senão, fica só ela.
+      let j = ant._j; while (j > ant._i && words[j].end > e.inicio + 0.01) j--;
+      if (e.inicio - ant.inicio < SEQUENCIA_MIN || words[j].end - ant.inicio < SEQUENCIA_MIN - 0.5) {
+        avisos.push(`${ant.asset} e ${e.asset} começam a menos de ${String(SEQUENCIA_MIN).replace('.', ',')} s uma da outra; mantive só a primeira inserção nesse trecho.`); return;
+      }
+      ant._j = j; ant.fim = words[j].end; ant.ate = ancoraAte(words, ant._i, j); ant._alvo = null;      // não estica mais: a próxima já entra
+      sequencia = true;
+    }
+    const colado = ant && (sequencia || e.inicio - ant.fim < EMENDA_MAX);
     if (colado) ant.saida = 'corte';
     final.push({ ...e, id: `${PREFIXO_EV}${final.length + 1}`, movimento: e.movimento ?? MOVIMENTOS[final.length % 2], ...(colado ? { entrada: 'corte' } : {}) });
   });
@@ -123,7 +137,7 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
     let j = e._j; while (j + 1 < words.length && words[j + 1].end <= limite + 0.01) j++;
     if (j === e._j) return;
     e._j = j; e.fim = words[j].end; e.ate = ancoraAte(words, e._i, j);
-    if (prox && prox.inicio - e.fim < 0.3) { e.saida = 'corte'; prox.entrada = 'corte'; }
+    if (prox && prox.inicio - e.fim < EMENDA_MAX) { e.saida = 'corte'; prox.entrada = 'corte'; }
   });
   const limpos = final.map(({ inicio, fim, texto, _i, _j, _alvo, ...ev }) => ev);
   const outrosEv = (folha.eventos ?? []).filter(e => !(e.tipo === 'broll' && new RegExp(`^${PREFIXO_EV}\\d+$`).test(e.id)));

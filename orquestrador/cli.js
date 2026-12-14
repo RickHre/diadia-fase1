@@ -217,6 +217,36 @@ export function trilhaMaisNova(pasta) {
   return musicas.map(f => path.join(pasta, f)).sort((a, b) => quando(b) - quando(a) || a.localeCompare(b))[0] ?? null;
 }
 
+// Música pedida pelo roteiro ("**Trilha:** leberch"): o nome do arquivo de canal/trilhas, com ou sem extensão, ou um pedaço
+// do nome que só uma música tenha. Devolve { arquivo } (o nome do arquivo na pasta) ou { erro }.
+export function acharTrilha(pasta, nome) {
+  const limpa = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\.(mp3|wav|ogg|m4a)$/i, '').trim();
+  const musicas = listar(pasta, AUDIO), n = limpa(nome);
+  if (!n) return { erro: 'sem nome' };
+  const exata = musicas.find(f => limpa(f) === n);
+  if (exata) return { arquivo: exata };
+  const parecidas = musicas.filter(f => limpa(f).includes(n));
+  if (parecidas.length === 1) return { arquivo: parecidas[0] };
+  return { erro: parecidas.length ? `"${nome}" serve para mais de uma música (${parecidas.join(', ')})`
+    : `não existe música "${nome}" em canal/trilhas (tem: ${musicas.join(', ') || 'nenhuma'})` };
+}
+
+// Loudness integrada (LUFS) de uma música, medida pelo ffmpeg (ebur128). Guarda em .loudness.json na própria pasta
+// (medir uma música de 3 min leva alguns segundos); mede de novo se o arquivo mudou.
+export const ARQ_LOUDNESS = '.loudness.json';
+export function loudnessDaTrilha(arq) {
+  const cache = path.join(path.dirname(arq), ARQ_LOUDNESS), st = fs.statSync(arq), nome = path.basename(arq);
+  let c = {}; try { c = JSON.parse(fs.readFileSync(cache, 'utf8')); } catch { /* sem cache */ }
+  if (c[nome]?.tamanho === st.size && c[nome]?.mtime === Math.round(st.mtimeMs) && Number.isFinite(c[nome].lufs)) return c[nome].lufs;
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', arq, '-af', 'ebur128', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const m = [...String(r.stderr ?? '').matchAll(/\bI:\s+(-?\d+(?:\.\d+)?)\s+LUFS/g)].at(-1);
+  const lufs = m ? Number(m[1]) : null;
+  if (lufs != null) { c[nome] = { lufs, tamanho: st.size, mtime: Math.round(st.mtimeMs) }; try { fs.writeFileSync(cache, JSON.stringify(c, null, 1) + '\n', 'utf8'); } catch { /* pasta só de leitura */ } }
+  return lufs;
+}
+// Quanto multiplicar o volume para a música soar tão alta quanto a de referência do perfil (entre 0,1x e 3x).
+export const ganhoDaTrilha = (lufs, referencia) => lufs == null || referencia == null ? 1 : Math.min(3, Math.max(0.1, 10 ** ((referencia - lufs) / 20)));
+
 // Sons, trilha e marca do canal: escolhe os arquivos (variações em rodízio), copia para assets/ da saída e mede a duração.
 function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
   const duracoes = new Map(), dur = (f) => { if (!duracoes.has(f)) duracoes.set(f, duracaoPorFfprobe(f)); return duracoes.get(f); };
@@ -233,10 +263,22 @@ function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
   }
   if (s.trilha) {
     const pastaT = path.join(CANAL, perfil.trilha?.pasta ?? 'trilhas');
-    const origem = s.trilha.arquivo ? path.join(base, s.trilha.arquivo) : trilhaMaisNova(pastaT);
+    // a da folha ("arquivo", da pasta da cena), a do roteiro ("canal", de canal/trilhas) ou a do TRILHA-ATUAL.txt
+    let origem = s.trilha.arquivo ? path.join(base, s.trilha.arquivo) : null;
+    if (!origem && s.trilha.canal) {
+      const a = acharTrilha(pastaT, s.trilha.canal);
+      if (a.arquivo) origem = path.join(pastaT, a.arquivo); else avisos.push(`Saída ${s.id}: trilha do roteiro: ${a.erro}; usei a de ${ARQ_TRILHA_ATUAL}.`);
+    }
+    origem ??= trilhaMaisNova(pastaT);
     const d = origem && fs.existsSync(origem) ? dur(origem) : null;
     if (!origem || !d) avisos.push(`Saída ${s.id}: sem trilha (coloque uma música em canal/trilhas ou use "trilha": { "arquivo": ... } na folha).`);
     else {
+      // todas as músicas no mesmo volume por baixo da voz: o volume do perfil vale para a loudness de referência
+      // (volume escrito na folha manda: aí não mexe)
+      if (!s.trilha.volumeFixo && perfil.trilha?.referenciaLufs != null) {
+        const g = ganhoDaTrilha(loudnessDaTrilha(origem), perfil.trilha.referenciaLufs);
+        s.trilha.volume = Number((s.trilha.volume * g).toFixed(4));
+      }
       // Vídeo em cenas (pasta cenaN): a música continua de onde a cena anterior parou; fade só no começo da 1ª e no fim da última.
       const c = cenaDoVideo(base);
       if (c) {
@@ -547,6 +589,8 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   let paleta = escolherPaleta(tom, hist), motivo = `cenário ${tom}`;
   if (sugerida && PALETAS[sugerida] && !recentes.includes(sugerida)) { paleta = sugerida; motivo = 'sugerida pelo roteiro'; }
   else if (sugerida) motivo += ` (a sugerida "${sugerida}" ${PALETAS[sugerida] ? 'foi usada há pouco' : 'não existe'})`;
+  // trilha: a pedida pelo roteiro ("**Trilha:**"), se existir em canal/trilhas; senão fica a do TRILHA-ATUAL.txt
+  const trilhaPedida = lerSugestoes(texto).trilha, trilhaAchada = trilhaPedida ? acharTrilha(path.join(CANAL, 'trilhas'), trilhaPedida) : null;
   fs.mkdirSync(dest, { recursive: true });
   // pasta das mídias do TikTok, já com o modelo do .txt (o modelo fica em canal/; o resto o usuário põe à mão)
   fs.mkdirSync(path.join(dest, 'tiktok'), { recursive: true });
@@ -556,7 +600,7 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   if (carr) {
     fs.mkdirSync(path.join(dest, 'tiktok', tt.PASTA_CARROSSEL), { recursive: true });
     if (carr.prompt) fs.writeFileSync(path.join(dest, 'tiktok', '_prompt-carrossel-canva.txt'),
-      `Cole no Canva o texto abaixo. Baixe as imagens (01, 02, 03...) dentro da pasta tiktok\\${tt.PASTA_CARROSSEL}.\n\n${carr.prompt}\n`, 'utf8');
+      `Cole no Canva o texto abaixo. Baixe as imagens (01, 02, 03...) dentro da pasta tiktok\\${tt.PASTA_CARROSSEL}.\n\n${tt.comMarca(carr.prompt)}\n`, 'utf8');
     if (carr.titulo || carr.descricao) fs.writeFileSync(path.join(dest, 'tiktok', `${tt.PASTA_CARROSSEL}.txt`), tt.textoDoCarrossel(carr), 'utf8');
   }
   // capa já pronta na base (capa/thumbnail/miniatura .png/.jpg/.webp): vira capa.jpg 1280x720 até 2 MB (limite do YouTube);
@@ -600,12 +644,15 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
     const v = videos.find(x => x.n === c.n);
     if (v) fs.renameSync(path.join(pb, v.f), path.join(dir, 'avatar.mp4'));
     escreverFolha(path.join(dir, 'folha-mestre.json'), { folhaMestre: '0.1', projeto: `${nome}-cena${c.n}`, perfil: 'diadia-v2',
-      fonte: { video: 'avatar.mp4', transcricao: 'transcricao.json' }, paleta, legenda: {}, assets: {}, saidas: [{ id: 'completo', formato: '16:9' }], eventos: [] });
+      fonte: { video: 'avatar.mp4', transcricao: 'transcricao.json' }, paleta, ...(trilhaAchada?.arquivo ? { trilha: { canal: trilhaAchada.arquivo } } : {}),
+      legenda: {}, assets: {}, saidas: [{ id: 'completo', formato: '16:9' }], eventos: [] });
     log(`  cena${c.n}: ${c.titulo} · fala ${c.fala ? c.fala.split(/\s+/).length + ' palavras' : 'FALTANDO'} · ${c.imagens.length} imagem(ns) · vídeo ${v ? v.f : unico ? '(do vídeo único)' : 'FALTANDO (ponha cena' + c.n + '.mp4 na base e mova para ' + `cena${c.n}/avatar.mp4)`}`);
   }
   if (unico) { fs.renameSync(path.join(pb, unico), path.join(dest, VIDEO_UNICO)); log(`  Vídeo único: ${unico} → ${VIDEO_UNICO} (o transcrever divide nas ${r.cenas.length} cenas, cortando nas pausas da fala)`); }
   fs.renameSync(path.join(pb, script), path.join(dest, 'roteiro.md'));
   registrarPaleta(nome, paleta, historico);
+  log(trilhaAchada?.arquivo ? `  Trilha: ${trilhaAchada.arquivo} (pedida pelo roteiro)` : trilhaAchada ? `  ! Trilha do roteiro: ${trilhaAchada.erro}; vai a de canal/trilhas/${ARQ_TRILHA_ATUAL}.`
+    : `  Trilha: a de canal/trilhas/${ARQ_TRILHA_ATUAL} (o roteiro não pediu outra)`);
   log(`  Paleta: ${paleta} (${PALETAS[paleta].nome}) · ${motivo}${cor ? ` (cor média ${cor.join(',')})` : ''} · troque com: cli.js paleta projetos/${nome} <nome>`);
   for (const a of r.avisos) log('  ! ' + a);
   const sobrou = fs.readdirSync(pb);
@@ -787,6 +834,8 @@ export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
   else if (!sug.frases.length && !sug.shorts.length) log('! O roteiro não tem "### Sugestões de edição" no formato do PROMPT-ROTEIRISTA: sem frases de efeito nem shorts.');
   const resumo = [], falas = todas.map(c => { try { const f = lerJson(path.join(c, 'folha-mestre.json'), 'a folha'); return palavrasDaTranscricao(lerJson(path.join(c, f.fonte.transcricao), 'a transcrição')); } catch { return null; } }).filter(Boolean);
   const principal = capituloPrincipal(falas);
+  const trilhaAchada = sug.trilha ? acharTrilha(path.join(CANAL, 'trilhas'), sug.trilha) : null;
+  if (trilhaAchada?.erro) log(`! Trilha do roteiro: ${trilhaAchada.erro}; vai a de canal/trilhas/${ARQ_TRILHA_ATUAL}.`);
   for (const c of cenas) {
     const nomeC = path.basename(c), n = parseInt(nomeC.slice(4)), arqF = path.join(c, 'folha-mestre.json');
     const folha = lerJson(arqF, 'a Folha Mestre');
@@ -807,7 +856,7 @@ export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
     const r = rascunhoDaCena(words, { cena: n, ultima, sugestoes: sug, validar, base: brs, principal });
     // TikTok: a cena inteira em 9:16 como "Parte N/T" da história (o mesmo visual dos shorts)
     if (todas.length > 1) r.saidas.push({ id: `parte-${todas.indexOf(c) + 1}`, formato: '9:16', parte: { n: todas.indexOf(c) + 1, total: todas.length, historia: historiaDoRoteiro(textoRoteiro) } });
-    escreverFolha(arqF, { ...folha, saidas: r.saidas, eventos: [...r.eventos, ...brs], transicao: fs.existsSync(path.join(video, VIDEO_UNICO))
+    escreverFolha(arqF, { ...folha, ...(trilhaAchada?.arquivo && folha.trilha == null ? { trilha: { canal: trilhaAchada.arquivo } } : {}), saidas: r.saidas, eventos: [...r.eventos, ...brs], transicao: fs.existsSync(path.join(video, VIDEO_UNICO))
       ? { entrada: c === todas[0], saida: false }          // vídeo único: a fala é contínua, as cenas emendam sem escurecer
       : { entrada: true, saida: !ultima } });
     const shortsC = r.saidas.filter(s => s.id.startsWith('short-'));

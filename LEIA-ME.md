@@ -118,6 +118,13 @@ Dá para editar o `roteiro.md` da pasta do vídeo antes de publicar. A descriç�
 com o minuto em que começa); a dos shorts leva o 1º parágrafo, "Vídeo completo: título" com o LINK do vídeo longo (o completo sobe primeiro; se ele já
 foi enviado antes, o link vem do `publicado.json`) e `#Shorts`. O "Vídeo relacionado" do short a API não preenche: escolha o vídeo
 longo no YouTube Studio (short → Vídeo relacionado).
+**Chamada no short (começo e fim):** todo short mostra "Assista ao estudo completo / Toque no link do vídeo" por 3,5 s no começo e nos
+últimos 5 s (o mesmo visual da chamada das partes, sem o "Parte N/T", o "Continua na Parte N" nem o @ do canal; as partes do TikTok não mudam).
+A do começo entra no primeiro trecho livre do centro até ~8 s (se um painel da Bíblia ocupa o começo, ela espera; sem espaço, fica só a do fim e o `gerar` avisa).
+O "link do vídeo" é o Vídeo relacionado acima: escolha-o no Studio.
+Para mudar: `"short": { "chamada": { "rotulo": "...", "texto": "...", "duracao": 5, "abertura": { "entra": 0.6, "duracao": 3.5 } } }` no perfil;
+`"abertura": false` tira só a do começo; `"chamada": false` tira as duas.
+Se uma frase ou painel estiver na tela nesses segundos, o `gerar` avisa.
 **Miniatura:** ponha `thumbnail.jpg` (ou `.png`, até 2 MB, 1280×720) na pasta do vídeo. Só vale para o vídeo completo (nos shorts o YouTube
 ignora) e exige o canal verificado por telefone (YouTube Studio → Configurações → Canal → Qualificação de recursos).
 **Capa pelo roteiro:** o roteirista escreve a seção "### Capa do YouTube" (texto da capa de 1 a 3 palavras, cor dominante e o prompt).
@@ -191,6 +198,8 @@ Os shorts são do YouTube e não vão. Para mandar os shorts também, use `--com
 **Carrossel pelo roteiro.** O roteirista escreve a seção "### Carrossel do TikTok" (prompt para o Canva + Título, Descrição e Hashtags).
 No `preparar`, o programa cria em `tiktok/`: `_prompt-carrossel-canva.txt` (cole no Canva), a pasta `carrossel/` (baixe nela as imagens
 01, 02, … do Canva) e `carrossel.txt` (o texto do post, já no formato abaixo). Se não fizer o carrossel, apague a pasta vazia.
+**Marca do canal.** Toda mídia extra (carrossel, cartões, foto) leva "@DialogoDiarioOficial" pequena, num canto limpo (sem texto ou
+rosto por trás), sempre no mesmo lugar. Se o prompt do roteiro não citar a marca, o `preparar` acrescenta essa regra ao prompt do Canva.
 
 **Foto e carrossel, por enquanto, você posta pelo app.** A API do TikTok só aceita foto vinda de um endereço de internet verificado
 pelo dono do app (não aceita o arquivo do computador). O programa avisa e deixa o texto pronto no `tiktok-legendas.txt`.
@@ -258,7 +267,7 @@ Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--s
 ## Folha Mestre v0.1 (resumo)
 | Tipo | Âncora | Campos |
 |---|---|---|
-| `broll` | `de` + `ate` | `asset`, `movimento` (`nenhum`, `zoom_in_lento`, `zoom_out_lento`, `pan_esquerda`, `pan_direita`), `entrada`/`saida` (`corte`, `fade`), `foco` [x, y], `titulo` (legenda na tela; `false` = sem) |
+| `broll` | `de` + `ate` | `asset`, `movimento` (`nenhum`, `zoom_in_lento`, `zoom_out_lento`, `pan_esquerda`, `pan_direita`, `pan_cima`, `pan_baixo`: percorre a imagem na vertical, bom quando ela é quadrada e o 16:9 corta o alto ou o pé), `entrada`/`saida` (`corte`, `fade`), `foco` [x, y], `titulo` (legenda na tela; `false` = sem) |
 | `referencia` | `em` + `leitura: { de, ate }` (recomendado) · ou `de` + `ate` · ou `em` | `ref` ("Gn 24:12-14"), `texto` (opcional). Com `leitura`: a Bíblia abre no centro no `em`, vai para o canto superior esquerdo e fica até o fim da leitura; o painel sobe na leitura com o texto em karaokê (`texto` vira o título) |
 | `destaque` | `de` + `ate` ou `em` | `texto` — painel com o texto e barra de destaque |
 | `camera` | `de` + `ate` | `movimento` (`aproximar`, `afastar`, `deriva`) |
@@ -282,8 +291,14 @@ zoom contínuo bem lento, aproximação automática quando entra palavra/número
 | `inscricao` | `em` ou `de`+`ate` | `texto` (padrão "Gostou do vídeo?"), `curtir`/`sino` (false desliga) | cartão no canto inferior esquerdo, 5,5 s: o cursor clica em Inscrever-se (vira "Inscrito"), no like e no sino; som `clique` em cada clique |
 | `referencia` + `"painel": false` | `de` + `ate` | `ref` | só a Bíblia: abre no centro, vai para o canto e fica enquanto a passagem é comentada |
 
-Todo evento aceita `"som": "pasta"` (trocar o som) ou `"som": false` (sem som). Na raiz: `"trilha": false` ou `{ "arquivo", "inicio", "volume" }`,
-e `"transicao": { "entrada": true, "saida": true }`. Zonas da tela não podem ter duas coisas ao mesmo tempo (o relatório aponta).
+Todo evento aceita `"som": "pasta"` (trocar o som) ou `"som": false` (sem som). Na raiz: `"trilha": false` ou `{ "arquivo" (da pasta da cena) ou "canal" (música de `canal/trilhas`), "inicio", "volume" }`,
+e `"transicao": { "entrada": true, "saida": true }`.
+Trilha: a do roteiro (`**Trilha:** leberch` nas Sugestões de edição; o `preparar` grava na folha como `"canal"`), senão a de
+`canal/trilhas/TRILHA-ATUAL.txt`. Toda música toca no mesmo volume por baixo da voz: o programa mede a loudness de cada uma
+(fica em `canal/trilhas/.loudness.json`) e ajusta para a referência do perfil (`trilha.referenciaLufs`); `"volume"` na folha manda.
+Para pôr uma música nova à disposição do roteirista: coloque o .mp3 em `canal/trilhas` e acrescente uma linha com o clima dela em
+`PROMPT-ROTEIRISTA.md` (seção **Trilha:**).
+Zonas da tela não podem ter duas coisas ao mesmo tempo (o relatório aponta).
 Vídeo em cenas: uma pasta por bloco (`projetos/<video>/cena1`, `cena2`...) e `projeto.cmd` → `8` junta os renders.
 
 Âncoras ignoram acentos, maiúsculas e pontuação. Frase repetida exige `"ocorrencia": n`. `antes`/`depois` deslocam em segundos.

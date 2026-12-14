@@ -19,11 +19,12 @@ import { norm, tokens } from './texto.js';
 export function lerSugestoes(texto) {
   const t = String(texto ?? '').replace(/\r\n/g, '\n');
   const ini = t.search(/^#{2,4}\s*Sugest[õo]es de edi[çc][ãa]o/im);
-  const s = { gancho: null, paleta: null, shorts: [], frases: [], destaques: [] };
+  const s = { gancho: null, paleta: null, trilha: null, shorts: [], frases: [], destaques: [] };
   if (ini < 0) return s;
   const bloco = t.slice(ini);
   s.gancho = /\*\*Gancho[^*]*:\*\*\s*(.+)/i.exec(bloco)?.[1]?.replace(/^["“`]|["”`]$/g, '').trim() || null;
   s.paleta = /\*\*Paleta[^*]*:\*\*\s*`?([\w-]+)/i.exec(bloco)?.[1]?.toLowerCase() ?? null;
+  s.trilha = /\*\*Trilha[^*]*:\*\*\s*`?([\w.-]+)/i.exec(bloco)?.[1]?.toLowerCase() ?? null;      // música de canal/trilhas (nome ou pedaço dele)
   for (const m of bloco.matchAll(/^\s*[-*]\s*(?:short-)?([\w-]+)\s*:\s*`([^`]+)`\s*(?:\.\.\.|…|→|->|até|a)\s*`([^`]+)`/gim))
     if (!/^cena$/i.test(m[1])) s.shorts.push({ nome: m[1].toLowerCase(), de: m[2].trim(), ate: m[3].trim() });
   const partesDe = (txt) => {

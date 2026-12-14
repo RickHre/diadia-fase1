@@ -313,3 +313,11 @@ test('tiktok mídias: vídeos da pasta vão como rascunho na ordem; foto e carro
   const n = await tt.enviarAoTiktok(base, { config: config(), textoRoteiro: ROTEIRO, oque: 'midias', sim: true, fetch: f.fetch, log: mudo });
   assert.ok(!n.plano && n.fotos.length === 2);
 });
+
+test('carrossel: a marca do canal entra no prompt do Canva (uma vez só)', () => {
+  const p = tt.comMarca('Crie um carrossel para TikTok, 7 slides.');
+  assert.ok(p.includes('@DialogoDiarioOficial') && /canto limpo/.test(p));
+  assert.equal(tt.comMarca(p), p);
+  assert.equal(tt.comMarca('Slides com @DiálogoDiárioOficial embaixo.'), 'Slides com @DiálogoDiárioOficial embaixo.');
+  assert.equal(tt.comMarca(''), '');
+});

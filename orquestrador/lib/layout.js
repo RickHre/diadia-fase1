@@ -286,6 +286,20 @@ export function cssLayout(s, perfil) {
 
 // Parte do TikTok: "PARTE N/T" + nome da história no topo à direita (embaixo do título do canal), o vídeo todo;
 // e a chamada "Continua na / Parte N+1", só texto, nos últimos segundos (o fade de saída da parte fecha por cima).
+// Short do YouTube: a chamada para o vídeo completo no começo (abertura) e nos últimos segundos (o visual da chamada "Estudo completo no canal" das partes).
+export function compilarChamadaShort(s) {
+  const K = s.completo, n2 = (x) => Number(Number(x).toFixed(3));
+  if (!K) return { html: [], tw: [] };
+  const A = K.abertura, caixa = `<div class="cn-r">${esc(K.rotulo)}</div><div class="cn-a">${esc(K.texto)}</div>`;
+  return {
+    html: [...(A ? [`<div id="cn0" class="clip cn" data-start="${A.inicio}" data-duration="${n2(A.fim - A.inicio)}" data-track-index="9"><div class="cn-cx" id="cn0-cx">${caixa}</div></div>`] : []),
+      `<div id="cn" class="clip cn" data-start="${K.inicio}" data-duration="${n2(K.fim - K.inicio)}" data-track-index="8"><div class="cn-cx" id="cn-cx"><div class="cn-r">${esc(K.rotulo)}</div><div class="cn-a">${esc(K.texto)}</div></div></div>`],
+    tw: [...(A ? [`tl.fromTo('#cn0-cx', { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${n2(A.inicio)});`,
+      `tl.to('#cn0-cx', { opacity: 0, y: -8, duration: 0.45, ease: 'power2.in' }, ${n2(A.fim - 0.45)});`] : []),
+      `tl.fromTo('#cn-cx', { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, ${n2(K.inicio)});`],
+  };
+}
+
 export function compilarParte(s, perfil) {
   const P = s.parte, html = [], tw = [], n2 = (x) => Number(Number(x).toFixed(3));
   html.push(`<div class="pt" id="pt"><div class="pt-n" id="pt-n">Parte ${P.n}/${P.total}</div>${P.historia ? `<div class="pt-b" id="pt-b"></div><div class="pt-h" id="pt-h">${esc(P.historia)}</div>` : ''}</div>`);

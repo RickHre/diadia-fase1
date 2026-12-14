@@ -325,6 +325,17 @@ export function lerCarrossel(textoRoteiro) {
   if (!prompt && !titulo && !descricao) return null;
   return { prompt, titulo, descricao, hashtags };
 }
+// A marca do canal vai em toda mídia extra (carrossel, cartões), sempre num lugar limpo.
+export const MARCA = '@DialogoDiarioOficial';
+export const REGRA_MARCA = `Em TODOS os slides, a marca "${MARCA}" em letra pequena e legível, num canto limpo `
+  + '(fundo liso, sem texto, rosto ou detalhe importante por trás), sempre no mesmo lugar, com contraste para ler bem.';
+// Garante a regra da marca no prompt do Canva (se o roteiro já citar a marca, fica como está).
+export function comMarca(prompt) {
+  const p = String(prompt ?? '').trim();
+  if (!p) return p;
+  const sem = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return sem(p).includes(sem(MARCA)) ? p : `${p}\n\n${REGRA_MARCA}`;
+}
 // Texto do .txt do carrossel, no formato que o envio lê.
 export function textoDoCarrossel(c) {
   return [c.titulo && `Título: ${c.titulo}`, c.descricao && `Descrição:\n${c.descricao}`, c.hashtags && `Hashtags: ${c.hashtags}`].filter(Boolean).join('\n') + '\n';

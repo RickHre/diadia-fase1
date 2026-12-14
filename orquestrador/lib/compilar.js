@@ -1,5 +1,5 @@
 import { esc } from './texto.js';
-import { compilarElementos, cssLayout, audiosDaSaida, compilarTitulo, compilarParte } from './layout.js';
+import { compilarElementos, cssLayout, audiosDaSaida, compilarTitulo, compilarParte, compilarChamadaShort } from './layout.js';
 
 // Plano (uma saída) + perfil -> composição HyperFrames (index.html).
 // O compilador só preenche parâmetros de blocos fixos do perfil; não inventa animação por vídeo.
@@ -61,6 +61,11 @@ export function compilarSaida(s, perfil) {
     if (b.movimento === 'pan_esquerda' || b.movimento === 'pan_direita') {
       const a = n(p * 90), [x0, x1] = b.movimento === 'pan_esquerda' ? [a, -a] : [-a, a];
       tw.push(`tl.fromTo('#${b.id}-z', { scale: ${n(1 + 2 * p)}, xPercent: ${x0} }, { xPercent: ${x1}, duration: ${d}, ease: 'none' }, ${b.inicio});`);
+    }
+    // pan vertical: percorre a imagem de baixo para cima (pan_cima) ou de cima para baixo, pelo recorte (útil com imagem quadrada no 16:9)
+    if (b.movimento === 'pan_cima' || b.movimento === 'pan_baixo') {
+      const [y0, y1] = b.movimento === 'pan_cima' ? [100, 0] : [0, 100];
+      tw.push(`tl.fromTo('#${b.id}-m', { objectPosition: '${fx}% ${y0}%' }, { objectPosition: '${fx}% ${y1}%', duration: ${d}, ease: 'sine.inOut' }, ${b.inicio});`);
     }
     if (b.entrada === 'fade') tw.push(`tl.fromTo('#${b.id}', { opacity: 0 }, { opacity: 1, duration: ${n(f)}, ease: 'none' }, ${b.inicio});`);
     if (b.saida === 'fade') tw.push(`tl.to('#${b.id}', { opacity: 0, duration: ${n(f)}, ease: 'none' }, ${n(b.fim - f)});`);
@@ -137,6 +142,7 @@ export function compilarSaida(s, perfil) {
   if (s.titulo) { const T = compilarTitulo(s, perfil); html.push(...T.html); tw.push(...T.tw); }
   else if (s.identidade?.src) html.push(`<img class="marca" id="marca" src="${esc(s.identidade.src)}" alt="">`);
   if (s.parte) { const Pt = compilarParte(s, perfil); html.push(...Pt.html); tw.push(...Pt.tw); }
+  if (s.completo) { const Ch = compilarChamadaShort(s); html.push(...Ch.html); tw.push(...Ch.tw); }
   const TR = perfil.transicao ?? {};
   if (s.transicao?.entrada || s.transicao?.saida) {
     html.push('<div id="preto"></div>');

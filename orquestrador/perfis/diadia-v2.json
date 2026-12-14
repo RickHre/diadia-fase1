@@ -115,6 +115,7 @@
     "fadeSaida": 0.45
   },
   "trilha": {
+    "referenciaLufs": -19.3,
     "ativa": true,
     "pasta": "trilhas",
     "volume": 0.176,

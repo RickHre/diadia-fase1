@@ -944,6 +944,32 @@ test('plano: o short não pega a fala vizinha e a parte do TikTok não tem inscr
   assert.equal(semCanal.saidas.find(x => x.id === 'parte-1').parte.canal, undefined);
 });
 
+test('short do YouTube: chamada para o vídeo completo no fim, sem o selo da parte nem o @ do canal', () => {
+  const pv2 = ler('../perfis/diadia-v2.json');
+  const fala = 'Foi um susto, uma olhadinha inocente? Muita gente aprendeu essa história assim. E segue a fala até o fim da cena agora mesmo.';
+  const ws = fala.split(' ').map((text, k) => ({ text, start: k * 0.8, end: k * 0.8 + 0.7 }));
+  const f = { folhaMestre: '0.1', perfil: 'diadia-v2', fonte: { video: 'avatar.mp4', transcricao: 't.json' }, assets: {}, eventos: [],
+    saidas: [{ id: 'completo', formato: '16:9' }, { id: 'short-a', formato: '9:16', de: 'Foi um susto,', ate: 'história assim.' }, { id: 'parte-1', formato: '9:16', parte: { n: 1, total: 2, historia: 'X' } }] };
+  const { plano, erros } = montarPlano(f, ws, pv2, { duracaoVideo: ws.at(-1).end + 0.5 });
+  assert.deepEqual(erros, []);
+  const sh = plano.saidas.find(x => x.id === 'short-a');
+  assert.deepEqual({ ...sh.completo, inicio: undefined }, { inicio: undefined, fim: sh.duracao, rotulo: 'Assista ao estudo completo', texto: 'Toque no link do vídeo', abertura: { inicio: 0.6, fim: 4.1 } });
+  assert.ok(Math.abs(sh.completo.inicio - Math.max(0, sh.duracao - Math.min(5, sh.duracao / 3))) < 0.01);
+  const html = String(compilarSaida(sh, pv2).html ?? compilarSaida(sh, pv2));
+  assert.match(html, /class="cn-r">Assista ao estudo completo</); assert.match(html, /class="cn-a">Toque no link do vídeo</);
+  assert.match(html, /id="cn0" class="clip cn" data-start="0.6" data-duration="3.5"/, 'a chamada também no começo');
+  const semAbertura = montarPlano(f, ws, { ...pv2, short: { chamada: { abertura: false } } }, { duracaoVideo: ws.at(-1).end + 0.5 }).plano;
+  assert.equal(semAbertura.saidas.find(x => x.id === 'short-a').completo.abertura, null);
+  assert.doesNotMatch(String(compilarSaida(semAbertura.saidas.find(x => x.id === 'short-a'), pv2)), /id="cn0"/);
+  assert.doesNotMatch(html, /@DialogoDiarioOficial|class="pt-n"/, 'sem o @ e sem o selo "Parte N/T"');
+  assert.equal(plano.saidas.find(x => x.id === 'parte-1').completo, undefined, 'a parte continua com a chamada dela');
+  assert.equal(plano.saidas.find(x => x.id === 'completo').completo, undefined, 'o vídeo completo não tem');
+  const outro = montarPlano(f, ws, { ...pv2, short: { chamada: { texto: 'Link na descrição' } } }, { duracaoVideo: ws.at(-1).end + 0.5 }).plano;
+  assert.equal(outro.saidas.find(x => x.id === 'short-a').completo.texto, 'Link na descrição');
+  const sem = montarPlano(f, ws, { ...pv2, short: { chamada: false } }, { duracaoVideo: ws.at(-1).end + 0.5 }).plano;
+  assert.equal(sem.saidas.find(x => x.id === 'short-a').completo, undefined);
+});
+
 test('imagens: legenda com o título do roteiro; no 16:9 só no trecho livre (sem trecho livre, some)', async () => {
   const { tituloDaImagem } = await import('../lib/insercoes.js');
   assert.equal(tituloDaImagem({ nome_sugestivo: ' Ló  puxado pela mão ' }), 'Ló puxado pela mão');
@@ -982,6 +1008,45 @@ test('roteiro: seção do carrossel do TikTok (prompt do Canva e texto do post)'
   assert.equal(lerCarrossel('### Publicação\n**Tags:** a'), null);
 });
 
+test('trilha: o roteiro pede a música pelo nome ("**Trilha:**"), com ou sem extensão ou por um pedaço único do nome', async () => {
+  const { acharTrilha } = await import('../cli.js');
+  assert.equal(lerSugestoes('### Sugestões de edição\n**Paleta:** vinho\n**Trilha:** `Leberch`\n').trilha, 'leberch');
+  assert.equal(lerSugestoes('### Sugestões de edição\n**Trilha:** atlasaudio-cinematic-background-621553.mp3\n').trilha, 'atlasaudio-cinematic-background-621553.mp3');
+  assert.equal(lerSugestoes('### Sugestões de edição\n**Paleta:** vinho\n').trilha, null);
+  const os = await import('node:os'), path = await import('node:path');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'trilhas-'));
+  try {
+    for (const n of ['leberch-background-music-594950.mp3', 'atlasaudio-cinematic-background-621553.mp3', 'atlasaudio-neutral-background-621588.mp3']) fs.writeFileSync(path.join(d, n), 'x');
+    assert.deepEqual(acharTrilha(d, 'leberch'), { arquivo: 'leberch-background-music-594950.mp3' });
+    assert.deepEqual(acharTrilha(d, 'atlasaudio-neutral-background-621588'), { arquivo: 'atlasaudio-neutral-background-621588.mp3' });
+    assert.deepEqual(acharTrilha(d, 'Cinematic'), { arquivo: 'atlasaudio-cinematic-background-621553.mp3' });
+    assert.match(acharTrilha(d, 'atlasaudio').erro, /mais de uma/);
+    assert.match(acharTrilha(d, 'piano').erro, /não existe/);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('trilha: o volume é igualado pela loudness (LUFS), com teto, e a medida fica guardada', async () => {
+  const { ganhoDaTrilha, loudnessDaTrilha, ARQ_LOUDNESS } = await import('../cli.js');
+  assert.equal(ganhoDaTrilha(-19.3, -19.3), 1);
+  assert.ok(Math.abs(ganhoDaTrilha(-7.3, -19.3) - 0.251) < 0.001, 'música 12 dB mais alta: volume x0,25');
+  assert.ok(Math.abs(ganhoDaTrilha(-25.3, -19.3) - 1.995) < 0.001, 'música 6 dB mais baixa: volume x2');
+  assert.equal(ganhoDaTrilha(-60, -19.3), 3); assert.equal(ganhoDaTrilha(10, -19.3), 0.1);
+  assert.equal(ganhoDaTrilha(null, -19.3), 1); assert.equal(ganhoDaTrilha(-10, undefined), 1);
+  const os = await import('node:os'), path = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'trilhas-')), arq = path.join(d, 'tom.wav');
+  try {
+    const g = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=4', arq]);
+    if (g.status !== 0) return;                                                      // sem ffmpeg
+    const l = loudnessDaTrilha(arq);
+    assert.ok(l < -15 && l > -30, String(l));                                   // seno do ffmpeg: ~-21,8 LUFS
+    const c = JSON.parse(fs.readFileSync(path.join(d, ARQ_LOUDNESS), 'utf8'));
+    assert.equal(c['tom.wav'].lufs, l);
+    c['tom.wav'].lufs = -99; fs.writeFileSync(path.join(d, ARQ_LOUDNESS), JSON.stringify(c));   // usa a medida guardada
+    assert.equal(loudnessDaTrilha(arq), -99);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('trilha: a de TRILHA-ATUAL.txt; sem ele, a colocada por último em canal/trilhas', async () => {
   const { trilhaMaisNova } = await import('../cli.js');
   const os = await import('node:os'), path = await import('node:path');
@@ -999,6 +1064,33 @@ test('trilha: a de TRILHA-ATUAL.txt; sem ele, a colocada por último em canal/tr
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
+test('b-roll: imagens em sequência ("Imagine a cena") emendam num corte seco a partir de 2,5 s; mais perto, fica só a primeira', async () => {
+  const { importarInsercoes } = await import('../lib/insercoes.js');
+  const txt = 'um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove vinte';
+  const words = txt.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.9 }));
+  const cands = ['a', 'b', 'c', 'd'].map(n => ({ nome: n + '.jpg', rel: 'imagens/' + n + '.jpg' }));
+  // a em 0 s, b em 3 s (a teria 4 s no mínimo), c em 6 s: as três ficam, emendadas
+  const r = importarInsercoes({ eventos: [], saidas: [] }, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres' }, { nome_arquivo: 'b.jpg', onde: 'quatro cinco seis' },
+    { nome_arquivo: 'c.jpg', onde: 'sete oito nove' }] }, words, cands);
+  assert.deepEqual(r.importados.map(b => [b.asset, b.inicio, b.fim]), [['br-a', 0, 2.9], ['br-b', 3, 5.9], ['br-c', 6, 12.9]]);
+  const ev = r.folha.eventos.filter(e => e.tipo === 'broll');
+  assert.equal(ev[0].saida, 'corte'); assert.equal(ev[1].entrada, 'corte'); assert.equal(ev[1].saida, 'corte'); assert.equal(ev[2].entrada, 'corte');
+  assert.deepEqual(r.avisos, []);
+  // d só 2 s depois de a: fica só a primeira, com aviso
+  const r2 = importarInsercoes({ eventos: [], saidas: [] }, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres' }, { nome_arquivo: 'd.jpg', onde: 'tres quatro cinco' }] }, words, cands);
+  assert.deepEqual(r2.importados.map(b => b.asset), ['br-a']);
+  assert.match(r2.avisos[0], /menos de 2,5 s/);
+  // pausa de 0,5 s entre as frases: continua emendada (corte), e no plano a anterior cobre a pausa até a próxima entrar
+  const lento = txt.split(' ').map((t, i) => ({ text: t, start: i * 1.1 + (i >= 3 ? 0.5 : 0), end: i * 1.1 + 0.9 + (i >= 3 ? 0.5 : 0) }));
+  const r3 = importarInsercoes({ eventos: [], saidas: [] }, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres' }, { nome_arquivo: 'b.jpg', onde: 'quatro cinco seis' }] }, lento, cands);
+  const ev3 = r3.folha.eventos.filter(e => e.tipo === 'broll');
+  assert.equal(ev3[0].saida, 'corte'); assert.equal(ev3[1].entrada, 'corte');
+  const { emendarBroll } = await import('../lib/plano.js');
+  const e = emendarBroll([{ inicio: 4, fim: 7, entrada: 'corte', saida: 'fade' }, { inicio: 0, fim: 3.4, entrada: 'fade', saida: 'corte' }]);
+  assert.deepEqual(e.map(b => [b.inicio, b.fim]), [[0, 4], [4, 7]]);
+  assert.deepEqual(emendarBroll([{ inicio: 0, fim: 2, saida: 'corte' }, { inicio: 4, fim: 6, entrada: 'corte' }]).map(b => b.fim), [2, 6], 'vão de mais de 1,5 s fica');
+});
+
 test('b-roll: fica 7 s por padrão, mas para antes da próxima imagem, de uma câmera ou no fim da fala', async () => {
   const { importarInsercoes } = await import('../lib/insercoes.js');
   const txt = 'um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove vinte vinteum vintedois';
@@ -1013,4 +1105,13 @@ test('b-roll: fica 7 s por padrão, mas para antes da próxima imagem, de uma c�
   assert.deepEqual(t[2], [17, 21.9]);        // fim da fala
   const fixa = importarInsercoes(folha, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres', duracao: 4 }] }, words, cands).importados[0];
   assert.ok(fixa.fim - fixa.inicio <= 4);    // "duracao" na inserção manda
+});
+
+test('b-roll: pan_cima percorre a imagem de baixo para cima (imagem quadrada no 16:9)', () => {
+  const fo = { ...folhaV2([{ id: 'b1', tipo: 'broll', de: 'aqui em Gênesis capítulo 24,', ate: 'Senhor, Deus do meu Senhor Abraão,', asset: 'x', movimento: 'pan_cima' }]), assets: { x: { arquivo: 'x.jpg' } } };
+  assert.deepEqual(validarFolha(fo).erros, []);
+  const r = montarPlano(fo, words, perfil2, {});
+  assert.deepEqual(r.erros, []);
+  const html = String(compilarSaida(r.plano.saidas[0], perfil2));
+  assert.match(html, /tl\.fromTo\('#b1-m', \{ objectPosition: '50% 100%' \}, \{ objectPosition: '50% 0%'/);
 });

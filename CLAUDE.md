@@ -16,6 +16,7 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 5. Ajustes = editar `cenaN/folha-mestre.json` e rodar `node orquestrador/cli.js gerar projetos/<video>/cenaN`
    (depois `revisao projetos/<video>` de novo; `--shorts` só depois das 4 cenas aprovadas).
    O rascunho também cria `parte-N` em cada cena: a cena inteira em 9:16 para o TikTok ("Parte N/T" + chamada da próxima + "Estudo completo no canal @DialogoDiarioOficial" nos últimos 6 s, na altura do peito). Vai junto com os shorts (resposta S).
+   Todo short tem "Assista ao estudo completo / Toque no link do vídeo" no começo (3,5 s, no primeiro trecho livre do centro) e nos últimos 5 s (perfil `short.chamada`; o link é o Vídeo relacionado, escolhido no Studio). As partes do TikTok não mudam.
 6. **Aprovar é do usuário**, em duas etapas (padrão do canal): primeiro as 4 cenas (`aprovar-tudo`, opção 15 com N).
    Só com as 4 aprovadas: revisão dos shorts e partes (opção 14 com S), aprovar (15 com S), `finalizar` (16, N e S) e `arquivar` (11).
    O `produzir` renderiza só as 4 cenas; o programa recusa shorts/partes antes das cenas aprovadas.
@@ -29,8 +30,10 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
    no acervo (vídeos como `tiktok-<nome>.mp4`, o resto na receita) e apaga junto. Textos de tudo em `<video>/tiktok-legendas.txt`. O modo TikTok Studio foi tirado (o usuário não viu ganho). LEIA-ME seção 10.
    Carrossel: o roteiro traz "### Carrossel do TikTok" (prompt do Canva + Título/Descrição/Hashtags); o `preparar` cria
    `tiktok/_prompt-carrossel-canva.txt`, `tiktok/carrossel/` (o usuário baixa as imagens do Canva ali) e `tiktok/carrossel.txt`.
+   Marca: toda mídia extra (carrossel, cartões, foto) leva "@DialogoDiarioOficial" (sempre sem acento) num lugar limpo; o `preparar` acrescenta essa
+   regra ao prompt do Canva se o roteiro não citar a marca.
    Capa: "### Capa do YouTube" no roteiro → `capa-prompt.txt` na pasta do vídeo; o usuário gera a imagem fora e salva `capa.jpg`
-   (o `publicar` envia como miniatura). Regra do canal: o título pergunta, a capa responde (1–3 palavras, nunca repete o título; luz, pose e personagens seguem a história).
+   (o `publicar` envia como miniatura). Regra do canal: o título pergunta (aplicação para a vida; personagem só em passagem conhecida), a capa dá a pista, nunca a resposta completa (1–3 palavras, nunca repete o título; luz, pose e personagens seguem a história).
 
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).
@@ -47,8 +50,9 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 ## Tipos de evento mais usados (perfil diadia-v2)
 `gancho` (texto, centro) · `palavras` (itens com `em`) · `frase` (`linhas` [{texto, em}], `realce`) · `citacao` (de/ate; mostra a fala) ·
 `referencia` (`ref`; `painel: false` = só o selo no canto; ou `em` + `leitura: {de, ate}` = painel com karaokê) ·
-`numero` (`valor`, `rotulo`) · `inscricao` (`texto`, `duracao`) · `encerramento` (`em`) · `broll` (vem do `insercao.json`; ids `br*`; `titulo` = legenda na tela, vem do "NN — Título" do roteiro só no 16:9 (shorts e partes não têm), no trecho da imagem sem outro texto na tela (mín. 2 s); a imagem fica 7 s, menos se esbarrar na próxima imagem, câmera, gancho, encerramento ou borda de short).
-Trilha: a música de `canal/trilhas/TRILHA-ATUAL.txt` (sem ele, a última colocada na pasta).
+`numero` (`valor`, `rotulo`) · `inscricao` (`texto`, `duracao`) · `encerramento` (`em`) · `broll` (vem do `insercao.json`; ids `br*`; `titulo` = legenda na tela, vem do "NN — Título" do roteiro só no 16:9 (shorts e partes não têm), no trecho da imagem sem outro texto na tela (mín. 2 s); a imagem fica 7 s, menos se esbarrar na próxima imagem, câmera, gancho, encerramento ou borda de short; imagens em sequência (a partir de 2,5 s uma da outra) ou a menos de 1,5 s emendam num corte seco, sem o avatar piscar).
+Trilha: a do roteiro (`**Trilha:** leberch|andriig|cinematic|neutral`, gravada na folha como `trilha.canal`), senão a de `canal/trilhas/TRILHA-ATUAL.txt`
+(sem ele, a última colocada na pasta). O volume é igualado pela loudness de cada música (`perfil.trilha.referenciaLufs`); `trilha.volume` na folha manda.
 
 ## Quando algo der errado
 - Erro de âncora: o `relatorio.txt` mostra "mais parecido: ..."; copie o trecho certo de `fala.txt`.

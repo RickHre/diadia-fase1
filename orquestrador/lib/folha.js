@@ -4,7 +4,7 @@
 export const VERSAO_SUPORTADA = 0;           // maior suportada: 0.x
 export const FORMATOS = ['16:9', '9:16'];
 export const VOCAB = {
-  movimentoBroll: ['nenhum', 'zoom_in_lento', 'zoom_out_lento', 'pan_esquerda', 'pan_direita'],
+  movimentoBroll: ['nenhum', 'zoom_in_lento', 'zoom_out_lento', 'pan_esquerda', 'pan_direita', 'pan_cima', 'pan_baixo'],
   transicao: ['corte', 'fade'],
   camera: ['aproximar', 'afastar', 'deriva'],
   posicao: ['centro', 'alto', 'baixo'],
@@ -53,8 +53,8 @@ export function validarFolha(f, { existe = () => true } = {}) {
   else if (!existe(f.fonte.transcricao)) E(`Arquivo da transcrição não encontrado: ${f.fonte.transcricao}`);
 
   // trilha e transição de cena
-  if (f.trilha != null && f.trilha !== false && (typeof f.trilha !== 'object' || (f.trilha.arquivo != null && typeof f.trilha.arquivo !== 'string')))
-    E('"trilha" deve ser false ou { "arquivo": "...", "inicio": segundos, "volume": 0..1 }.');
+  if (f.trilha != null && f.trilha !== false && (typeof f.trilha !== 'object' || (f.trilha.arquivo != null && typeof f.trilha.arquivo !== 'string') || (f.trilha.canal != null && typeof f.trilha.canal !== 'string')))
+    E('"trilha" deve ser false ou { "arquivo": "..." ou "canal": "música de canal/trilhas", "inicio": segundos, "volume": 0..1 }.');
   if (f.trilha?.arquivo && !existe(f.trilha.arquivo)) E(`Trilha não encontrada: ${f.trilha.arquivo}`);
   if (f.transicao != null && (typeof f.transicao !== 'object' || Object.values(f.transicao).some(v => typeof v !== 'boolean')))
     E('"transicao" deve ser { "entrada": true|false, "saida": true|false }.');

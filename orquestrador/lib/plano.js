@@ -164,7 +164,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       avatar: { arquivo: folha.fonte.video, inicioNoArquivo: seg(ini), posicao: s.posicaoAvatar ?? F.avatarPosicao },
       legenda: legenda ? paginasDeLegenda(pal, painelTrechos, F.palavrasPorPagina, D) : [],
       legendaAtiva: !!legenda,
-      broll: ev.filter(e => e.tipo === 'broll').map(e => {
+      broll: emendarBroll(ev.filter(e => e.tipo === 'broll').map(e => {
         const a = assets[e.asset];
         // legenda da imagem: no 16:9 fica embaixo à esquerda e aparece só no maior trecho da imagem sem painel ou outro texto
         // na tela (mín. 2 s); sem trecho livre, a imagem fica sem legenda. No 9:16 (shorts e partes) não há legenda da imagem.
@@ -174,13 +174,14 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
           foco: e.foco ?? a.foco ?? [0.5, 0.4], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
           inicioNoArquivo: e.inicioNoArquivo ?? 0,
           titulo: tit && tit.ate - tit.de >= 2 ? e.titulo.trim() : null, ...(tit && tit.ate - tit.de >= 2 ? { tituloDe: seg(tit.de), tituloAte: seg(tit.ate) } : {}) };
-      }),
+      })),
       paineis, elementos, camera, cameraAuto, deslocar, transicao,
       deriva: perfil.movimento?.derivaContinua ?? 0,
       titulo,
       sons,
       trilha: trilhaDaSaida(folha, perfil, pal, elementos, seg(fim - ini), ini),
       ...(s.parte ? { parte: parteDaSaida(s, seg(fim - ini), zs, perfil, avisos, paineis) } : {}),
+      ...((c => c ? { completo: c } : {})(!s.parte && /^short-/.test(s.id) ? chamadaDoShort(s, seg(fim - ini), zs, perfil, avisos) : null)),
     });
   }
   for (const e of ok) {
@@ -211,6 +212,32 @@ export function parteDaSaida(s, duracao, zonas, perfil, avisos, paineis = []) {
       avisos.push(`Saída ${s.id}: ${z.id} está na tela durante a chamada "Continua na Parte ${n + 1}" (últimos ${fmt(d)}).`);
   }
   return parte;
+}
+
+// Short do YouTube: nos últimos segundos, uma chamada para o vídeo completo (sem o selo "Parte N/T" nem o @ do canal, que são
+// das partes do TikTok). Mesmo visual da chamada das partes. perfil.short.chamada: { duracao, rotulo, texto } ou false.
+export function chamadaDoShort(s, duracao, zonas, perfil, avisos) {
+  const cfg = perfil.short?.chamada;
+  if (cfg === false) return null;
+  const K = { duracao: 5, rotulo: 'Assista ao estudo completo', texto: 'Toque no link do vídeo', abertura: { entra: 0.6, duracao: 3.5 }, ...(cfg ?? {}) };
+  const inicio = seg(Math.max(0, duracao - Math.min(K.duracao, duracao / 3)));
+  for (const z of zonas) if (z.fim > inicio + 0.05 && ['centro', 'painel'].includes(z.zona))      // zonas já no tempo do short
+    avisos.push(`Saída ${s.id}: ${z.id} está na tela durante a chamada para o vídeo completo (últimos ${fmt(duracao - inicio)}).`);
+  // também no começo (perfil.short.chamada.abertura: { entra, duracao } ou false), se couber antes da do fim
+  // A do começo entra no primeiro trecho livre do centro (sem painel nem texto do centro) até ~8 s; se não houver, fica só a do fim.
+  const A = K.abertura, ocupa = zonas.filter(z => ['centro', 'painel'].includes(z.zona));
+  let abertura = null;
+  if (A) {
+    const dur = A.duracao ?? 3.5, limite = Math.min(A.ate ?? 8, inicio - 1);
+    let t = A.entra ?? 0.6;
+    for (let k = 0; k < 20 && t + dur <= limite; k++) {
+      const z = ocupa.find(z => z.inicio < t + dur + 0.2 && z.fim > t - 0.2);
+      if (!z) { abertura = { inicio: seg(t), fim: seg(t + dur) }; break; }
+      t = z.fim + 0.3;
+    }
+    if (!abertura) avisos.push(`Saída ${s.id}: sem espaço livre no começo para a chamada do estudo completo (fica só a do fim).`);
+  }
+  return { inicio, fim: seg(duracao), rotulo: K.rotulo, texto: K.texto, abertura };
 }
 
 // Páginas de legenda karaokê: grupos curtos de palavras. A legenda some enquanto um painel está na tela.
@@ -405,6 +432,17 @@ export function sinaisSonoros(paineis, elementos, transicao, duracao, D, titulo 
   return out.sort((a, b) => a.t - b.t);
 }
 
+// Imagens emendadas (saída "corte" seguida de entrada "corte", ex.: a sequência do "Imagine a cena"): a anterior fica até a
+// próxima entrar, cobrindo a pausa entre as frases (até 1,5 s), para o avatar não aparecer por um instante no meio.
+export function emendarBroll(lista) {
+  const b = [...lista].sort((x, y) => x.inicio - y.inicio);
+  for (let k = 0; k + 1 < b.length; k++) {
+    const a = b[k], p = b[k + 1], vao = p.inicio - a.fim;
+    if (a.saida === 'corte' && p.entrada === 'corte' && vao > 0 && vao <= 1.5) a.fim = p.inicio;
+  }
+  return b;
+}
+
 // Trilha de fundo: abaixa enquanto há fala (trechos com pausas curtas viram um só) e sobe no encerramento.
 export function trilhaDaSaida(folha, perfil, pal, elementos, duracao, inicioDaSaida) {
   const cfg = perfil.trilha;
@@ -428,6 +466,6 @@ export function trilhaDaSaida(folha, perfil, pal, elementos, duracao, inicioDaSa
     pts.push({ t: seg(t0), v: pts.at(-1).v }, { t: seg(Math.min(duracao, t0 + (cfg.subidaFinal ?? 2))), v: 1 });
   }
   const limpos = pts.filter((p, k) => k === 0 || p.t >= pts[k - 1].t).slice(0, 510);
-  return { arquivo: folha.trilha?.arquivo ?? null, volume: seg((folha.trilha?.volume ?? cfg.volume ?? 0.18) * pico),
+  return { arquivo: folha.trilha?.arquivo ?? null, canal: folha.trilha?.canal ?? null, volumeFixo: folha.trilha?.volume != null, volume: seg((folha.trilha?.volume ?? cfg.volume ?? 0.18) * pico),
     inicioNoArquivo: seg((folha.trilha?.inicio ?? 0) + inicioDaSaida), fadeIn: cfg.fadeIn ?? 1.5, fadeOut: cfg.fadeOut ?? 2.5, pontos: limpos };
 }
