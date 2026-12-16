@@ -111,3 +111,17 @@ export function rostosDasImagens(arquivos, { python, log = () => {} } = {}) {
   } finally { fs.rmSync(path.dirname(tmp), { recursive: true, force: true }); }
   return res;
 }
+
+// Quantos rostos importantes ficam na tela com um foco dado (o escrito à mão, por exemplo), do começo ao fim do zoom.
+export function rostosNoRecorte(det, foco, { largura, altura, movimento = 'nenhum', zoom = 0.12 } = {}) {
+  const rostos = (det?.rostos ?? []).filter(r => r[2] > 0 && r[3] > 0);
+  if (!rostos.length || !det.w || !det.h) return { cabem: 0, total: 0 };
+  const maior = Math.max(...rostos.map(area));
+  const cab = rostos.filter(r => area(r) >= IMPORTANTE * maior).map(([x, y, l, a]) => ({ x0: Math.max(0, x - 0.35 * l), x1: Math.min(1, x + 1.35 * l), y0: Math.max(0, y - 0.45 * a), y1: Math.min(1, y + 1.25 * a) }));
+  const ia = det.w / det.h, fa = largura / altura, vw = ia > fa ? fa / ia : 1, vh = ia > fa ? 1 : ia / fa;
+  const s = ZOOM.includes(movimento) ? 1 + zoom : 1, [fx, fy] = foco;
+  const bx = (1 - vw) * fx, by = (1 - vh) * fy;
+  const wx0 = bx + vw * (fx - fx / s), wx1 = bx + vw * (fx + (1 - fx) / s), wy0 = by + vh * (fy - fy / s), wy1 = by + vh * (fy + (1 - fy) / s);
+  const cabem = cab.filter(c => c.x0 >= wx0 - 0.01 && c.x1 <= wx1 + 0.01 && c.y0 >= wy0 - 0.01 && c.y1 <= wy1 + 0.01).length;
+  return { cabem, total: cab.length };
+}

@@ -1224,3 +1224,72 @@ test('rostos: o recorte de cada formato mantém a cabeça na tela durante o zoom
   f.eventos[0].foco = [0.5, 0.5];
   assert.ok(montarPlano(f, words, perfil).plano.saidas.every(s => !s.broll.length || s.broll.find(b => b.id === 'b1').foco.join() === '0.5,0.5'));
 });
+
+import { verificarRoteiro, falaDeMentira, textoDaVerificacao } from '../lib/verificador.js';
+test('verificador do roteiro: pega aspas abertas, leitura longa, short sem fim, imagem repetida e prompt com negação', () => {
+  const longa = Array.from({ length: 50 }, (_, k) => `palavra${k}`).join(' ');
+  const rot = (fala1, extra = '') => `**Título Sugerido:** Por que Jacó parou no caminho? | Gênesis 33
+### CENA 1: Começo
+**Fala do Avatar:**
+${fala1}
+### CENA 2: Fim
+**Fala do Avatar:**
+E Gênesis 35:1 diz: "Levanta-te, sobe a Betel." Até o próximo vídeo.
+---
+### CENA 1 — Começo
+**01 — Jacó**
+**Onde inserir:** Em \`Jacó chegou salvo\`
+**Descrição:** Jacó.
+\`\`\`
+a man standing, no people around him
+\`\`\`
+### CENA 2 — Fim
+**01 — Betel**
+**Onde inserir:** Em \`Levanta-te, sobe a Betel.\`
+**Descrição:** Betel.
+\`\`\`
+golden hills at dawn, no text, no watermark
+\`\`\`
+### Sugestões de edição
+**Shorts:**
+- parou: \`Jacó chegou salvo\` ... \`frase que não existe\`
+${extra}`;
+  const v = verificarRoteiro(rot(`Jacó chegou salvo. Gênesis 33:18 diz: "E chegou Jacó salvo à cidade de Siquém. Depois disso, comprou a terra.`));
+  assert.ok(v.erros.some(e => /aspas abertas em "E chegou Jacó salvo à cidade/.test(e)), v.erros.join('\n'));
+  assert.ok(v.erros.some(e => /número ímpar de aspas/.test(e)));
+  assert.ok(v.erros.some(e => /Short "parou": não achei/.test(e)));
+  assert.ok(v.erros.some(e => /Imagem 01: número repetido/.test(e)));
+  assert.ok(v.avisos.some(a => /jaco\.jpg: o prompt tem "no"/.test(a)), v.avisos.join('\n'));
+  assert.ok(!v.avisos.some(a => /betel.*o prompt tem/.test(a)));              // "no text, no watermark" é o padrão do canal
+  assert.equal(v.ok, false);
+  const v2 = verificarRoteiro(rot(`Jacó chegou salvo. Gênesis 33:18 diz: "${longa}." E pronto.`));
+  assert.ok(v2.erros.some(e => /leitura de Gn 33:18 tem 50 palavras/.test(e)), v2.erros.join('\n'));
+  // fala de mentira: pausas na palavra anterior, ritmo do avatar
+  const w = falaDeMentira('Um, dois. .. Três ...');
+  assert.deepEqual(w.map(x => x.text), ['Um,', 'dois.', 'Três']);
+  assert.ok(w[2].start - w[1].start > 1);
+  assert.match(textoDaVerificacao(v), /Status: CORRIGIR/);
+});
+
+test('roteiro: a fala da última cena termina no próximo título (as notas da criadora não entram na fala)', async () => {
+  const { lerRoteiro } = await import('../lib/roteiro.js');
+  const r = lerRoteiro('**Título Sugerido:** X? | Gênesis 1\n### CENA 1: A\n**Fala do Avatar:**\nNo princípio. Continue firme.\n\n### Notas para a etapa técnica\n**Ângulo:** a luz antes do sol');
+  assert.equal(r.cenas[0].fala, 'No princípio. Continue firme.');
+});
+
+test('revisão automática: ícone da Bíblia sem texto ou que sai antes do fim da leitura, número diferente do falado, tela parada', async () => {
+  const { conferirSaida, aplicarCorrecoes } = await import('../lib/conferencia.js');
+  const w = (t, s) => ({ text: t, start: s, end: s + 0.3 });
+  const words = [w('Foram', 10), w('quase', 40), w('dois', 40.5), w('mil', 41), w('anos', 41.5), w('fim.', 60)];
+  const saida = { id: 'completo', formato: '16:9', w: 1920, h: 1080, duracao: 62, origem: { inicio: 0, fim: 62 }, legendaAtiva: false, broll: [], camera: [], cameraAuto: [],
+    paineis: [{ id: 'r1', tipo: 'referencia', soSelo: true, ref: 'Gn 1:1', inicio: 1, fim: 6, tMove: 2 }, { id: 'r2', tipo: 'referencia', soSelo: true, ref: 'Gn 2:1', inicio: 30, fim: 32 }],
+    elementos: [{ id: 'c1', tipo: 'citacao', inicio: 3, fim: 5 }, { id: 'c2', tipo: 'citacao', inicio: 5.8, fim: 9 }, { id: 'n1', tipo: 'numero', valor: 1000, inicio: 40.5, fim: 44 }] };
+  const r = conferirSaida(saida, words);
+  assert.ok(r.erros.some(e => /Gn 1:1\) sai em/.test(e)), 'ícone que sai antes da 2ª parte da leitura');
+  assert.ok(r.erros.some(e => /Gn 2:1\) aparece sem o texto/.test(e)));
+  assert.ok(r.erros.some(e => /número na tela é 1000, mas a fala diz 2000/.test(e)));
+  assert.ok(r.avisos.some(e => /tela parada/.test(e)));
+  const folha = { eventos: [{ id: 'r1', tipo: 'referencia', de: 'a', ate: 'b' }, { id: 'c2', tipo: 'citacao', de: 'x', ate: 'y."' }, { id: 'n1', tipo: 'numero', valor: 1000 }] };
+  assert.equal(aplicarCorrecoes(folha, r.correcoes), 2);
+  assert.equal(folha.eventos[0].ate, 'y."'); assert.equal(folha.eventos[2].valor, 2000);
+});

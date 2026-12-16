@@ -9,7 +9,8 @@
 //   node orquestrador/cli.js render-remoto <pasta-do-projeto> <saida> [--rascunho]   (GitHub Actions; precisa do gh com login)
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
-//   node orquestrador/cli.js preparar [<pasta-base>] [nome]                          (base/script.txt + cenaN.mp4 -> projetos/<nome>)
+//   node orquestrador/cli.js verificar [<pasta-base>|<roteiro>]                    (confere o roteiro só pelo texto, antes de gravar)
+//   node orquestrador/cli.js preparar [<pasta-base>] [nome] [--sem-verificar]      (base/script.txt + cenaN.mp4 -> projetos/<nome>)
 //   node orquestrador/cli.js transcrever <video|cena> [--refazer|--corrigir] [--alinhar-pc|--whisper]  (padrão: alinhamento do roteiro no GitHub; reserva: PC, depois Whisper)
 //   node orquestrador/cli.js rascunho <video|cena> [--refazer]                     (eventos e shorts da folha pela fala + sugestões do roteiro)
 //   node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]        (tudo: preparar ... revisão; retoma de onde parou)
@@ -33,7 +34,9 @@ import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
 import { listarParaAcervo, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
+import { verificarRoteiro, textoDaVerificacao } from './lib/verificador.js';
 import { rostosDasImagens } from './lib/rostos.js';
+import { conferirSaida, aplicarCorrecoes } from './lib/conferencia.js';
 import { alinharCena, alinharNoGithub, conferirAlinhamento, modoDeTranscricao, pythonDoAlinhador } from './lib/alinhamento.js';
 import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript, lerChaveGroq, transcreverComIntegridade, GROQ_MODELO } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
@@ -151,7 +154,7 @@ export function importarBroll(cena, { log = console.log } = {}) {
   return r;
 }
 
-export function gerar(projeto, { log = console.log } = {}) {
+export function gerar(projeto, { log = console.log, corrigidas = null } = {}) {
   const t0 = Date.now(), base = path.resolve(projeto);
   if (!fs.existsSync(path.join(base, 'folha-mestre.json')) && fs.existsSync(base) && fs.readdirSync(base).some(d => /^cena\d+$/i.test(d)))
     throw new Error(`${path.basename(base)} é um vídeo em cenas: indique a cena (ex.: ${path.basename(base)}\\cena1).`);
@@ -181,14 +184,15 @@ export function gerar(projeto, { log = console.log } = {}) {
   const avisos = [...v.avisos];
   if (duracaoVideo == null) avisos.push('ffprobe não encontrado: duração do vídeo estimada pela última palavra.');
   // rostos das imagens do b-roll sem foco escrito à mão: o plano escolhe o recorte de cada formato por eles (lib/rostos.js)
-  const semFoco = (folha.eventos ?? []).filter(e => e.tipo === 'broll' && !e.foco && folha.assets?.[e.asset] && !folha.assets[e.asset].foco
+  // (as com foco à mão também passam pelo detector: a revisão automática confere se o recorte escrito pega algum rosto)
+  const semFoco = (folha.eventos ?? []).filter(e => e.tipo === 'broll' && folha.assets?.[e.asset]
     && tipoDoArquivo(folha.assets[e.asset].arquivo) === 'imagem').map(e => e.asset);
   if (semFoco.length && perfil.broll?.rostos !== false) {
     const arqs = Object.fromEntries([...new Set(semFoco)].map(id => [id, path.resolve(base, folha.assets[id].arquivo)]));
     const det = rostosDasImagens(Object.values(arqs), { log: (m) => avisos.push(m.replace(/^! /, '')) });
     let n = 0;
     for (const [id, arq] of Object.entries(arqs)) if (det[arq]?.rostos) { folha.assets[id] = { ...folha.assets[id], rostos: det[arq] }; if (det[arq].rostos.length) n++; }
-    linhas.push(`Rostos: recorte automático em ${n} de ${Object.keys(arqs).length} imagem(ns) sem foco escrito${Object.keys(det).length < Object.keys(arqs).length ? ' (detector indisponível para algumas; ficaram com o recorte padrão)' : ''}.`);
+    linhas.push(`Rostos: detectados em ${n} de ${Object.keys(arqs).length} imagem(ns) (sem "foco" escrito, o recorte segue os rostos)${Object.keys(det).length < Object.keys(arqs).length ? ' (detector indisponível para algumas; ficaram com o recorte padrão)' : ''}.`);
   }
   const r = montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena: cenaDoVideo(base)?.primeira ?? true });
   avisos.push(...r.avisos);
@@ -197,6 +201,33 @@ export function gerar(projeto, { log = console.log } = {}) {
   for (const e of r.eventos) linhas.push(e.erro ? `  ✗ ${e.id} (${e.tipo}): ${e.erro}` : `  ✓ ${e.id.padEnd(6)} ${e.tipo.padEnd(10)} ${fmt(e.inicio)} → ${fmt(e.fim)}${e.leitura ? `  (selo; leitura ${fmt(e.leitura.inicio)} → ${fmt(e.leitura.fim)})` : ''}${e.ancora === 'segundos' ? '  (âncora em segundos)' : ''}`);
   linhas.push('');
   if (r.erros.length) { fim('ERRO NA RESOLUÇÃO', r.erros, avisos); return { ok: false }; }
+
+  // Revisão automática (lib/conferencia.js): procura no plano os erros que já apareceram nas revisões. Os de correção segura
+  // (ícone da Bíblia que sai antes do fim da leitura, número diferente do falado) são corrigidos na folha e o gerar roda
+  // de novo, uma vez só; o resto fica no relatório para o usuário conferir no vídeo.
+  const rostosPorArquivo = Object.fromEntries(Object.values(folha.assets ?? {}).filter(a => a.rostos).map(a => [a.arquivo, a.rostos]));
+  const rev = { erros: [], avisos: [], correcoes: [] };
+  for (const s of r.plano.saidas) {
+    const c = conferirSaida(s, words, { rostos: (arq) => rostosPorArquivo[arq] ?? null, zoom: perfil.movimento?.zoom ?? 0.12 });
+    rev.erros.push(...c.erros); rev.avisos.push(...c.avisos); rev.correcoes.push(...c.correcoes);
+  }
+  if (rev.correcoes.length && !corrigidas) {
+    const original = lerJson(arqF, 'a Folha Mestre');
+    const vistas = new Set(), lista = rev.correcoes.filter(c => !vistas.has(c.id + c.tipo) && vistas.add(c.id + c.tipo));
+    const n = aplicarCorrecoes(original, lista);
+    if (n) {
+      escreverFolha(arqF, original);
+      const feitas = rev.erros.filter(e => lista.some(c => e.includes(c.tipo === 'numero-valor' ? 'número na tela' : 'ícone da Bíblia')));
+      log(`Revisão automática: ${n} correção(ões) na folha-mestre.json; gerando de novo.`);
+      return gerar(projeto, { log, corrigidas: [...new Set(feitas)] });
+    }
+  }
+  const unicas = (a) => [...new Set(a)];
+  linhas.push('REVISÃO AUTOMÁTICA (antes do render):');
+  if (corrigidas?.length) linhas.push(...corrigidas.map(x => '  ✓ corrigido: ' + x));
+  if (!rev.erros.length && !rev.avisos.length) linhas.push(corrigidas?.length ? '  nada mais encontrado.' : '  nada encontrado.');
+  linhas.push(...unicas(rev.erros).map(x => '  ✗ ' + x), ...unicas(rev.avisos).map(x => '  ! ' + x), '');
+  if (rev.erros.length) avisos.push(`Revisão automática: ${unicas(rev.erros).length} problema(s) que ela não sabe corrigir sozinha (veja REVISÃO AUTOMÁTICA acima).`);
   fs.writeFileSync(path.join(base, 'plano.json'), JSON.stringify(r.plano, null, 2), 'utf8');
 
   // 6. Compilar: uma pasta HyperFrames por saída
@@ -581,13 +612,30 @@ const lerEnv = () => fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileS
 
 // preparar: base/script.txt + base/cenaN.mp4 -> projetos/<nome>/cenaN (avatar.mp4, fala.txt, insercao.json, folha-mestre.json) + roteiro.md.
 // Os arquivos SAEM da base (movidos), para a base ficar vazia para o próximo vídeo.
-export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI, '..', 'projetos'), historico } = {}) {
+// verificar: confere o roteiro (só o texto) antes de gravar ou editar: lib/verificador.js. alvo = pasta (base) ou o arquivo.
+function acharScript(pb) { return listar(pb, /\.(txt|md)$/i).find(f => /script|roteiro/i.test(f)) ?? listar(pb, /\.(txt|md)$/i)[0]; }
+export function verificar(alvo, { log = console.log } = {}) {
+  const p = path.resolve(alvo || path.join(AQUI, '..', 'base'));
+  const arq = fs.existsSync(p) && fs.statSync(p).isDirectory() ? (acharScript(p) ? path.join(p, acharScript(p)) : null) : p;
+  if (!arq || !fs.existsSync(arq)) throw new Error(`Não achei o roteiro em ${p}.`);
+  const texto = fs.readFileSync(arq, 'utf8');
+  const v = verificarRoteiro(texto, { trilhas: listar(path.join(CANAL, 'trilhas'), AUDIO) });
+  const txt = textoDaVerificacao(v, path.basename(arq));
+  log(txt);
+  return { ...v, texto: txt };
+}
+
+export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI, '..', 'projetos'), historico, verificarAntes = true } = {}) {
   // histórico de paletas do canal; com outra pasta de projetos (testes), fica nela
   historico ??= path.resolve(raiz) === path.resolve(AQUI, '..', 'projetos') ? ARQ_PALETAS() : path.join(raiz, 'paletas-usadas.json');
   const pb = path.resolve(base);
-  const script = listar(pb, /\.(txt|md)$/i).find(f => /script|roteiro/i.test(f)) ?? listar(pb, /\.(txt|md)$/i)[0];
+  const script = acharScript(pb);
   if (!script) throw new Error(`Não achei o script (script.txt) em ${pb}.`);
   const texto = fs.readFileSync(path.join(pb, script), 'utf8'), r = lerRoteiro(texto);
+  // o roteiro é conferido antes de tudo: com erro, nada sai da pasta base (corrija e rode de novo)
+  const ver = verificarAntes ? verificar(path.join(pb, script), { log: () => {} }) : null;
+  if (ver && !ver.ok) { log(ver.texto); throw new Error(`O roteiro tem ${ver.erros.length} erro(s) (acima). Corrija ${script} na pasta base e rode de novo; nada foi movido.`); }
+  if (ver?.avisos.length) log(`Roteiro conferido: ${ver.avisos.length} aviso(s) (lista em verificacao-roteiro.txt na pasta do vídeo).`);
   nome = tagDoVideo(nome || r.titulo || 'video');
   const dest = path.join(raiz, nome);
   if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error(`projetos/${nome} já existe. Escolha outro nome ou arquive/apague o anterior.`);
@@ -605,6 +653,7 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   // trilha: a pedida pelo roteiro ("**Trilha:**"), se existir em canal/trilhas; senão fica a do TRILHA-ATUAL.txt
   const trilhaPedida = lerSugestoes(texto).trilha, trilhaAchada = trilhaPedida ? acharTrilha(path.join(CANAL, 'trilhas'), trilhaPedida) : null;
   fs.mkdirSync(dest, { recursive: true });
+  if (ver) fs.writeFileSync(path.join(dest, 'verificacao-roteiro.txt'), ver.texto, 'utf8');
   // pasta das mídias do TikTok, já com o modelo do .txt (o modelo fica em canal/; o resto o usuário põe à mão)
   fs.mkdirSync(path.join(dest, 'tiktok'), { recursive: true });
   if (fs.existsSync(MODELO_TIKTOK)) fs.copyFileSync(MODELO_TIKTOK, path.join(dest, 'tiktok', '_MODELO-de-legenda.txt'));
@@ -876,7 +925,7 @@ export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
   const textoRoteiro = fs.existsSync(roteiro) ? fs.readFileSync(roteiro, 'utf8') : '';
   const sug = lerSugestoes(textoRoteiro);
   if (!fs.existsSync(roteiro)) log('! Sem roteiro.md na pasta do vídeo: rascunho só com o que dá para achar na fala.');
-  else if (!sug.frases.length && !sug.shorts.length) log('! O roteiro não tem "### Sugestões de edição" no formato do PROMPT-ROTEIRISTA: sem frases de efeito nem shorts.');
+  else if (!sug.frases.length && !sug.shorts.length) log('! O roteiro não tem "### Sugestões de edição" no formato do PROMPT-TECNICO: sem frases de efeito nem shorts.');
   const resumo = [], falas = todas.map(c => { try { const f = lerJson(path.join(c, 'folha-mestre.json'), 'a folha'); return palavrasDaTranscricao(lerJson(path.join(c, f.fonte.transcricao), 'a transcrição')); } catch { return null; } }).filter(Boolean);
   const principal = capituloPrincipal(falas);
   const trilhaAchada = sug.trilha ? acharTrilha(path.join(CANAL, 'trilhas'), sug.trilha) : null;
@@ -1108,7 +1157,8 @@ async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
   if (cmd === 'paleta' && projeto) { trocarPaleta(projeto, saida); return; }
-  if (cmd === 'preparar') { preparar(projeto || path.join(AQUI, '..', 'base'), saida); return; }
+  if (cmd === 'preparar') { preparar(projeto || path.join(AQUI, '..', 'base'), saida, { verificarAntes: !resto.includes('--sem-verificar') }); return; }
+  if (cmd === 'verificar') { const v = verificar(projeto); process.exitCode = v.ok ? 0 : 1; return; }
   if (cmd === 'produzir') { const a = [projeto, saida, ...resto].filter(x => x != null); return produzir(a.find(x => !x.startsWith('--')), { imagens: !a.includes('--sem-imagens'), revisar: !a.includes('--sem-revisao') }); }
   if (cmd === 'rascunho' && projeto) { rascunho(projeto, { refazer: [saida, ...resto].includes('--refazer') }); return; }
   if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir'), modo: modoDeTranscricao(lerEnv(), [saida, ...resto]) });

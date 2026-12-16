@@ -20,6 +20,7 @@ echo  9 = importar as imagens do insercao.json para a folha (b-roll)
 echo 10 = gerar por IA (fal.ai) as imagens do insercao.json que faltam
 echo 11 = arquivar o video concluido no acervo privado do GitHub e tirar do PC (digite so a pasta do video)
 echo  --- fluxo pela pasta base (digite so a pasta do video) ---
+echo 22 = verificar o roteiro da pasta base (antes de gravar: acha o que daria erro na edicao)
 echo 12 = preparar: script.txt e cenaN.mp4 da pasta base viram o projeto
 echo 13 = transcrever as cenas (Whisper do fal.ai + correcao pelo script)
 echo 14 = revisao: rascunhos no GitHub, juntados num video para voce assistir
@@ -44,6 +45,11 @@ if "%ACAO%"=="10" goto :imagens
 if "%ACAO%"=="0" goto :produzir
 if "%ACAO%"=="17" (
   node orquestrador\cli.js rascunho "projetos\%PROJ%"
+  pause
+  goto :eof
+)
+if "%ACAO%"=="22" (
+  node orquestrador\cli.js verificar base
   pause
   goto :eof
 )

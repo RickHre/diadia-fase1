@@ -26,7 +26,7 @@ export function lerRoteiro(texto) {
   const cenas = new Map();
   const cena = (n, titulo) => { if (!cenas.has(n)) cenas.set(n, { n, titulo, fala: null, imagens: [] }); return cenas.get(n); };
   marcas.forEach((m, k) => {
-    const bloco = t.slice(m.corpo, k + 1 < marcas.length ? marcas[k + 1].ini : t.length).split(/\n---\s*\n|\n###\s+Resumo/i)[0];
+    const bloco = t.slice(m.corpo, k + 1 < marcas.length ? marcas[k + 1].ini : t.length).split(/\n---\s*\n|\n#{2,4}\s/)[0];   // a fala termina no próximo título (Resumo, Notas da criadora...)
     const c = cena(m.n, m.titulo);
     const fala = /\*\*Fala do Avatar:\*\*\s*\n?([\s\S]*)/i.exec(bloco);
     if (fala) { c.fala = limparFala(fala[1]); return; }

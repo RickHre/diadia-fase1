@@ -88,6 +88,13 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
    **Ou um vídeo só** (o avatar gravado de uma vez, qualquer nome): o `preparar` guarda como `video-unico.mp4` e o `transcrever`
    transcreve o vídeo inteiro uma vez, acha o começo de cada cena pela fala do script, corta no meio da pausa entre as cenas
    (recodifica em alta qualidade para o corte ficar exato; alguns minutos no PC) e segue como se tivessem vindo 4 arquivos.
+   **Antes de gravar o avatar:** ponha só o roteiro em `base/` e rode a opção `22` (verificar). Ele confere o roteiro pelo texto,
+   com uma fala estimada no ritmo do avatar, rodando o mesmo rascunho da edição: aspas que não fecham, leitura longa demais
+   (o ícone da Bíblia apareceria sem o texto), short ou destaque cujo trecho não está igual na fala, imagem com número repetido
+   ou prompt com negação, títulos longos, seções faltando, e a duração estimada do vídeo e de cada short.
+   O `preparar` repete essa conferência: com ERRO ele para sem mover nada da base (corrija e rode de novo; `--sem-verificar` pula);
+   os avisos ficam em `projetos/<nome>/verificacao-roteiro.txt`. O roteiro é feito em duas etapas (`PROMPT-ROTEIRISTA.md` explica):
+   com erro ou aviso, cole o relatório na conversa da IA técnica, que corrige só os campos dela.
 2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha com a paleta escolhida) e `roteiro.md`; a base fica vazia.
 3. `13` transcrever → Whisper da Groq (grátis; precisa de `GROQ_API_KEY` no `.env`) ou, sem essa chave, do fal.ai (cobrado, ~US$ 0,02 por cena),
    com tempo por palavra. Na Groq há também a verificação de integridade do Blueprint: trecho com fala e sem palavra
@@ -119,7 +126,7 @@ Sobe `renders/<video>-completo.mp4` e cada `cenaN/renders/short-*.mp4` (rascunho
 fica em `publicado.json` (com o link de cada um) e não sobe de novo; se a internet cair, ele continua o envio de onde parou.
 
 **Textos.** Título = `**Título Sugerido:**` do `roteiro.md`. Descrição, tags e títulos dos shorts vêm da seção `### Publicação` do roteiro
-(o `PROMPT-ROTEIRISTA.md` já pede). Sem ela, a descrição vira só o título e o short ganha "Nome | Título do vídeo" (a tela do `18` avisa).
+(o `PROMPT-TECNICO.md` já pede). Sem ela, a descrição vira só o título e o short ganha "Nome | Título do vídeo" (a tela do `18` avisa).
 Dá para editar o `roteiro.md` da pasta do vídeo antes de publicar. A descrição do vídeo ganha capítulos sozinha (título de cada cena
 com o minuto em que começa); a dos shorts leva o 1º parágrafo, "Vídeo completo: título" com o LINK do vídeo longo (o completo sobe primeiro; se ele já
 foi enviado antes, o link vem do `publicado.json`) e `#Shorts`. O "Vídeo relacionado" do short a API não preenche: escolha o vídeo
@@ -269,6 +276,11 @@ Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--s
 - **Legenda**: por padrão ligada no 9:16 e desligada no 16:9 (perfil). Vale forçar por folha (`"legenda": { "ativa": false }`) ou por saída (`"legenda": true`). **Sempre some enquanto um painel (destaque ou referência) está na tela.**
 - **Preview obrigatório**: o render só aceita uma saída aprovada; se a composição mudar depois da aprovação, é preciso aprovar de novo.
 - Erros e avisos aparecem em `relatorio.txt`, sempre pelo `id` do evento.
+- Revisão automática (antes do render): o `gerar` confere o vídeo de cada cena e escreve no `relatorio.txt`, na parte
+  "REVISÃO AUTOMÁTICA", o que achou: ícone da Bíblia sem o texto ou que some antes do fim da leitura, número na tela
+  diferente do falado, tela parada mais de 7 s, imagem sem título, imagem cujo recorte não pega nenhum rosto.
+  O ícone curto e o número errado ele corrige sozinho na `folha-mestre.json` (uma vez, e diz "corrigido"); o resto você
+  confere no vídeo. A revisão não aprova nada: assistir e aprovar continua com você.
 
 ## Folha Mestre v0.1 (resumo)
 | Tipo | Âncora | Campos |
@@ -303,7 +315,7 @@ Trilha: a do roteiro (`**Trilha:** leberch` nas Sugestões de edição; o `prepa
 `canal/trilhas/TRILHA-ATUAL.txt`. Toda música toca no mesmo volume por baixo da voz: o programa mede a loudness de cada uma
 (fica em `canal/trilhas/.loudness.json`) e ajusta para a referência do perfil (`trilha.referenciaLufs`); `"volume"` na folha manda.
 Para pôr uma música nova à disposição do roteirista: coloque o .mp3 em `canal/trilhas` e acrescente uma linha com o clima dela em
-`PROMPT-ROTEIRISTA.md` (seção **Trilha:**).
+`PROMPT-TECNICO.md` (seção **Trilha:**).
 Zonas da tela não podem ter duas coisas ao mesmo tempo (o relatório aponta).
 Vídeo em cenas: uma pasta por bloco (`projetos/<video>/cena1`, `cena2`...) e `projeto.cmd` → `8` junta os renders.
 

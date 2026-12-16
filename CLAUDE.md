@@ -5,13 +5,18 @@ a partir do script e dos vídeos do avatar. Fale com o usuário em português, d
 Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e decisões).
 
 ## O dia a dia (o normal é só isto)
-1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito com `PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
+1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito em duas etapas: `PROMPT-CRIADOR.md` = história e fala; `PROMPT-TECNICO.md` = imagens, destaques, shorts, publicação, capa, sem mexer na fala; índice em `PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
    e, se já tiver, a capa (`capa.png/.jpg`: o `preparar` converte para `capa.jpg` 1280×720 ≤ 2 MB).
    Ou um vídeo só, de qualquer nome: o `transcrever` divide nas cenas sozinho (corta nas pausas entre as cenas).
+   Antes de gravar: `verificar` (opção 22) confere o roteiro da base só pelo texto (`lib/verificador.js`: fala estimada + o mesmo rascunho).
+   O `preparar` também confere: com erro, para sem mover nada (`--sem-verificar` pula); avisos em `<video>/verificacao-roteiro.txt`.
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
    Faz preparar → transcrever → rascunho das folhas → imagens por IA → b-roll → gerar → revisão no GitHub.
    Retoma de onde parou: rodar de novo é seguro. `--sem-imagens` não gera imagens (pergunte antes de gastar, se não foi pedido).
 3. Ler os avisos: `projetos/<video>/cenaN/relatorio-rascunho.txt`, `relatorio.txt`, `relatorio-transcricao.txt`.
+   O `gerar` tem uma revisão automática do plano (`lib/conferencia.js`, seção "REVISÃO AUTOMÁTICA" do relatorio.txt):
+   corrige sozinho na folha só os tipos seguros (selo da Bíblia curto, número diferente do falado), uma vez; o resto só avisa.
+   Tipo novo de erro que o usuário apontar numa revisão: acrescente a checagem lá.
 4. O usuário assiste `projetos/<video>/renders/<video>-revisao.mp4` (as 4 cenas) e pede ajustes.
 5. Ajustes = editar `cenaN/folha-mestre.json` e rodar `node orquestrador/cli.js gerar projetos/<video>/cenaN`
    (depois `revisao projetos/<video>` de novo; `--shorts` só depois das 4 cenas aprovadas).
