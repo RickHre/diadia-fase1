@@ -1,11 +1,12 @@
 import { resolverQuando, ocorrencias } from './ancoras.js';
 import { tipoDoArquivo } from './folha.js';
 import { seg, fmt } from './texto.js';
+import { focoPelosRostos } from './rostos.js';
 
 // Folha validada + palavras + perfil -> plano neutro (segundos, por saída). Não conhece o HyperFrames.
 // Devolve { plano, erros, avisos, eventos } — eventos = tabela de resolução para o relatório.
 export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena = true } = {}) {
-  const erros = [], avisos = [], D = perfil.duracoes;
+  const erros = [], avisos = [], rostosParciais = [], D = perfil.duracoes;
   const fimFala = words.at(-1).end, total = duracaoVideo ?? fimFala + D.margemCorteDepois;
   const assets = folha.assets ?? {};
   if (duracaoVideo != null && fimFala > duracaoVideo + 0.5) {                 // transcrição de outro vídeo (ou de um trecho maior)
@@ -166,13 +167,20 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       legendaAtiva: !!legenda,
       broll: emendarBroll(ev.filter(e => e.tipo === 'broll').map(e => {
         const a = assets[e.asset];
+        // recorte pelos rostos (a.rostos vem do gerar: lib/rostos.js); o foco escrito à mão manda
+        const focoAuto = (e, a) => {
+          if (!a.rostos || e.foco || a.foco) return null;
+          const r = focoPelosRostos(a.rostos, { largura: F.w, altura: F.h, movimento: e.movimento ?? 'nenhum', zoom: perfil.movimento?.zoom ?? 0.12 });
+          if (r && r.cabem < r.total && !rostosParciais.some(x => x.id === e.id && x.formato === s.formato)) rostosParciais.push({ id: e.id, formato: s.formato, cabem: r.cabem, total: r.total });
+          return r?.foco ?? null;
+        };
         // legenda da imagem: no 16:9 fica embaixo à esquerda e aparece só no maior trecho da imagem sem painel ou outro texto
         // na tela (mín. 2 s); sem trecho livre, a imagem fica sem legenda. No 9:16 (shorts e partes) não há legenda da imagem.
         // Número e contador ficam na lateral direita e não brigam com ela.
         const tit = perfil.broll?.titulo === false || typeof e.titulo !== 'string' || !e.titulo.trim() || vertical ? null
           : trechoLivre(e.inicio + 0.35, e.fim, [...paineis.filter(p => !p.soSelo), ...elementos.filter(x => !['encerramento', 'numero', 'contador'].includes(x.tipo))], 2);
         return { id: e.id, inicio: e.inicio, fim: e.fim, arquivo: a.arquivo, midia: tipoDoArquivo(a.arquivo),
-          foco: e.foco ?? a.foco ?? [0.5, 0.4], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
+          foco: e.foco ?? a.foco ?? focoAuto(e, a) ?? [0.5, 0.4], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
           inicioNoArquivo: e.inicioNoArquivo ?? 0,
           titulo: tit && tit.ate - tit.de >= 2 ? e.titulo.trim() : null, ...(tit && tit.ate - tit.de >= 2 ? { tituloDe: seg(tit.de), tituloAte: seg(tit.ate) } : {}) };
       })),
@@ -189,7 +197,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     const naAlguma = saidas.some(s => e.inicio < s.origem.fim && e.fim > s.origem.inicio);
     if (!naAlguma) avisos.push(`Evento ${e.id}: fora de todas as saídas (não aparece em nenhum vídeo).`);
   }
-  return { plano: { folhaMestre: folha.folhaMestre, projeto: folha.projeto ?? null, perfil: perfil.id, saidas }, erros, avisos, eventos };
+  return { plano: { folhaMestre: folha.folhaMestre, projeto: folha.projeto ?? null, perfil: perfil.id, saidas }, erros, avisos, eventos, rostosParciais };
 }
 
 // Parte do TikTok: selo "Parte N/T" + história (topo, o vídeo todo) e, menos na última, a chamada "Continua na Parte N+1"

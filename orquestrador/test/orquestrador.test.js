@@ -1188,3 +1188,39 @@ test('rascunho: "dois mil anos" vira 2000; leitura em duas partes mantém a Bíb
   assert.equal(ref.ate, 'minha casa."...');
   assert.equal(cits.length, 2);
 });
+
+import { focoPelosRostos } from '../lib/rostos.js';
+test('rostos: o recorte de cada formato mantém a cabeça na tela durante o zoom; foco à mão manda', () => {
+  // janela visível (frações da imagem quadrada) na escala s, com o zoom crescendo a partir do foco
+  const janela = ([fx, fy], vw, vh, s) => {
+    const bx = (1 - vw) * fx, by = (1 - vh) * fy;
+    return [bx + vw * (fx - fx / s), bx + vw * (fx + (1 - fx) / s), by + vh * (fy - fy / s), by + vh * (fy + (1 - fy) / s)];
+  };
+  const det = { w: 1408, h: 1408, rostos: [[0.57, 0.13, 0.06, 0.09, 0.9]] };     // Jacó: rosto no alto, à direita
+  const cabeca = [0.57 - 0.021, 0.63 + 0.021, 0.13 - 0.0405, 0.22 + 0.0225];
+  for (const [largura, altura, vw, vh] of [[1920, 1080, 1, 0.5625], [1080, 1920, 0.5625, 1]]) {
+    const r = focoPelosRostos(det, { largura, altura, movimento: 'zoom_in_lento', zoom: 0.12 });
+    assert.equal(r.cabem, 1);
+    for (const s of [1, 1.12]) {
+      const [x0, x1, y0, y1] = janela(r.foco, vw, vh, s);
+      assert.ok(cabeca[0] >= x0 - 1e-6 && cabeca[1] <= x1 + 1e-6 && cabeca[2] >= y0 - 1e-6 && cabeca[3] <= y1 + 1e-6, `cabeça fora em ${largura}x${altura} escala ${s}`);
+    }
+  }
+  // duas pessoas nas pontas: no 16:9 cabem as duas; no 9:16 (faixa estreita) só uma, e isso é avisado
+  const dois = { w: 1000, h: 1000, rostos: [[0.08, 0.3, 0.08, 0.1, 0.9], [0.84, 0.3, 0.08, 0.1, 0.9]] };
+  assert.equal(focoPelosRostos(dois, { largura: 1920, altura: 1080 }).cabem, 2);
+  const v = focoPelosRostos(dois, { largura: 1080, altura: 1920 });
+  assert.deepEqual([v.cabem, v.total], [1, 2]);
+  // rosto pequeno do fundo não conta
+  assert.equal(focoPelosRostos({ w: 1000, h: 1000, rostos: [[0.4, 0.3, 0.1, 0.12, 0.9], [0.95, 0.5, 0.02, 0.02, 0.8]] }, { largura: 1080, altura: 1920 }).total, 1);
+  assert.equal(focoPelosRostos({ w: 1000, h: 1000, rostos: [] }, { largura: 1920, altura: 1080 }), null);
+
+  // no plano: sem foco escrito, cada formato ganha o seu recorte; com foco escrito, ele vale nos dois
+  const f = folhaBase();
+  f.assets.poco.rostos = { w: 1000, h: 1000, rostos: [[0.8, 0.1, 0.08, 0.1, 0.9]] };
+  const p = montarPlano(f, words, perfil).plano;
+  const focos = p.saidas.map(s => s.broll.find(b => b.id === 'b1')?.foco).filter(Boolean);
+  assert.ok(focos.length >= 1 && focos.every(fc => fc[0] > 0.5 && fc[1] < 0.4), JSON.stringify(focos));
+  f.eventos[0].foco = [0.5, 0.5];
+  assert.ok(montarPlano(f, words, perfil).plano.saidas.every(s => !s.broll.length || s.broll.find(b => b.id === 'b1').foco.join() === '0.5,0.5'));
+});

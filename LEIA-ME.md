@@ -273,7 +273,7 @@ Linha de comando: `node orquestrador/cli.js tiktok <pasta-do-video> [--sim] [--s
 ## Folha Mestre v0.1 (resumo)
 | Tipo | Âncora | Campos |
 |---|---|---|
-| `broll` | `de` + `ate` | `asset`, `movimento` (`nenhum`, `zoom_in_lento`, `zoom_out_lento`, `pan_esquerda`, `pan_direita`, `pan_cima`, `pan_baixo`: percorre a imagem na vertical, bom quando ela é quadrada e o 16:9 corta o alto ou o pé), `entrada`/`saida` (`corte`, `fade`), `foco` [x, y], `titulo` (legenda na tela; `false` = sem) |
+| `broll` | `de` + `ate` | `asset`, `movimento` (`nenhum`, `zoom_in_lento`, `zoom_out_lento`, `pan_esquerda`, `pan_direita`, `pan_cima`, `pan_baixo`: percorre a imagem na vertical, bom quando ela é quadrada e o 16:9 corta o alto ou o pé), `entrada`/`saida` (`corte`, `fade`), `foco` [x, y] (sem ele, o `gerar` acha os rostos e escolhe o recorte de cada formato sozinho), `titulo` (legenda na tela; `false` = sem) |
 | `referencia` | `em` + `leitura: { de, ate }` (recomendado) · ou `de` + `ate` · ou `em` | `ref` ("Gn 24:12-14"), `texto` (opcional). Com `leitura`: a Bíblia abre no centro no `em`, vai para o canto superior esquerdo e fica até o fim da leitura; o painel sobe na leitura com o texto em karaokê (`texto` vira o título) |
 | `destaque` | `de` + `ate` ou `em` | `texto` — painel com o texto e barra de destaque |
 | `camera` | `de` + `ate` | `movimento` (`aproximar`, `afastar`, `deriva`) |

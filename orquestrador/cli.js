@@ -24,7 +24,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { validarFolha } from './lib/folha.js';
+import { validarFolha, tipoDoArquivo } from './lib/folha.js';
 import { palavrasDaTranscricao } from './lib/transcricao.js';
 import { montarPlano } from './lib/plano.js';
 import { compilarSaida, nomeAsset } from './lib/compilar.js';
@@ -33,6 +33,7 @@ import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
 import { listarParaAcervo, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
+import { rostosDasImagens } from './lib/rostos.js';
 import { alinharCena, alinharNoGithub, conferirAlinhamento, modoDeTranscricao, pythonDoAlinhador } from './lib/alinhamento.js';
 import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript, lerChaveGroq, transcreverComIntegridade, GROQ_MODELO } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
@@ -179,8 +180,19 @@ export function gerar(projeto, { log = console.log } = {}) {
   const duracaoVideo = duracaoPorFfprobe(path.join(base, folha.fonte.video));
   const avisos = [...v.avisos];
   if (duracaoVideo == null) avisos.push('ffprobe não encontrado: duração do vídeo estimada pela última palavra.');
+  // rostos das imagens do b-roll sem foco escrito à mão: o plano escolhe o recorte de cada formato por eles (lib/rostos.js)
+  const semFoco = (folha.eventos ?? []).filter(e => e.tipo === 'broll' && !e.foco && folha.assets?.[e.asset] && !folha.assets[e.asset].foco
+    && tipoDoArquivo(folha.assets[e.asset].arquivo) === 'imagem').map(e => e.asset);
+  if (semFoco.length && perfil.broll?.rostos !== false) {
+    const arqs = Object.fromEntries([...new Set(semFoco)].map(id => [id, path.resolve(base, folha.assets[id].arquivo)]));
+    const det = rostosDasImagens(Object.values(arqs), { log: (m) => avisos.push(m.replace(/^! /, '')) });
+    let n = 0;
+    for (const [id, arq] of Object.entries(arqs)) if (det[arq]?.rostos) { folha.assets[id] = { ...folha.assets[id], rostos: det[arq] }; if (det[arq].rostos.length) n++; }
+    linhas.push(`Rostos: recorte automático em ${n} de ${Object.keys(arqs).length} imagem(ns) sem foco escrito${Object.keys(det).length < Object.keys(arqs).length ? ' (detector indisponível para algumas; ficaram com o recorte padrão)' : ''}.`);
+  }
   const r = montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena: cenaDoVideo(base)?.primeira ?? true });
   avisos.push(...r.avisos);
+  if (r.rostosParciais?.length) linhas.push(`Rostos: nem todos cabem no recorte (ficou o grupo maior, mais ao centro; "foco": [x, y] no evento escolhe outro): ${r.rostosParciais.map(x => `${x.id} ${x.formato} ${x.cabem}/${x.total}`).join(' · ')}.`);
   linhas.push(`Transcrição: ${words.length} palavras · fala até ${fmt(words.at(-1).end)} · vídeo ${duracaoVideo ? fmt(duracaoVideo) : '(duração desconhecida)'}`, '', 'EVENTOS:');
   for (const e of r.eventos) linhas.push(e.erro ? `  ✗ ${e.id} (${e.tipo}): ${e.erro}` : `  ✓ ${e.id.padEnd(6)} ${e.tipo.padEnd(10)} ${fmt(e.inicio)} → ${fmt(e.fim)}${e.leitura ? `  (selo; leitura ${fmt(e.leitura.inicio)} → ${fmt(e.leitura.fim)})` : ''}${e.ancora === 'segundos' ? '  (âncora em segundos)' : ''}`);
   linhas.push('');
