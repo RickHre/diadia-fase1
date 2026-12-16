@@ -1125,11 +1125,14 @@ test('fala do roteiro: versículo que termina em vírgula mantém as aspas de fe
   assert.equal(limparFala('ele disse:... "Oi"'), 'ele disse ... "Oi"');
 });
 
-import { modoDeTranscricao, conferirAlinhamento, pythonDoAlinhador } from '../lib/alinhamento.js';
-test('alinhamento: modo pelo .env ou --alinhar; confiança baixa ignora números; sem ambiente = null', () => {
-  assert.equal(modoDeTranscricao('GROQ_API_KEY=x\nTRANSCRICAO=alinhar\n'), 'alinhar');
-  assert.equal(modoDeTranscricao('GROQ_API_KEY=x\n'), null);
-  assert.equal(modoDeTranscricao('', ['--alinhar']), 'alinhar');
+import { modoDeTranscricao, conferirAlinhamento, pythonDoAlinhador, alinharNoGithub } from '../lib/alinhamento.js';
+test('alinhamento: padrão = alinhar (GitHub); .env ou opção escolhem; confiança baixa ignora números; sem ambiente = null', () => {
+  assert.equal(modoDeTranscricao('GROQ_API_KEY=x\n'), 'alinhar');
+  assert.equal(modoDeTranscricao('GROQ_API_KEY=x\nTRANSCRICAO=whisper\n'), 'whisper');
+  assert.equal(modoDeTranscricao('TRANSCRICAO=alinhar-pc'), 'alinhar-pc');
+  assert.equal(modoDeTranscricao('TRANSCRICAO=qualquer'), 'alinhar');
+  assert.equal(modoDeTranscricao('TRANSCRICAO=whisper', ['--alinhar']), 'alinhar');
+  assert.equal(modoDeTranscricao('', ['--whisper']), 'whisper');
   const w = (text, conf) => ({ text, start: 0, end: 1, conf });
   const ok = conferirAlinhamento([w('Gênesis', 0.9), w('33:18', 0.05), w('diz', 0.8)]);
   assert.equal(ok.baixa.length, 0);
@@ -1138,6 +1141,41 @@ test('alinhamento: modo pelo .env ou --alinhar; confiança baixa ignora números
   assert.equal(ruim.baixa.length, 2);
   assert.equal(ruim.suspeito, true);
   assert.equal(pythonDoAlinhador(fs.mkdtempSync(path.join(os.tmpdir(), 'al-'))), null);
+});
+
+test('alinhamento no GitHub: envia rascunho, dispara o workflow, lê o JSON de cada cena e apaga tudo', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'algh-')), video = path.join(dir, 'avatar.mp4'), fala = path.join(dir, 'fala.txt');
+  const g = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=440:r=48000:d=2', video]);
+  if (g.status !== 0) return;                                                        // sem ffmpeg
+  fs.writeFileSync(fala, 'Olá mundo');
+  const chamadas = [];
+  let pacote = null, vistas = 0, tag = null;
+  const gh = (args) => {
+    chamadas.push(args.slice(0, 2).join(' '));
+    if (args[0] === 'release' && args[1] === 'create') { pacote = fs.existsSync(args[3]) && fs.statSync(args[3]).size; return ''; }
+    if (args[0] === 'release' && args[1] === 'view') return '{"databaseId": 77}';
+    if (args[0] === 'workflow') { assert.ok(args.includes('cenas=["cena1","cena2"]')); return ''; }
+    if (args[0] === 'run' && args[1] === 'list') return JSON.stringify([{ databaseId: 9, displayTitle: `alinhar ${tag}` }]);
+    if (args[0] === 'run' && args[1] === 'view') return JSON.stringify(++vistas < 2 ? { status: 'in_progress' } : { status: 'completed', conclusion: 'failure' });
+    if (args[0] === 'run' && args[1] === 'download') {               // cena2 falhou: só a cena1 tem artifact
+      const d = path.join(args[args.indexOf('-D') + 1], 'alinhado-cena1');
+      fs.mkdirSync(d, { recursive: true });
+      fs.writeFileSync(path.join(d, 'cena1.json'), JSON.stringify({ words: [{ text: 'Olá', start: 0.1, end: 0.4 }] }));
+      return '';
+    }
+    if (args[0] === 'api' && !args.includes('DELETE')) return '501\n502';
+    return '';
+  };
+  const gh2 = (args) => { if (args[0] === 'release' && args[1] === 'create') tag = args[2]; return gh(args); };
+  const r = await alinharNoGithub([{ nome: 'cena1', video, fala }, { nome: 'cena2', video, fala }], { prefixo: 'Dina Siquém', gh: gh2, esperar: async () => {} });
+  assert.deepEqual(Object.keys(r), ['cena1']);
+  assert.equal(r.cena1[0].text, 'Olá');
+  assert.match(tag, /^alinhar-Dina-Siquem-\d{14}[0-9a-f]{4}$/);
+  assert.ok(pacote > 0);
+  assert.ok(chamadas.includes('release delete'));
+  assert.equal(chamadas.filter(c => c === 'api -X').length, 2);                         // os 2 artifacts apagados
+  assert.ok(!chamadas.includes('run delete'));                                          // execução com falha fica para ver o log
 });
 
 test('rascunho: "dois mil anos" vira 2000; leitura em duas partes mantém a Bíblia até o fim da segunda', () => {

@@ -93,11 +93,12 @@ Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0
    com tempo por palavra. Na Groq há também a verificação de integridade do Blueprint: trecho com fala e sem palavra
    (o Whisper às vezes pula uma frase) é retranscrito com contexto e emendado. Depois, o corretor troca a grafia pela do script (nomes, acentos, pontuação), mantendo o tempo.
    Relatório em `cenaN/relatorio-transcricao.txt`. No fal, o áudio sobe e é apagado logo depois.
-   **Alinhamento (em teste):** em vez de transcrever, encaixa o texto do roteiro no áudio e diz quando cada palavra é falada
-   (não inventa, não pula, grafia sempre a do roteiro). Roda no PC e não custa nada; ~2,5 min por cena. Instale uma vez com
-   `instalar-alinhador.cmd` (Python + torch; o modelo de voz, ~1,2 GB, baixa no primeiro uso) e use `transcrever <video> --alinhar --refazer`
-   (ou a linha `TRANSCRICAO=alinhar` no `.env` para ser o padrão). Palavras que não bateram com o áudio aparecem no relatório;
-   se forem muitas, o vídeo pode não seguir o roteiro e é melhor o Whisper. Sem o alinhador instalado ou se ele falhar, vai de Whisper.
+   **Alinhamento (o padrão):** em vez de transcrever, encaixa o texto do roteiro no áudio e diz quando cada palavra é falada
+   (não inventa, não pula, grafia sempre a do roteiro). Roda no GitHub, como o render remoto: os áudios sobem num rascunho privado,
+   cada cena alinha numa máquina própria ao mesmo tempo, o resultado volta e tudo é apagado. Não custa nada e o PC fica livre
+   (precisa do `gh` logado). Se o GitHub falhar, alinha no PC (só se o `instalar-alinhador.cmd` foi rodado; ~2,5 min por cena),
+   senão vai de Whisper. Para escolher: `transcrever <video> --refazer --alinhar-pc` ou `--whisper` (ou `TRANSCRICAO=alinhar-pc`/`whisper` no `.env`).
+   Palavras que não bateram com o áudio aparecem no relatório; se forem muitas, o vídeo pode não seguir o roteiro e é melhor o Whisper.
 4. `10` imagens (por cena) → o prompt do script vai como está (o `Negative` entra como "Avoid: ..."). Confira; para refazer, apague e rode de novo.
    As imagens entram pelo começo do trecho de "Onde inserir" e ficam no máximo 6 s (`"duracao"` na inserção muda).
 5. `17` rascunho → monta os eventos e os shorts de cada folha sozinho (sem IA): gancho, selos de referência, citações (aspas e

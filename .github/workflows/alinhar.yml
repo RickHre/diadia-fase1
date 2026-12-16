@@ -1,0 +1,88 @@
+# Alinhamento do roteiro no áudio, no GitHub Actions (Linux), para não pesar no PC.
+# Entrada: um release RASCUNHO com <tag>.tar = cenaN/audio.flac (16 kHz mono) + cenaN/fala.txt, uma pasta por cena.
+#          Rascunho só é visível para quem tem acesso de escrita, mesmo em repositório público.
+# Saída:   um artifact por cena (alinhado-cenaN = cenaN.json), que expira em 1 dia.
+# Cada cena roda numa máquina própria, ao mesmo tempo. O modelo (~1,2 GB) e o torch ficam no cache do GitHub.
+# Quem dispara, baixa e apaga tudo é o transcrever local (lib/alinhamento.js: alinharNoGithub).
+name: alinhar
+run-name: alinhar ${{ inputs.release }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Tag do release rascunho com o pacote de áudios
+        required: true
+        type: string
+      release_id:
+        description: Id numérico do release
+        required: true
+        type: string
+      cenas:
+        description: Lista JSON das cenas (ex. ["cena1","cena2"])
+        required: true
+        type: string
+
+permissions:
+  contents: write          # necessário para enxergar releases em rascunho
+
+jobs:
+  alinhar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cena: ${{ fromJSON(inputs.cenas) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.release }}
+      RELEASE_ID: ${{ inputs.release_id }}
+      CENA: ${{ matrix.cena }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Conferir entradas
+        run: |
+          [[ "$CENA" =~ ^cena[0-9]+$ ]] || { echo "::error::cena inválida: $CENA"; exit 1; }
+          [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::release inválido: $TAG"; exit 1; }
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]] || { echo "::error::release_id inválido: $RELEASE_ID"; exit 1; }
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache do torch e do modelo de voz
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/torch/hub/checkpoints
+          key: alinhador-torch2.5.1-mmsfa-v1
+
+      - name: Instalar o alinhador
+        run: |
+          pip install --quiet torch==2.5.1 torchaudio==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet numpy soundfile
+
+      - name: Baixar o pacote do release rascunho
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq 'select(.tag_name == $ENV.TAG) | .assets[] | select(.name | endswith(".tar")) | .id' | head -n1)
+          [ -n "$id" ] || { echo "::error::pacote .tar não encontrado no release $TAG"; exit 1; }
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$id" > pacote.tar
+          mkdir -p job saida
+          tar -xf pacote.tar -C job "$CENA/audio.flac" "$CENA/fala.txt"
+          ls -la "job/$CENA"
+
+      - name: Alinhar
+        run: |
+          t0=$(date +%s)
+          python orquestrador/alinhador/alinhar.py "job/$CENA/audio.flac" "job/$CENA/fala.txt" "saida/$CENA.json"
+          echo "$CENA alinhada em $(( $(date +%s) - t0 )) s"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: alinhado-${{ matrix.cena }}
+          path: saida/${{ matrix.cena }}.json
+          retention-days: 1
+          if-no-files-found: error
