@@ -38,6 +38,8 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 ## Regras que não podem quebrar
 - Nunca rode `aprovar`/`aprovar-tudo` por conta própria: a aprovação é o "ok" do usuário (hash do `index.html`).
 - Nunca edite `transcricao.json` à mão; para refazer a correção sem custo: `transcrever <video> --corrigir`.
+- Alinhamento (em teste, 16/12/2026): `transcrever <video> --alinhar --refazer` (ou `TRANSCRICAO=alinhar` no `.env`) encaixa o roteiro no áudio,
+  no PC, sem custo (`.alinhador/` do `instalar-alinhador.cmd`). Na Dina acertou todas as diferenças com a Groq conferidas pelas pausas do áudio.
 - Âncoras (`em`, `de`, `ate`) são trechos LITERAIS da fala; precisam ser únicos (senão use `"ocorrencia"`). O `ate` é procurado depois do `de`.
 - Regra dos 7 s: no máximo ~7 s sem estímulo na tela. Os destaques vêm do roteiro ("**Destaques:**": texto com 3 itens = `palavras`
   no terço inferior (só listas de 3, padrão do canal); texto com 1, 2 ou 4 itens e painel = `frase`; grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que

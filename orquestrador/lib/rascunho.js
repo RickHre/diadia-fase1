@@ -188,10 +188,11 @@ export function numeros(words, ocupado = () => false) {
     if (ocupado(k)) continue;
     const kk = norm(words[k].text); let valor = null, j = k;
     if (/^\d+$/.test(kk) && !/:/.test(words[k].text)) valor = Number(kk);
-    else if (NUM[kk] != null) {
-      valor = NUM[kk];
-      while (norm(words[j + 1]?.text) === 'e' && (NUM[norm(words[j + 2]?.text)] ?? UNID[norm(words[j + 2]?.text)]) != null) { valor += NUM[norm(words[j + 2].text)] ?? UNID[norm(words[j + 2].text)]; j += 2; }
-      if (norm(words[j + 1]?.text) === 'mil' && valor < 1000) { valor *= 1000; j++; }
+    else if (NUM[kk] != null || (UNID[kk] != null && norm(words[k + 1]?.text) === 'mil')) {   // "dois mil" começa no "dois"
+      const v = (w) => NUM[norm(w)] ?? UNID[norm(w)];
+      const somar = () => { while (norm(words[j + 1]?.text) === 'e' && v(words[j + 2]?.text) != null && !/[.,;:!?]$/.test(words[j].text)) { valor += v(words[j + 2].text); j += 2; } };
+      valor = v(kk); somar();
+      if (norm(words[j + 1]?.text) === 'mil' && valor < 1000 && !/[.,;:!?]$/.test(words[j].text)) { valor *= 1000; j++; somar(); }
     }
     if (valor == null || valor < 10 || /[.,;:!?]$/.test(words[j].text)) continue;
     if (norm(words[j + 1]?.text) === 'e') continue;                 // "vinte e poucos": número aproximado, fica de fora
@@ -298,11 +299,15 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     if (!leitura && r.leituraDireta) leitura = { i: r.j + 1, j: fimDaFrase(words, r.j + 1) };
     // padrão do canal: a Bíblia (selo) só aparece antes de uma leitura explícita; citar o livro/versículo sem ler não chama a Bíblia
     if (!leitura) { marcar(r.i, r.j); continue; }
-    const fimSelo = leitura.j;
+    // leitura em partes: aspas que abrem logo depois das que fecharam (sem fala no meio) continuam o mesmo versículo;
+    // o selo fica até o fim da última parte, e cada parte ganha a sua citação
+    const partes = [leitura];
+    for (let q; (q = qs.find(x => x.i === partes.at(-1).j + 1)); ) partes.push(q);
+    const fimSelo = partes.at(-1).j;
     cand.push({ prio: 2, ev: { id: id('r'), tipo: 'referencia', painel: false, ...trecho(r.i, fimSelo), ref: r.ref } });
-    if (leitura && leitura.j - leitura.i >= 2 && leitura.j - leitura.i <= 45) {
-      cand.push({ prio: 2, ev: { id: id('c'), tipo: 'citacao', ...trecho(leitura.i, leitura.j) } });
-      leitura.usada = true; marcar(leitura.i, leitura.j);
+    for (const q of partes) if (q.j - q.i >= 2 && q.j - q.i <= 45) {
+      cand.push({ prio: 2, ev: { id: id('c'), tipo: 'citacao', ...trecho(q.i, q.j) } });
+      q.usada = true; marcar(q.i, q.j);
     }
     marcar(r.i, r.j);
   }
@@ -396,12 +401,16 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
   const nums = numeros(words, (k) => usado.has(k));
   if (nums[0]) { const n = nums[0]; cand.push({ prio: 5, ev: { id: 'n1', tipo: 'numero', em: ancoraDe(words, n.i), valor: n.valor, rotulo: n.rotulo, duracao: 4 } }); }
 
-  // inscrição: cena 1, numa marca do canal depois de 40% da fala; última cena, no pedido de comentário
-  const fs_ = frases(words), total = words.at(-1).end;
+  // inscrição: cena 1, numa marca do canal depois de 40% da fala; última cena, no pedido de comentário.
+  // Fora das imagens (b-roll): o cartão fica embaixo à esquerda, onde vai o título da imagem.
+  const imagens = base.filter(b => b.tipo === 'broll' && b.de).map(b => ocorrencias(words, b.de)[0]).filter(Boolean)
+    .map(o => [words[o.i].start - 0.5, words[o.i].start + 7.5]);
+  const semImagem = (x) => { const t0 = words[x.i].start; return !imagens.some(([a, b]) => t0 < b && t0 + 5.5 > a); };
+  const fs_ = frases(words).filter(semImagem), total = words.at(-1).end;
   if (cena === 1) {
     const f = fs_.find(x => words[x.i].start >= total * 0.4 && MARCAS_MEIO.some(m => tokens(texto(words, x.i, x.i + 3)).join(' ').startsWith(m.replace(/ /g, ' '))));
-    // sem marca do canal: a 1ª frase que começa entre 45% e 75% da cena e não está coberta por outro evento
-    const g = f ?? fs_.find(x => words[x.i].start >= total * 0.45 && words[x.i].start <= total * 0.75 && livre(x.i, Math.min(x.j, x.i + 8)));
+    // sem marca do canal: a 1ª frase que começa entre 45% e 75% da cena e não está coberta por outro evento (senão, até 85%)
+    const g = f ?? [0.75, 0.85].map(ate => fs_.find(x => words[x.i].start >= total * 0.45 && words[x.i].start <= total * ate && livre(x.i, Math.min(x.j, x.i + 8)))).find(Boolean);
     if (g) cand.push({ prio: 3, ev: { id: 'i1', tipo: 'inscricao', em: ancoraDe(words, g.i, 4), duracao: 5.5, texto: 'Está gostando do vídeo?' } });
     else avisos.push('Inscrição: não achei lugar para o lembrete no meio da cena 1; ficou sem.');
   }

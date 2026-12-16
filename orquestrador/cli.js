@@ -10,7 +10,7 @@
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
 //   node orquestrador/cli.js preparar [<pasta-base>] [nome]                          (base/script.txt + cenaN.mp4 -> projetos/<nome>)
-//   node orquestrador/cli.js transcrever <video|cena> [--refazer|--corrigir]       (Whisper do fal + corretor pelo script)
+//   node orquestrador/cli.js transcrever <video|cena> [--refazer|--corrigir] [--alinhar]  (Whisper + corretor pelo script; --alinhar = alinhamento do roteiro no PC)
 //   node orquestrador/cli.js rascunho <video|cena> [--refazer]                     (eventos e shorts da folha pela fala + sugestões do roteiro)
 //   node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]        (tudo: preparar ... revisão; retoma de onde parou)
 //   node orquestrador/cli.js revisao <video> [--shorts]                            (rascunhos no GitHub, sem aprovação, juntados)
@@ -33,6 +33,7 @@ import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
 import { listarParaAcervo, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
+import { alinharCena, conferirAlinhamento, modoDeTranscricao, pythonDoAlinhador } from './lib/alinhamento.js';
 import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript, lerChaveGroq, transcreverComIntegridade, GROQ_MODELO } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
 import { PALETAS, aplicarPaleta, tomDaCor, escolherPaleta } from './lib/paletas.js';
@@ -695,12 +696,16 @@ function trocarPaleta(video, nome) {
 }
 
 // transcrever: Whisper da Groq (grátis, se houver GROQ_API_KEY) ou do fal (tempo por palavra) + corretor pelo fala.txt do script. Aceita uma cena ou o vídeo (todas as cenas).
-export async function transcrever(alvo, { refazer = false, corrigir = false, log = console.log, fetch } = {}) {
+// Com alinhar (--alinhar ou TRANSCRICAO=alinhar no .env): alinhamento forçado do roteiro no áudio, no PC e sem custo
+// (lib/alinhamento.js); se o alinhador não estiver instalado ou falhar, cai no Whisper.
+export async function transcrever(alvo, { refazer = false, corrigir = false, alinhar = null, log = console.log, fetch } = {}) {
   const b = path.resolve(alvo), cenas = /^cena\d+$/i.test(path.basename(b)) ? [b] : cenasDe(b);
   if (!cenas.length) throw new Error(`Nenhuma cena em ${b}.`);
   const env = corrigir ? '' : lerEnv();
   const chave = corrigir ? null : { groq: lerChaveGroq(env), fal: lerChave(env), modeloGroq: /^\s*GROQ_MODELO\s*=\s*(\S+)/m.exec(env)?.[1] };
-  if (!corrigir && !chave.groq && !chave.fal) throw new Error('Falta a chave da Groq (GROQ_API_KEY) ou do fal.ai (FAL_KEY) no arquivo .env.');
+  const alinhando = !corrigir && (alinhar ?? modoDeTranscricao(env) === 'alinhar');
+  if (alinhando && !pythonDoAlinhador()) log('! O alinhador não está instalado (rode instalar-alinhador.cmd uma vez); vou de Whisper.');
+  if (!corrigir && !chave.groq && !chave.fal && !(alinhando && pythonDoAlinhador())) throw new Error('Falta a chave da Groq (GROQ_API_KEY) ou do fal.ai (FAL_KEY) no arquivo .env.');
   const video = /^cena\d+$/i.test(path.basename(b)) ? path.dirname(b) : b;
   if (fs.existsSync(path.join(video, VIDEO_UNICO)) && cenasDe(video).some(c => !fs.existsSync(path.join(c, 'avatar.mp4'))))
     await dividirVideoUnico(video, { chave, fetch, log });
@@ -708,7 +713,9 @@ export async function transcrever(alvo, { refazer = false, corrigir = false, log
     const nomeC = path.basename(c), arq = path.join(c, 'transcricao.json');
     const fala = fs.existsSync(path.join(c, 'fala.txt')) ? fs.readFileSync(path.join(c, 'fala.txt'), 'utf8') : null;
     const fim = fs.existsSync(path.join(c, 'avatar.mp4')) ? duracaoPorFfprobe(path.join(c, 'avatar.mp4')) : null;
-    if (corrigir) {                                     // só refaz a correção pelo script, com o Whisper já salvo (sem custo)
+    if (corrigir) {                                     // só refaz a correção pelo script, com o já salvo (sem custo): o alinhamento, se houver
+      const alinhada = path.join(c, 'transcricao-alinhada.json');
+      if (fs.existsSync(alinhada)) { gravarTranscricao(c, JSON.parse(fs.readFileSync(alinhada, 'utf8')).words, fala, fim, log, 'alinhamento'); continue; }
       const bruto = path.join(c, 'transcricao-whisper.json');
       if (!fs.existsSync(bruto)) { log(`${nomeC}: sem transcricao-whisper.json; pulei.`); continue; }
       gravarTranscricao(c, JSON.parse(fs.readFileSync(bruto, 'utf8')).words, fala, fim, log);
@@ -716,6 +723,15 @@ export async function transcrever(alvo, { refazer = false, corrigir = false, log
     }
     if (fs.existsSync(arq) && !refazer) { log(`${nomeC}: já tem transcricao.json (use --refazer para refazer ou --corrigir para só corrigir de novo).`); continue; }
     if (!fs.existsSync(path.join(c, 'avatar.mp4'))) { log(`${nomeC}: sem avatar.mp4; pulei.`); continue; }
+    if (alinhando && fala && pythonDoAlinhador()) {
+      log(`${nomeC}: alinhando o roteiro no áudio (no PC)...`);
+      try {
+        const r = alinharCena(path.join(c, 'avatar.mp4'), path.join(c, 'fala.txt'), { log });
+        fs.writeFileSync(path.join(c, 'transcricao-alinhada.json'), JSON.stringify({ words: r.words }), 'utf8');
+        gravarTranscricao(c, r.words, fala, fim, log, 'alinhamento');
+        continue;
+      } catch (e) { log(`  ! ${e.message}; vou de Whisper nesta cena.`); }
+    }
     const bruto = path.join(c, 'transcricao-whisper.json');
     if (!refazer && fs.existsSync(bruto)) { gravarTranscricao(c, JSON.parse(fs.readFileSync(bruto, 'utf8')).words, fala, fim, log); continue; }   // veio da divisão do vídeo único
     log(`${nomeC}: transcrevendo...`);
@@ -873,9 +889,9 @@ export function rascunho(alvo, { refazer = false, log = console.log } = {}) {
   return resumo;
 }
 
-function gravarTranscricao(c, bruta, fala, fim, log) {
+function gravarTranscricao(c, bruta, fala, fim, log, origem = 'Whisper') {
   const nomeC = path.basename(c);
-  let words = bruta, linhas = [`Transcrição ${nomeC}: ${bruta.length} palavras do Whisper.`];
+  let words = bruta, linhas = [`Transcrição ${nomeC}: ${bruta.length} palavras do ${origem}.`];
   if (fala) {
     const r = corrigirComScript(bruta, fala, { fim }), R = r.relatorio;
     words = r.words;
@@ -884,7 +900,12 @@ function gravarTranscricao(c, bruta, fala, fim, log) {
     if (R.faltando.length) linhas.push('', 'NO SCRIPT, NÃO OUVIDAS (inseridas com o tempo da vizinha):', ...R.faltando.map(t => '  ' + t));
     if (R.extras.length) linhas.push('', 'OUVIDAS FORA DO SCRIPT (descartadas: o avatar lê o script; confira se não faltou nada):', ...R.extras.map(t => '  ' + t));
   } else linhas.push('Sem fala.txt: transcrição sem correção.');
-  fs.writeFileSync(path.join(c, 'transcricao.json'), JSON.stringify({ words }), 'utf8');
+  if (origem === 'alinhamento') {
+    const A = conferirAlinhamento(bruta);
+    if (A.suspeito) linhas.splice(1, 0, `! ${A.baixa.length} palavras (${(A.fracao * 100).toFixed(0)}%) não bateram bem com o áudio: o vídeo pode não seguir o roteiro. Confira, ou rode transcrever --refazer sem alinhar (Whisper).`);
+    if (A.baixa.length) linhas.push('', 'CONFIANÇA BAIXA NO ALINHAMENTO (o áudio pode estar diferente do roteiro aqui):', ...A.baixa.map(w => `  ${fmt(w.start)} ${w.text}`));
+  }
+  fs.writeFileSync(path.join(c, 'transcricao.json'), JSON.stringify({ words: words.map(({ conf, ...w }) => w) }), 'utf8');
   fs.writeFileSync(path.join(c, 'relatorio-transcricao.txt'), linhas.join('\n') + '\n', 'utf8');
   log('  ' + linhas.slice(0, 2).join('\n  '));
 }
@@ -1061,7 +1082,7 @@ async function main([cmd, projeto, saida, ...resto]) {
   if (cmd === 'preparar') { preparar(projeto || path.join(AQUI, '..', 'base'), saida); return; }
   if (cmd === 'produzir') { const a = [projeto, saida, ...resto].filter(x => x != null); return produzir(a.find(x => !x.startsWith('--')), { imagens: !a.includes('--sem-imagens'), revisar: !a.includes('--sem-revisao') }); }
   if (cmd === 'rascunho' && projeto) { rascunho(projeto, { refazer: [saida, ...resto].includes('--refazer') }); return; }
-  if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir') });
+  if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir'), alinhar: [saida, ...resto].includes('--alinhar') || null });
   if (cmd === 'revisao' && projeto) return revisao(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'aprovar-tudo' && projeto) return aprovarTudo(projeto, [saida, ...resto].includes('--shorts'));
   if (cmd === 'finalizar' && projeto) return finalizar(projeto, [saida, ...resto].includes('--shorts'));

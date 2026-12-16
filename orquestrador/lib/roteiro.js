@@ -7,11 +7,12 @@ import { norm } from './texto.js';
 //       **19 — Título**  /  **Onde inserir:** Em `trecho falado`  /  **Descrição:** ...  /  ```prompt```  /  Negative: `...`
 //   tabela "Resumo" opcional com os nomes de arquivo (`19-nome.jpg`).
 // Marcações de áudio do script: ":" = pausa curta (vira vírgula), "..." = pausa longa; ** e ` são removidos da fala.
+// A vírgula some só antes de aspas que ABREM (diz: "E → diz "E); a que fecha fica colada (Canaã," Salvo), senão a leitura não termina.
 
 const CENA = /^#{2,4}\s*CENA\s+(\d+)\s*[:—–-]\s*(.*)$/gim;
 
 export const limparFala = (s) => String(s ?? '').replace(/\*\*/g, '').replace(/`/g, '')
-  .replace(/(?<!\d)\s*:\s*(?!\d)/g, ', ').replace(/,\s*,/g, ',').replace(/,\s*(\.\.\.|["“])/g, ' $1').replace(/\s+/g, ' ').trim();
+  .replace(/(?<!\d)\s*:\s*(?!\d)/g, ', ').replace(/,\s*,/g, ',').replace(/,\s*(\.\.\.|["“](?=[\p{L}\d]))/gu, ' $1').replace(/\s+/g, ' ').trim();
 
 const slug = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 

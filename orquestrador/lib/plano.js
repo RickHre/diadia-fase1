@@ -168,8 +168,9 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
         const a = assets[e.asset];
         // legenda da imagem: no 16:9 fica embaixo à esquerda e aparece só no maior trecho da imagem sem painel ou outro texto
         // na tela (mín. 2 s); sem trecho livre, a imagem fica sem legenda. No 9:16 (shorts e partes) não há legenda da imagem.
+        // Número e contador ficam na lateral direita e não brigam com ela.
         const tit = perfil.broll?.titulo === false || typeof e.titulo !== 'string' || !e.titulo.trim() || vertical ? null
-          : trechoLivre(e.inicio + 0.35, e.fim, [...paineis.filter(p => !p.soSelo), ...elementos.filter(x => x.tipo !== 'encerramento')], 2);
+          : trechoLivre(e.inicio + 0.35, e.fim, [...paineis.filter(p => !p.soSelo), ...elementos.filter(x => !['encerramento', 'numero', 'contador'].includes(x.tipo))], 2);
         return { id: e.id, inicio: e.inicio, fim: e.fim, arquivo: a.arquivo, midia: tipoDoArquivo(a.arquivo),
           foco: e.foco ?? a.foco ?? [0.5, 0.4], movimento: e.movimento ?? 'nenhum', entrada: e.entrada ?? 'fade', saida: e.saida ?? 'fade',
           inicioNoArquivo: e.inicioNoArquivo ?? 0,

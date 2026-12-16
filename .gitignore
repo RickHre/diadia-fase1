@@ -29,3 +29,6 @@ canal/paletas-usadas.json
 BRIEFING-CANAL.md
 # Licenças das músicas (Pixabay): têm o seu usuário; só no PC.
 canal/licencas-trilhas/
+
+# Alinhador (Python + torch, instalado no PC pelo instalar-alinhador.cmd)
+.alinhador/

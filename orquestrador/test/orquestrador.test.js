@@ -1115,3 +1115,38 @@ test('b-roll: pan_cima percorre a imagem de baixo para cima (imagem quadrada no 
   const html = String(compilarSaida(r.plano.saidas[0], perfil2));
   assert.match(html, /tl\.fromTo\('#b1-m', \{ objectPosition: '50% 100%' \}, \{ objectPosition: '50% 0%'/);
 });
+
+import { limparFala } from '../lib/roteiro.js';
+test('fala do roteiro: versículo que termina em vírgula mantém as aspas de fechamento coladas (a leitura termina ali)', () => {
+  const f = limparFala('E Gênesis 33:18 diz: "E chegou Jacó à terra de Canaã," Salvo. Gênesis 33:19: "E comprou o campo," E o versículo 20: "E levantou um altar." ...');
+  assert.equal(f, 'E Gênesis 33:18 diz "E chegou Jacó à terra de Canaã," Salvo. Gênesis 33:19: "E comprou o campo," E o versículo 20: "E levantou um altar." ...');
+  const w = f.split(' ').map((text, i) => ({ text, start: i, end: i + 0.5 }));
+  assert.deepEqual(aspas(w).map(q => [w[q.i].text, w[q.j].text]), [['"E', 'Canaã,"'], ['"E', 'campo,"'], ['"E', 'altar."']]);
+  assert.equal(limparFala('ele disse:... "Oi"'), 'ele disse ... "Oi"');
+});
+
+import { modoDeTranscricao, conferirAlinhamento, pythonDoAlinhador } from '../lib/alinhamento.js';
+test('alinhamento: modo pelo .env ou --alinhar; confiança baixa ignora números; sem ambiente = null', () => {
+  assert.equal(modoDeTranscricao('GROQ_API_KEY=x\nTRANSCRICAO=alinhar\n'), 'alinhar');
+  assert.equal(modoDeTranscricao('GROQ_API_KEY=x\n'), null);
+  assert.equal(modoDeTranscricao('', ['--alinhar']), 'alinhar');
+  const w = (text, conf) => ({ text, start: 0, end: 1, conf });
+  const ok = conferirAlinhamento([w('Gênesis', 0.9), w('33:18', 0.05), w('diz', 0.8)]);
+  assert.equal(ok.baixa.length, 0);
+  assert.equal(ok.suspeito, false);
+  const ruim = conferirAlinhamento([w('a', 0.1), w('b', 0.1), w('c', 0.9)]);
+  assert.equal(ruim.baixa.length, 2);
+  assert.equal(ruim.suspeito, true);
+  assert.equal(pythonDoAlinhador(fs.mkdtempSync(path.join(os.tmpdir(), 'al-'))), null);
+});
+
+test('rascunho: "dois mil anos" vira 2000; leitura em duas partes mantém a Bíblia até o fim da segunda', () => {
+  const W = (t) => t.split(' ').map((text, i) => ({ text, start: i * 0.4, end: i * 0.4 + 0.3 }));
+  assert.deepEqual(numeros(W('Quase dois mil anos depois, um homem')).map(x => x.valor), [2000]);
+  assert.deepEqual(numeros(W('três mil e quinhentos homens armados')).map(x => x.valor), [3500]);
+  const w = W('E Jacó fala. Gênesis 34:30: "Tendes-me turbado, fazendo-me cheirar mal entre os moradores desta terra,".. "sendo eu pouco povo em número, e ficarei destruído, eu e minha casa."... Repare bem nisso agora.');
+  const r = rascunhoDaCena(w, { cena: 2 });
+  const ref = r.eventos.find(e => e.tipo === 'referencia'), cits = r.eventos.filter(e => e.tipo === 'citacao');
+  assert.equal(ref.ate, 'minha casa."...');
+  assert.equal(cits.length, 2);
+});
