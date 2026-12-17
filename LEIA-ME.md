@@ -204,6 +204,7 @@ Os shorts são do YouTube e não vão. Para mandar os shorts também, use `--com
    Toque em cada aviso e poste **na ordem** (ou salve como rascunho). Não dá para agendar por esse caminho.
 3. Os textos (título, descrição e hashtags de cada post), na ordem de postar, ficam em `projetos/<video>/tiktok-legendas.txt`. O `finalizar` já grava esse arquivo (partes + texto do carrossel, mesmo sem as imagens), para quem posta à mão pelo PC; a opção 20 só o atualiza.
    A API não deixa o programa preencher a legenda.
+4. **Pasta TikTok** (`fase1/TikTok/<video>/`): tudo para postar pelo PC num lugar só: as partes, as mídias que você pôs em `<video>/tiktok` (carrossel incluído) e o `tiktok-legendas.txt`. O `finalizar` com shorts (opção 16, S) cria e o `arquivar` atualiza (pegando o carrossel colocado depois); ela continua no PC mesmo depois do `arquivar --apagar`. Ponha o carrossel em `projetos/<video>/tiktok/carrossel` (assim ele vai também para o acervo). Para atualizar na hora: `node orquestrador/cli.js pasta-tiktok projetos/<video>`. Depois de postar, apague a pasta do vídeo ali.
 
 **Mídias (clipe de divulgação, cartões, carrossel).** Ponha em `projetos/<video>/tiktok`:
 - um vídeo (`.mp4`, `.mov`, `.webm`) = 1 post de vídeo (ex.: `clipe-divulgacao.mp4`): vai como rascunho, igual às partes;

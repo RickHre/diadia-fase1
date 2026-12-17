@@ -37,6 +37,7 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
    prefixo `antes-` = antes das partes. Foto/carrossel não vão pela API (exige URL verificada): ficam avisados para postar no app.
    Projeto novo nasce com `tiktok/` só com o modelo (de `canal/tiktok-modelo-de-legenda.txt`); o `arquivar` guarda a pasta
    no acervo (vídeos como `tiktok-<nome>.mp4`, o resto na receita) e apaga junto. Textos de tudo em `<video>/tiktok-legendas.txt` (o `finalizar` já grava, com o texto do carrossel mesmo sem as imagens; o usuário posta à mão pelo PC e agenda até 1 mês). O modo TikTok Studio foi tirado (o usuário não viu ganho). LEIA-ME seção 10.
+   Pasta `TikTok/<video>` (fora do git; `separarTiktok` no cli.js, comando `pasta-tiktok`): partes + mídias de `<video>/tiktok` (sem `_*`) + `tiktok-legendas.txt`, por link físico; o `finalizar` com shorts cria e o `arquivar` atualiza antes de enviar (fica no PC mesmo com `--apagar`). O usuário posta à mão pelo PC a partir dela.
    Carrossel: o roteiro traz "### Carrossel do TikTok" (prompt do Canva + Título/Descrição/Hashtags); o `preparar` cria
    `tiktok/_prompt-carrossel-canva.txt`, `tiktok/carrossel/` (o usuário baixa as imagens do Canva ali) e `tiktok/carrossel.txt`.
    Marca: toda mídia extra (carrossel, cartões, foto) leva "@DialogoDiarioOficial" (sempre sem acento) num lugar limpo; o `preparar` acrescenta essa
