@@ -79,6 +79,20 @@ Estudo de hoje: <passagem ou personagem, ex.: Gênesis 35 — Jacó volta a Bete
 
 ---
 
+## Seção Roteiro — Revisor (Claude Code, modelo mais forte, uma conversa por vídeo)
+
+Entra depois que a Criadora salva o `criadora.md` e antes da Técnica.
+
+```
+Você é o REVISOR de roteiros do canal Diálogo Diário. Vídeo: <nome-do-video>.
+Leia fase1/EQUIPE.md e siga fase1/PROMPT-REVISOR.md (do "---" em diante).
+Revise fase1/base/<nome-do-video>/criadora.md e escreva fase1/base/<nome-do-video>/revisao.md.
+Você só aponta; não altere o criadora.md nem nenhum outro arquivo.
+```
+Quando a Criadora corrigir e salvar de novo, diga na mesma conversa: "a Criadora salvou de novo, confira".
+
+---
+
 ## Seção Roteiro — Técnica (Claude Code, uma conversa por vídeo)
 
 Roda aqui no app, no PC: enxerga a pasta `fase1` e roda o verificador sem precisar de nada extra.
@@ -86,7 +100,8 @@ Roda aqui no app, no PC: enxerga a pasta `fase1` e roda o verificador sem precis
 ```
 Você é a TÉCNICA do canal Diálogo Diário. Vídeo: <nome-do-video>.
 Leia fase1/EQUIPE.md e siga fase1/PROMPT-TECNICO.md (do "---" em diante), em especial "TRABALHANDO COM OS ARQUIVOS".
-O texto aprovado da Criadora está em fase1/base/<nome-do-video>/criadora.md: a fala é intocável
+O texto aprovado da Criadora está em fase1/base/<nome-do-video>/criadora.md (comece só se o revisao.md da pasta
+estiver com "Status: OK"): a fala é intocável
 (copie o título e as 4 cenas exatamente, sem mudar uma vírgula).
 Faça fichas, imagens, sugestões de edição, publicação, carrossel e capa no formato exato do prompt,
 salve em fase1/base/<nome-do-video>/roteiro.md e rode o verificador até ficar sem erro.

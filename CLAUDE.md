@@ -7,7 +7,7 @@ Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e deci
 Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/registro-de-correcoes.md`; o relatório semanal para `canal/relatorio-do-canal.md`.
 
 ## O dia a dia (o normal é só isto)
-1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito em duas etapas: `PROMPT-CRIADOR.md` = história e fala; `PROMPT-TECNICO.md` = imagens, destaques, shorts, publicação, capa, sem mexer na fala; índice em `PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
+1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito em duas etapas: `PROMPT-CRIADOR.md` = história e fala; `PROMPT-REVISOR.md` = confere a fala e o ângulo, escreve `revisao.md` (não é roteiro; vai junto para o projeto); `PROMPT-TECNICO.md` = imagens, destaques, shorts, publicação, capa, sem mexer na fala; índice em `PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
    e, se já tiver, a capa (`capa.png/.jpg`: o `preparar` converte para `capa.jpg` 1280×720 ≤ 2 MB).
    Ou um vídeo só, de qualquer nome: o `transcrever` divide nas cenas sozinho (corta nas pausas entre as cenas).
    Vários vídeos de uma vez: uma subpasta por vídeo em `base/` (o nome dela vira o nome do projeto); `verificar`, `preparar` e `produzir`

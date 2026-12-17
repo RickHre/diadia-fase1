@@ -7,14 +7,14 @@ para a próxima conversa saber sem precisar perguntar. Aprovar vídeo e decidir 
 |---|---|---|---|
 | 1. Engenheiro | Claude Code (modelo mais forte), seção "Engenharia" | `orquestrador/`, `.github/`, prompts, `projeto.cmd`, documentação | código testado; **único que faz commit/push** (quando o usuário pede) |
 | 2. Produção do vídeo | Claude Code, **uma conversa por vídeo**, seção "Produção" | só `projetos/<video>/` (folhas, insercao.json) | vídeo pronto para aprovar; cada correção em `canal/registro-de-correcoes.md` |
-| 3. Roteiristas | Criadora: projeto do app (com a pasta `base`); Técnica: Claude Code, seção "Roteiro" | Criadora: só `base/<video>/criadora.md`; Técnica: só `base/<video>/roteiro.md` | a Técnica roda o verificador até "Status: OK" |
+| 3. Roteiristas | Criadora: projeto do app (com a pasta `base`); Revisor e Técnica: Claude Code, seção "Roteiro" | Criadora: só `base/<video>/criadora.md`; Revisor: só `base/<video>/revisao.md`; Técnica: só `base/<video>/roteiro.md` | o Revisor confere a fala e o ângulo ("Status: OK" no revisao.md); a Técnica roda o verificador até "Status: OK" |
 | 4. Analista do canal | Claude com o conector vidIQ, **uma vez por semana**, seção "Canal" | só `canal/relatorio-do-canal.md` | o que funcionou, temas, checagem de título e capa |
 | 5. Publicação (YouTube + TikTok) | Claude Code, conversa curta, seção "Publicação" | só publicar/agendar (`publicar`, `tiktok`) | vídeos no ar, rascunhos no TikTok |
 
 Para começar uma conversa de cada frente, use o prompt de `PROMPTS-INICIAIS.md`.
 
 ## O ciclo
-Analista → Roteiristas → Produção → **usuário aprova** → Publicação.
+Analista → Roteiristas (Criadora → Revisor → Técnica) → Produção → **usuário aprova** → Publicação.
 Em paralelo: o registro de correções → Engenheiro, que transforma erro repetido em correção automática.
 
 ## Regras de passagem
@@ -23,6 +23,8 @@ Em paralelo: o registro de correções → Engenheiro, que transforma erro repet
 - **Engenheiro**: quando um tipo de erro aparece **2 vezes** no registro, vira checagem em
   `orquestrador/lib/conferencia.js` (revisão automática antes do render) ou em `lib/verificador.js` (roteiro),
   e marca no registro "AUTOMÁTICO desde <data>".
+- **Revisor**: só aponta (versículos, se o achado vale no original, o que a Bíblia não diz, o que vai gerar comentário);
+  quem reescreve é a Criadora. A Técnica só começa com o `revisao.md` em "Status: OK".
 - **Analista**: o resumo da semana (temas e ângulos que funcionaram, o que evitar) vai para o `BRIEFING-CANAL.md`
   na parte de aprendizados, que a Criadora recebe junto com o prompt.
 - **Publicação**: mudança na forma de publicar (novo campo, novo formato) é pedido ao Engenheiro, não código próprio.

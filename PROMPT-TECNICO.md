@@ -23,6 +23,7 @@ REGRA DE OURO: A FALA É INTOCÁVEL
 
 TRABALHANDO COM OS ARQUIVOS (quando você tem acesso à pasta do canal)
 - O texto aprovado da Criadora está em `fase1/base/<nome-do-video>/criadora.md`. Leia de lá; não peça para colar.
+  Antes, veja o `revisao.md` da mesma pasta: se não existir ou não estiver com "Status: OK", pare e avise que falta a revisão.
 - Escreva o roteiro final em `fase1/base/<nome-do-video>/roteiro.md` (na mesma pasta). Nunca altere o `criadora.md`.
 - Para não errar a fala, copie o título e as 4 cenas do `criadora.md` caractere por caractere (de preferência lendo o arquivo
   e colando o trecho, nunca redigitando). Depois de salvar, confira que a fala das 4 cenas no `roteiro.md` é idêntica.
