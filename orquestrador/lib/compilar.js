@@ -1,4 +1,4 @@
-import { esc } from './texto.js';
+import { esc, naTela } from './texto.js';
 import { compilarElementos, cssLayout, audiosDaSaida, compilarTitulo, compilarParte, compilarChamadaShort } from './layout.js';
 
 // Plano (uma saída) + perfil -> composição HyperFrames (index.html).
@@ -74,7 +74,7 @@ export function compilarSaida(s, perfil) {
   // Legenda karaokê: uma "página" por clip; cada palavra muda de estado no seu tempo (lida branca, ativa amarela e maior).
   s.legenda.forEach((pg, k) => {
     const pid = `L${k}`;
-    const spans = pg.palavras.map((w, i) => `<span id="${pid}w${i}" class="w">${esc(w.text)}</span>`).join('');
+    const spans = pg.palavras.map((w, i) => `<span id="${pid}w${i}" class="w">${esc(naTela(w.text))}</span>`).join('');
     html.push(`<div id="${pid}" class="clip leg" data-start="${pg.inicio}" data-duration="${n(pg.fim - pg.inicio)}" data-track-index="2"><div class="linha">${spans}</div></div>`);
     pg.palavras.forEach((w, i) => {
       tw.push(`tl.set('#${pid}w${i}', { opacity: 1, color: ${J(K.cor)}, scale: ${K.escala} }, ${w.inicio});`);
@@ -105,7 +105,7 @@ export function compilarSaida(s, perfil) {
     if (!L) continue;
     const dL = L.fim - L.inicio;
     if (dL < 0.2) continue;
-    const pags = L.paginas.map((pg, k) => `<div class="pg" id="${p.id}-p${k}">${pg.palavras.map((w, i) => `<span id="${p.id}-p${k}w${i}" class="w">${esc(w.text)}</span>`).join('')}</div>`).join('');
+    const pags = L.paginas.map((pg, k) => `<div class="pg" id="${p.id}-p${k}">${pg.palavras.map((w, i) => `<span id="${p.id}-p${k}w${i}" class="w">${esc(naTela(w.text))}</span>`).join('')}</div>`).join('');
     html.push(`<div id="${p.id}-lp" class="clip painel" data-start="${L.inicio}" data-duration="${n(dL)}" data-track-index="3"><div class="caixa" id="${p.id}-lcx" data-layout-allow-overflow>${p.texto ? `<div class="tit" id="${p.id}-tit">${esc(p.texto)}</div>` : ''}<div class="leit">${pags}</div></div></div>`);
     const ent = Math.min(D.painelEntrada, dL / 3), saiL = Math.min(D.painelSaida, dL / 3);
     tw.push(`tl.from('#${p.id}-lcx', { ...${fora}, duration: ${n(ent)}, ease: 'expo.out' }, ${L.inicio});`);

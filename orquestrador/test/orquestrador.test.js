@@ -1351,3 +1351,13 @@ test('criadora.md na pasta do vídeo: não é tomado por roteiro e vai junto par
     assert.equal(fs.existsSync(d), false);
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
+
+test('legenda: ".." e "..." (pausas do avatar) não aparecem na tela; o resto da pontuação fica', async () => {
+  const { naTela } = await import('../lib/texto.js');
+  assert.equal(naTela('assim..'), 'assim');
+  assert.equal(naTela('Deus...'), 'Deus');
+  assert.equal(naTela('casa,..'), 'casa,');
+  assert.equal(naTela('fim.'), 'fim.');
+  assert.equal(naTela('quem?'), 'quem?');
+  assert.equal(naTela('e…'), 'e…');
+});

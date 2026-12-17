@@ -1,4 +1,4 @@
-import { esc, norm } from './texto.js';
+import { esc, norm, naTela } from './texto.js';
 import { temposInscricao } from './plano.js';
 
 const ICONE = { like: 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z', sino: 'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z', livro: 'M4 5.5C6.5 4.3 9.3 4.3 11.5 5.6V19c-2.2-1.3-5-1.3-7.5-.1V5.5zm16 0c-2.5-1.2-5.3-1.2-7.5.1V19c2.2-1.3 5-1.3 7.5-.1V5.5z', cursor: 'M4 2 L4 20 L8.6 15.6 L12 22.4 L14.8 21.1 L11.5 14.4 L17.6 14.4 Z' };
@@ -67,7 +67,7 @@ export function compilarElementos(s, perfil) {
       // com a fala: páginas de até 3 linhas, uma por vez, no mesmo lugar (a próxima entra quando a 1ª palavra dela é falada)
       const pgs = e.palavras?.length ? (e.paginas?.length ? e.paginas : [{ de: 0, ate: e.palavras.length - 1, inicio: null }]) : null;
       const corpo = pgs
-        ? `<div class="cit-pgs">${pgs.map((p, k) => `<div class="cit-t" id="${e.id}-pg${k}">${e.palavras.slice(p.de, p.ate + 1).map((w, i) => `<span id="${e.id}-w${p.de + i}" class="w">${esc(w.text)}</span>`).join('')}</div>`).join('')}</div>`
+        ? `<div class="cit-pgs">${pgs.map((p, k) => `<div class="cit-t" id="${e.id}-pg${k}">${e.palavras.slice(p.de, p.ate + 1).map((w, i) => `<span id="${e.id}-w${p.de + i}" class="w">${esc(naTela(w.text))}</span>`).join('')}</div>`).join('')}</div>`
         : `<div class="cit-t">${palavrasSoltas(e.id, e.texto ?? '')}</div>`;
       clip(e, 'centro', `<div class="veu" id="${e.id}-veu"></div><div class="cit" id="${e.id}-cx"><div class="aspas" id="${e.id}-a">“</div>${corpo}</div>`, 6);
       if (pgs) pgs.forEach((p, k) => {
