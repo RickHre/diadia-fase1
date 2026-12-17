@@ -78,7 +78,16 @@ jobs:
       - name: Navegador de render
         run: |
           npx --yes "hyperframes@$HYPERFRAMES_VERSION" telemetry disable || true
-          npx --yes "hyperframes@$HYPERFRAMES_VERSION" browser ensure
+          # o download do Chrome às vezes é recusado pelo Google (erro 429): tenta de novo e, se não der,
+          # usa o Chrome que já vem instalado na máquina do GitHub (o render funciona igual, só um pouco mais devagar)
+          for i in 1 2 3; do
+            npx --yes "hyperframes@$HYPERFRAMES_VERSION" browser ensure && exit 0
+            sleep $((i * 15))
+          done
+          chrome=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || true)
+          [ -n "$chrome" ] || { echo "::error::sem navegador para o render"; exit 1; }
+          echo "::warning::download do navegador recusado; usando o Chrome da máquina ($chrome)"
+          echo "HYPERFRAMES_BROWSER_PATH=$chrome" >> "$GITHUB_ENV"
 
       - name: Render (só aceita saída aprovada)
         run: |

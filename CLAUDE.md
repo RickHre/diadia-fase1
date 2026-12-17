@@ -70,6 +70,6 @@ Trilha: a do roteiro (`**Trilha:** leberch|andriig|cinematic|neutral`, gravada n
 - Erro de âncora: o `relatorio.txt` mostra "mais parecido: ..."; copie o trecho certo de `fala.txt`.
 - Render remoto falhou: veja `projetos/<video>/.logs/*.log`; `render-remoto` precisa do `gh` logado.
   Comandos longos seguram o PC acordado (`lib/acordado.js`, SetThreadExecutionState por um PowerShell auxiliar).
-  Envios: 3 por vez (`PARALELO`); o corte do avatar dos shorts é feito no GitHub (`aplicarCorte` no `render`; `CORTE_NO_PC=1` volta ao PC).
+  Envios: 3 por vez só na parte do PC (`PARALELO`; a vaga libera quando o log do filho mostra "Render rodando no GitHub", `SINAL_ENVIADO`); os renders no GitHub correm juntos; o corte do avatar dos shorts é feito no GitHub (`aplicarCorte` no `render`; `CORTE_NO_PC=1` volta ao PC).
   O workflow usa o código do GitHub: mudança em `montarPacote`/`aplicarCorte` só vale depois do push.
 - Mudança no código do orquestrador (bug, recurso novo): explique ao usuário e sugira fazer numa sessão com o modelo mais forte.

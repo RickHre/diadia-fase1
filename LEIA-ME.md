@@ -28,7 +28,7 @@ Num **short**, o avatar vai "leve": os mesmos tempos do original (o `index.html`
 **PC acordado:** enquanto roda um comando longo (produzir, transcrever, revisão, finalizar, publicar, tiktok, arquivar, imagens, render),
 o PC não suspende nem hiberna sozinho; a tela pode apagar. Quando o comando termina, volta ao normal. Não impede fechar a tampa,
 o botão de desligar ou a bateria acabando (no notebook, deixe na tomada). `DD_SEM_ACORDADO=1` desliga isso.
-**Vários envios** (revisão e finalizar): no máximo **3 ao mesmo tempo**; os outros esperam na fila e entram quando um termina (variável `PARALELO=N` muda o número). O GitHub não lista mais releases rascunho, então o comando passa o id do release ao workflow (`release_id`). Se o render falhar, o release é apagado e o log fica para diagnóstico
+**Vários envios** (revisão e finalizar): o PC corta e envia no máximo **3 ao mesmo tempo**; assim que um envio termina e o render começa no GitHub, o próximo envio sai (variável `PARALELO=N` muda o número). No GitHub, os renders correm todos juntos (até 20 ao mesmo tempo na conta grátis; o resto espera na fila de lá). Se o Google recusar o download do navegador (erro 429), o render tenta de novo e depois usa o Chrome que já vem na máquina do GitHub. O GitHub não lista mais releases rascunho, então o comando passa o id do release ao workflow (`release_id`). Se o render falhar, o release é apagado e o log fica para diagnóstico
    (apague a execução na aba Actions depois).
 Nada de `projetos/` vai para o repositório (`.gitignore`).
 

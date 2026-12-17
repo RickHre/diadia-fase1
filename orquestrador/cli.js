@@ -522,7 +522,7 @@ async function renderRemoto(projeto, saida, rascunho) {
       runId = lista.find(r => r.displayTitle.includes(tag))?.databaseId ?? null;
     }
     if (!runId) throw new Error('O workflow não apareceu no GitHub. Confira a aba Actions do repositório.');
-    console.log(`Render rodando no GitHub (execução ${runId}). Acompanhando...`);
+    console.log(`${SINAL_ENVIADO} (execução ${runId}). Acompanhando...`);   // o emParalelo libera a vaga do envio ao ver esta linha
     const t0 = Date.now();
     // "gh run watch" também sai com erro quando a API do GitHub falha por um instante (HTTP 502) com o render ainda rodando
     // ou já concluído: antes de dar como falha, pergunta o resultado da execução (e volta a acompanhar se ainda roda).
@@ -1108,23 +1108,33 @@ function gravarTranscricao(c, bruta, fala, fim, log, origem = 'Whisper') {
 
 // Várias execuções do próprio cli em paralelo (renders no GitHub); cada uma com seu log em <video>/.logs.
 // No máximo PARALELO (padrão 3) envios ao mesmo tempo: o GitHub renderiza tudo, mas o PC não empacota e envia 10 de uma vez.
-async function emParalelo(video, tarefas, limite = Math.max(1, Number(process.env.PARALELO) || 3)) {
+// O limite vale só para a parte pesada no PC (recorte, empacotamento e envio): assim que o GitHub começa a renderizar
+// ("Render rodando no GitHub"), a vaga fica livre para o próximo envio; os renders no GitHub correm todos ao mesmo tempo.
+export const SINAL_ENVIADO = 'Render rodando no GitHub';
+export async function emParalelo(video, tarefas, limite = Math.max(1, Number(process.env.PARALELO) || 3), { comando = [process.execPath, fileURLToPath(import.meta.url)], espaco = 8000 } = {}) {
   const logs = path.join(path.resolve(video), '.logs'); fs.mkdirSync(logs, { recursive: true });
-  if (tarefas.length > limite) console.log(`  (${tarefas.length} envios, ${limite} por vez)`);
-  const fila = tarefas.map((t, k) => [t, k]), feitos = [];
-  // cada "trabalhador" pega o próximo da fila quando o anterior termina; os primeiros saem escalonados (o GitHub acha a execução pelo nome)
-  const trabalhador = async (w) => { for (let item, k = w; (item = fila.shift()); k = 0) feitos[item[1]] = await rodar(item[0], k); };
+  if (tarefas.length > limite) console.log(`  (${tarefas.length} envios, ${limite} por vez; os renders no GitHub seguem juntos)`);
+  const fila = tarefas.map((t, k) => [t, k]), fins = [];
+  // cada "trabalhador" pega o próximo da fila quando o envio anterior termina; os primeiros saem escalonados (o GitHub acha a execução pelo nome)
+  const trabalhador = async (w) => { for (let item, k = w; (item = fila.shift()); k = 0) { const r = rodar(item[0], k); fins[item[1]] = r.fim; await r.enviado; } };
   await Promise.all(Array.from({ length: Math.min(limite, tarefas.length) }, (_, w) => trabalhador(w)));
-  return feitos;
-  function rodar(t, k) { return new Promise(ok => setTimeout(() => {
-    const arq = path.join(logs, `${t.rotulo.replace(/[\\/]/g, '-')}.log`), out = fs.openSync(arq, 'w');
-    console.log(`  → ${t.rotulo}`);
-    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), ...t.args], { stdio: ['ignore', out, out] });
-    // prioridade baixa: o recorte do avatar (ffmpeg) e o empacotamento herdam e não travam o PC enquanto vários rodam juntos
-    try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* sem permissão: segue normal */ }
-    p.on('exit', (code) => { fs.closeSync(out); const txt = fs.readFileSync(arq, 'utf8'); const erro = /ERRO:.*$/m.exec(txt)?.[0];
-      console.log(`  ${code === 0 ? '✓' : '✗'} ${t.rotulo}${erro ? ` — ${erro}` : ''}`); ok({ ...t, ok: code === 0, log: arq }); });
-  }, k * 8000)); }
+  return Promise.all(fins);
+  function rodar(t, k) {
+    let livre; const enviado = new Promise(ok => { livre = ok; });
+    const fim = new Promise(ok => setTimeout(() => {
+      const arq = path.join(logs, `${t.rotulo.replace(/[\\/]/g, '-')}.log`), out = fs.openSync(arq, 'w');
+      console.log(`  → ${t.rotulo}`);
+      const p = spawn(comando[0], [...comando.slice(1), ...t.args], { stdio: ['ignore', 'pipe', 'pipe'] });
+      // prioridade baixa: o recorte do avatar (ffmpeg) e o empacotamento herdam e não travam o PC enquanto vários rodam juntos
+      try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* sem permissão: segue normal */ }
+      let visto = '';
+      const anota = (d) => { fs.writeSync(out, d); if (visto !== null) { visto = (visto + d.toString()).slice(-400); if (visto.includes(SINAL_ENVIADO)) { visto = null; livre(); } } };
+      p.stdout.on('data', anota); p.stderr.on('data', anota);
+      p.on('close', (code) => { fs.closeSync(out); livre(); const txt = fs.readFileSync(arq, 'utf8'); const erro = /ERRO:.*$/m.exec(txt)?.[0];
+        console.log(`  ${code === 0 ? '✓' : '✗'} ${t.rotulo}${erro ? ` — ${erro}` : ''}`); ok({ ...t, ok: code === 0, log: arq }); });
+    }, k * espaco));
+    return { enviado, fim };
+  }
 }
 
 // Padrão do canal: shorts e partes só depois que as cenas (completo) estiverem todas aprovadas.

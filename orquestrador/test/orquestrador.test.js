@@ -1365,3 +1365,20 @@ test('legenda: ".." e "..." (pausas do avatar) não aparecem na tela; o resto da
   assert.equal(naTela('4:5'), '4:5');
   assert.equal(naTela('disse:'), 'disse:');
 });
+
+test('envios em paralelo: a vaga fica livre quando o render começa no GitHub (os renders seguem juntos)', async () => {
+  const { emParalelo, SINAL_ENVIADO } = await import('../cli.js');
+  const os = await import('node:os'), path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pool-'));
+  const script = path.join(dir, 'falso.mjs');
+  // "envio" de 0,3 s, depois o sinal, depois "render no GitHub" de 1,5 s; "falha" sai com erro antes do sinal
+  fs.writeFileSync(script, `const [modo] = process.argv.slice(2);
+setTimeout(() => { if (modo === 'falha') { console.log('ERRO: teste'); process.exit(1); }
+  console.log('${SINAL_ENVIADO} (execução 1).'); setTimeout(() => process.exit(0), 1500); }, 300);`);
+  const t0 = Date.now();
+  const r = await emParalelo(dir, ['a', 'b', 'falha', 'c'].map(m => ({ rotulo: m, args: [m] })), 1, { comando: [process.execPath, script], espaco: 0 });
+  const dt = (Date.now() - t0) / 1000;
+  assert.deepEqual(r.map(x => x.ok), [true, true, false, true]);
+  assert.ok(dt < 3.5, `levou ${dt.toFixed(1)} s: os renders deveriam correr juntos (um por vez levaria mais de 5 s)`);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
