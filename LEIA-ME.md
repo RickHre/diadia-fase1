@@ -8,21 +8,13 @@ Para desfazer a Fase 1, basta apagar a pasta `fase1/`.
 2. Dê dois cliques em `instalar-requisitos.cmd` → instala pelo winget o que faltar (Node LTS, FFmpeg) e roda `hyperframes doctor`.
    Se ele instalar algo, feche a janela e rode de novo.
 
-## 2. Teste de fumaça (sem material seu)
-`projetos/teste-sintetico` tem um vídeo e imagens de teste gerados por ffmpeg, com a transcrição real do vídeo da oração.
-Dê dois cliques em `projeto.cmd` → projeto `teste-sintetico` → `1` (gerar) → `2` (preview) da saída `short-oracao`.
+## 2. Conferir se está tudo certo (sem material seu)
+`cd orquestrador` e `npm test`: os testes montam vídeos de mentira e conferem o programa inteiro.
+(O antigo projeto `teste-sintetico` foi removido em 17/12/2026.)
 
-## 3. Um bloco real
-1. No Blueprint: carregue o bloco do HeyGen, transcreva (Groq + integridade), revise e use **Baixar JSON**.
-2. Crie `projetos/<nome-do-bloco>/` com:
-   - `avatar.mp4` — o mesmo vídeo do bloco transcrito;
-   - `transcricao.json` — o JSON baixado do Blueprint (o campo `fala` é usado);
-   - `assets/` — suas imagens (de preferência 1:1) e vídeos de b-roll;
-   - `folha-mestre.json` — a folha do bloco (modelo em `projetos/exemplo-oracao`).
-3. `projeto.cmd` → gerar → leia `relatorio.txt` → preview → aprovar → render.
-   O MP4 sai em `projetos/<nome>/renders/<saida>.mp4`.
-
-`projetos/exemplo-oracao` já tem a folha e a transcrição do vídeo da oração; faltam `avatar.mp4` (o vídeo desse bloco) e as imagens `assets/servo.png`, `assets/viagem.png`, `assets/poco.png`.
+## 3. Um vídeo real
+O caminho de hoje é o `produzir` (seção 8): o roteiro e os vídeos das cenas na `base/`, e o programa monta as folhas sozinho.
+(O jeito antigo, com folha montada à mão a partir do Blueprint e o modelo `projetos/exemplo-oracao`, foi removido em 17/12/2026.)
 
 ## 4. Render no GitHub (opcional, deixa o PC livre)
 Uma vez: `instalar-requisitos.cmd` (instala o GitHub CLI) → `gh auth login` → o repositório desta pasta no GitHub.
@@ -32,7 +24,11 @@ Depois: `projeto.cmd` → `6` (final) ou `7` (rascunho) numa saída **aprovada**
 3. baixa o MP4 para `projetos/<nome>/renders/`;
 4. apaga o release, a execução e o artifact.
 
-Num **short**, o pacote leva o avatar "leve": os mesmos tempos do original (o `index.html` aprovado não muda), mas preto e mudo antes do trecho e cortado logo depois. Um short de 18 s numa cena de 111 MB sobe ~17 MB. O GitHub não lista mais releases rascunho, então o comando passa o id do release ao workflow (`release_id`). Se o render falhar, o release é apagado e o log fica para diagnóstico
+Num **short**, o avatar vai "leve": os mesmos tempos do original (o `index.html` aprovado não muda), mas preto e mudo antes do trecho e cortado logo depois. Desde 17/12/2026 o PC só recorta um pedaço **sem recodificar** (cerca de 1 s, em vez de quase 1 min de processador por short) e o corte exato é feito na máquina do GitHub, antes do render (`corte-avatar.json` no pacote; mesma imagem quadro a quadro). Sobe um pouco mais (um short de 46 s numa cena de 131 MB: 46 MB em vez de 29 MB). Variável `CORTE_NO_PC=1` volta ao corte no PC.
+**PC acordado:** enquanto roda um comando longo (produzir, transcrever, revisão, finalizar, publicar, tiktok, arquivar, imagens, render),
+o PC não suspende nem hiberna sozinho; a tela pode apagar. Quando o comando termina, volta ao normal. Não impede fechar a tampa,
+o botão de desligar ou a bateria acabando (no notebook, deixe na tomada). `DD_SEM_ACORDADO=1` desliga isso.
+**Vários envios** (revisão e finalizar): no máximo **3 ao mesmo tempo**; os outros esperam na fila e entram quando um termina (variável `PARALELO=N` muda o número). O GitHub não lista mais releases rascunho, então o comando passa o id do release ao workflow (`release_id`). Se o render falhar, o release é apagado e o log fica para diagnóstico
    (apague a execução na aba Actions depois).
 Nada de `projetos/` vai para o repositório (`.gitignore`).
 
@@ -82,6 +78,12 @@ Cada paleta tem só acento, fundo e texto; painéis, cartões, véu, karaokê e 
 **Atalho: opção `0` (produzir)** faz os passos 2 a 6 de uma vez e retoma de onde parou (pula o que já foi feito):
 preparar → transcrever → rascunho das folhas → imagens (pergunta se gera; custa centavos) → b-roll → gerar → revisão (completo e shorts).
 Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0` de novo. Aprovar e finalizar continuam com você.
+
+**Vários vídeos de uma vez:** dentro de `base/`, crie uma subpasta por vídeo, com o nome que o projeto vai ter
+(ex.: `base/abraao-e-as-estrelas/` com o `roteiro.md` e os `cena1.mp4`…). Os arquivos soltos direto na `base/` continuam
+valendo como um projeto, ao lado das subpastas. Nas opções `22`, `12` e `0`, deixe o nome **em branco** para fazer todos,
+ou digite o nome de uma subpasta para fazer só ela. Um projeto com problema não para os outros (o resumo no fim diz quem ficou na base).
+A subpasta preparada sai da base. Atenção: com imagens por IA, o custo é de cada vídeo (a opção 0 gera as de todos).
 
 1. Coloque em `base/` o `script.txt` (formato do vídeo de Abrão: `### CENA N:` + `**Fala do Avatar:**`; imagens com `**NN — Título**`,
    `**Onde inserir:** Em `trecho falado``, o prompt em bloco ``` e `Negative:` opcional) e os vídeos `cena1.mp4`… (ou "Cena 1.mp4").

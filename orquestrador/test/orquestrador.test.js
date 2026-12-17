@@ -714,7 +714,7 @@ test('paletas: cores derivadas, aplicar no perfil, tom do cenário e escolha que
 });
 
 test('pacote leve: short leva o avatar com os mesmos tempos (preto antes, corta depois); completo vai inteiro', async () => {
-  const { trechoDoAvatar, montarPacote } = await import('../cli.js');
+  const { trechoDoAvatar, montarPacote, aplicarCorte, ARQ_CORTE } = await import('../cli.js');
   assert.deepEqual(trechoDoAvatar('<video id="avatar" src="assets/avatar.mp4" data-start="0" data-duration="18.2" data-media-start="92.64" playsinline>'),
     { src: 'assets/avatar.mp4', ini: 92.64, dur: 18.2 });
   assert.equal(trechoDoAvatar('<div></div>'), null);
@@ -728,9 +728,17 @@ test('pacote leve: short leva o avatar com os mesmos tempos (preto antes, corta 
   const html = (ini, dur) => `<video id="avatar" src="assets/avatar.mp4" data-start="0" data-duration="${dur}" data-media-start="${ini}">`;
   fs.writeFileSync(path.join(saida, 'index.html'), html(20, 4));
   const dur = (f) => parseFloat(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout);
-  let m = montarPacote(saida, path.join(tmp, 'envio'), () => {});
+  let m = montarPacote(saida, path.join(tmp, 'envio'), () => {}, { corteNoGithub: false });
   assert.ok(fs.existsSync(path.join(m, 'index.html')) && fs.existsSync(path.join(m, 'assets', 'sons', 'pop.wav')));
   assert.ok(Math.abs(dur(path.join(m, 'assets', 'avatar.mp4')) - 24.5) < 0.15);   // 20 + 4 + margem de 0,5 s
+  // corte no GitHub: o PC só deixa um pedaço sem recodificar + as instruções; o "render" de lá faz o corte exato, com os mesmos tempos
+  m = montarPacote(saida, path.join(tmp, 'envio'), () => {});
+  assert.ok(fs.existsSync(path.join(m, ARQ_CORTE)) && !fs.existsSync(path.join(m, 'assets', 'avatar.mp4')));
+  assert.ok(dur(path.join(m, 'assets', 'avatar.mp4.bruto.mp4')) < 20);                    // do quadro-chave antes (10 s) até o fim, não os 30 s
+  assert.equal(aplicarCorte(m, () => {}), true);
+  assert.ok(Math.abs(dur(path.join(m, 'assets', 'avatar.mp4')) - 24.5) < 0.15);
+  assert.ok(!fs.existsSync(path.join(m, ARQ_CORTE)) && !fs.existsSync(path.join(m, 'assets', 'avatar.mp4.bruto.mp4')));
+  assert.equal(aplicarCorte(m, () => {}), false);                                    // sem instruções: nada a fazer
   fs.writeFileSync(path.join(saida, 'index.html'), html(0, 30));
   m = montarPacote(saida, path.join(tmp, 'envio'), () => {});
   assert.equal(fs.statSync(path.join(m, 'assets', 'avatar.mp4')).size, fs.statSync(path.join(saida, 'assets', 'avatar.mp4')).size);
@@ -1292,4 +1300,40 @@ test('revisão automática: ícone da Bíblia sem texto ou que sai antes do fim 
   const folha = { eventos: [{ id: 'r1', tipo: 'referencia', de: 'a', ate: 'b' }, { id: 'c2', tipo: 'citacao', de: 'x', ate: 'y."' }, { id: 'n1', tipo: 'numero', valor: 1000 }] };
   assert.equal(aplicarCorrecoes(folha, r.correcoes), 2);
   assert.equal(folha.eventos[0].ate, 'y."'); assert.equal(folha.eventos[2].valor, 2000);
+});
+
+test('pasta base com vários projetos: uma subpasta por projeto, o nome da subpasta vira o nome do projeto', async () => {
+  const { projetosDaBase, escolherDaBase, prepararBase, verificar } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'base-varios-')), base = path.join(raiz, 'base'), proj = path.join(raiz, 'projetos');
+  const sub = (n) => { const d = path.join(base, n); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'roteiro.md'), SCRIPT_TESTE); fs.writeFileSync(path.join(d, 'cena1.mp4'), n); return d; };
+  try {
+    sub('Abrão e as estrelas'); sub('Jacó em Betel'); fs.mkdirSync(path.join(base, 'vazia'));
+    assert.deepEqual(projetosDaBase(base).map(p => p.nome), ['Abrão e as estrelas', 'Jacó em Betel']);   // pasta sem roteiro fica de fora
+    assert.deepEqual(escolherDaBase(base, 'jaco-em-betel').map(p => p.nome), ['Jacó em Betel']);
+    assert.deepEqual(escolherDaBase(base, 'outro'), []);                                                  // sem projeto solto, nome desconhecido = nada
+    const logs = [], v = verificar(base, { log: (m) => logs.push(m) });
+    assert.equal(v.projetos.length, 2); assert.match(logs.join('\n'), /##### Jacó em Betel #####/);
+    // um já existe em projetos: ele falha e fica na base, o outro segue
+    fs.mkdirSync(path.join(proj, 'jaco-em-betel'), { recursive: true }); fs.writeFileSync(path.join(proj, 'jaco-em-betel', 'x'), '');
+    const r = prepararBase(base, null, { log: () => {}, raiz: proj, historico: path.join(raiz, 'pal.json'), verificarAntes: false });
+    assert.deepEqual(r.feitos.map(f => f.nome), ['abrao-e-as-estrelas']);
+    assert.equal(r.falhas.length, 1); assert.match(r.falhas[0].erro, /já existe/);
+    assert.equal(fs.readFileSync(path.join(proj, 'abrao-e-as-estrelas', 'cena1', 'avatar.mp4'), 'utf8'), 'Abrão e as estrelas');
+    assert.equal(fs.existsSync(path.join(base, 'Abrão e as estrelas')), false);                          // subpasta vazia some
+    assert.ok(fs.existsSync(path.join(base, 'Jacó em Betel', 'roteiro.md')));                             // a que falhou fica intacta
+    // arquivos soltos na base continuam valendo, ao lado das subpastas
+    fs.writeFileSync(path.join(base, 'script.txt'), SCRIPT_TESTE);
+    assert.deepEqual(escolherDaBase(base, 'Meu Solto').map(p => [p.nome, p.dir === base]), [['Meu Solto', true]]);
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('PC acordado: só nos comandos longos, no Windows, uma vez só (os envios em paralelo não pedem de novo)', async () => {
+  const { manterAcordado, scriptAcordado, COMANDOS_LONGOS } = await import('../lib/acordado.js');
+  assert.ok(COMANDOS_LONGOS.has('produzir') && COMANDOS_LONGOS.has('finalizar') && !COMANDOS_LONGOS.has('verificar'));
+  assert.match(scriptAcordado(1234), /SetThreadExecutionState\(\[uint32\]2147483649\)/);        // ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+  assert.match(scriptAcordado(1234), /Get-Process -Id 1234/);                                    // sai sozinho quando o comando termina
+  const env = {};
+  manterAcordado({ plataforma: 'linux', env })();                                                // fora do Windows: nada
+  assert.equal(env.DD_ACORDADO, undefined);
+  manterAcordado({ plataforma: 'win32', env: { DD_ACORDADO: '1' } })();                         // filho de quem já segura: nada
 });

@@ -5,7 +5,7 @@ echo Projetos disponiveis:
 dir /b /ad projetos
 echo.
 echo (video em cenas: digite pasta\cena, ex.: arca-de-noe\cena1)
-echo (opcao 12 ou 0 com video novo na pasta base: digite o nome que o projeto vai ter)
+echo (opcao 12 ou 0: nome em branco = todos os projetos da pasta base; nome de uma subpasta da base = so ela)
 set /p PROJ=Nome do projeto (pasta em projetos): 
 echo.
 echo  1 = gerar (valida a folha, resolve ancoras, gera as composicoes)
@@ -20,8 +20,8 @@ echo  9 = importar as imagens do insercao.json para a folha (b-roll)
 echo 10 = gerar por IA (fal.ai) as imagens do insercao.json que faltam
 echo 11 = arquivar o video concluido no acervo privado do GitHub e tirar do PC (digite so a pasta do video)
 echo  --- fluxo pela pasta base (digite so a pasta do video) ---
-echo 22 = verificar o roteiro da pasta base (antes de gravar: acha o que daria erro na edicao)
-echo 12 = preparar: script.txt e cenaN.mp4 da pasta base viram o projeto
+echo 22 = verificar os roteiros da pasta base (antes de gravar: acha o que daria erro na edicao)
+echo 12 = preparar: roteiro e cenaN.mp4 da pasta base (ou de cada subpasta dela) viram projeto
 echo 13 = transcrever as cenas (Whisper do fal.ai + correcao pelo script)
 echo 14 = revisao: rascunhos no GitHub, juntados num video para voce assistir
 echo 15 = aprovar tudo (depois de assistir a revisao)

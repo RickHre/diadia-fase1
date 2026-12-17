@@ -3,11 +3,15 @@
 Canal de estudos bíblicos com avatar: 1 vídeo de ~10 min (4 cenas) + 4–7 shorts por dia. Este repositório monta tudo
 a partir do script e dos vídeos do avatar. Fale com o usuário em português, de forma simples (não é programador).
 Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e decisões).
+**Equipe:** leia `EQUIPE.md` primeiro: cada conversa é uma frente (Engenheiro, Produção do vídeo, Roteiristas, Analista do canal,
+Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/registro-de-correcoes.md`; o relatório semanal para `canal/relatorio-do-canal.md`.
 
 ## O dia a dia (o normal é só isto)
 1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito em duas etapas: `PROMPT-CRIADOR.md` = história e fala; `PROMPT-TECNICO.md` = imagens, destaques, shorts, publicação, capa, sem mexer na fala; índice em `PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
    e, se já tiver, a capa (`capa.png/.jpg`: o `preparar` converte para `capa.jpg` 1280×720 ≤ 2 MB).
    Ou um vídeo só, de qualquer nome: o `transcrever` divide nas cenas sozinho (corta nas pausas entre as cenas).
+   Vários vídeos de uma vez: uma subpasta por vídeo em `base/` (o nome dela vira o nome do projeto); `verificar`, `preparar` e `produzir`
+   sem nome fazem todos, com o nome de uma subpasta só ela (`projetosDaBase`/`escolherDaBase`/`prepararBase` no cli.js).
    Antes de gravar: `verificar` (opção 22) confere o roteiro da base só pelo texto (`lib/verificador.js`: fala estimada + o mesmo rascunho).
    O `preparar` também confere: com erro, para sem mover nada (`--sem-verificar` pula); avisos em `<video>/verificacao-roteiro.txt`.
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
@@ -65,4 +69,7 @@ Trilha: a do roteiro (`**Trilha:** leberch|andriig|cinematic|neutral`, gravada n
 ## Quando algo der errado
 - Erro de âncora: o `relatorio.txt` mostra "mais parecido: ..."; copie o trecho certo de `fala.txt`.
 - Render remoto falhou: veja `projetos/<video>/.logs/*.log`; `render-remoto` precisa do `gh` logado.
+  Comandos longos seguram o PC acordado (`lib/acordado.js`, SetThreadExecutionState por um PowerShell auxiliar).
+  Envios: 3 por vez (`PARALELO`); o corte do avatar dos shorts é feito no GitHub (`aplicarCorte` no `render`; `CORTE_NO_PC=1` volta ao PC).
+  O workflow usa o código do GitHub: mudança em `montarPacote`/`aplicarCorte` só vale depois do push.
 - Mudança no código do orquestrador (bug, recurso novo): explique ao usuário e sugira fazer numa sessão com o modelo mais forte.

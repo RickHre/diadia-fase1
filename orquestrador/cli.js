@@ -9,11 +9,11 @@
 //   node orquestrador/cli.js render-remoto <pasta-do-projeto> <saida> [--rascunho]   (GitHub Actions; precisa do gh com login)
 //   node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]           (cena1 + cena2 + ... num MP4 só)
 //   node orquestrador/cli.js broll <pasta-da-cena>                                    (insercao.json -> eventos broll na folha)
-//   node orquestrador/cli.js verificar [<pasta-base>|<roteiro>]                    (confere o roteiro só pelo texto, antes de gravar)
-//   node orquestrador/cli.js preparar [<pasta-base>] [nome] [--sem-verificar]      (base/script.txt + cenaN.mp4 -> projetos/<nome>)
+//   node orquestrador/cli.js verificar [<pasta-base>|<roteiro>]                    (confere o roteiro só pelo texto; na base, todos os projetos)
+//   node orquestrador/cli.js preparar [<pasta-base>] [nome] [--sem-verificar]      (base/script.txt + cenaN.mp4 -> projetos/<nome>; base/<nome>/ = um projeto por subpasta; sem nome, todos)
 //   node orquestrador/cli.js transcrever <video|cena> [--refazer|--corrigir] [--alinhar-pc|--whisper]  (padrão: alinhamento do roteiro no GitHub; reserva: PC, depois Whisper)
 //   node orquestrador/cli.js rascunho <video|cena> [--refazer]                     (eventos e shorts da folha pela fala + sugestões do roteiro)
-//   node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]        (tudo: preparar ... revisão; retoma de onde parou)
+//   node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]        (tudo: preparar ... revisão; retoma de onde parou; sem nome, todos os projetos da base)
 //   node orquestrador/cli.js revisao <video> [--shorts]                            (rascunhos no GitHub, sem aprovação, juntados)
 //   node orquestrador/cli.js aprovar-tudo <video> [--shorts]                       (VOCÊ aprova tudo depois de revisar)
 //   node orquestrador/cli.js finalizar <video> [--shorts]                          (render final das aprovadas + juntar + apaga rascunhos)
@@ -37,6 +37,7 @@ import { lerRoteiro } from './lib/roteiro.js';
 import { verificarRoteiro, textoDaVerificacao } from './lib/verificador.js';
 import { rostosDasImagens } from './lib/rostos.js';
 import { conferirSaida, aplicarCorrecoes } from './lib/conferencia.js';
+import { manterAcordado, COMANDOS_LONGOS } from './lib/acordado.js';
 import { alinharCena, alinharNoGithub, conferirAlinhamento, modoDeTranscricao, pythonDoAlinhador } from './lib/alinhamento.js';
 import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript, lerChaveGroq, transcreverComIntegridade, GROQ_MODELO } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
@@ -421,7 +422,43 @@ function midiaDoVideo(arq) {
   const [n, d] = String(v.r_frame_rate ?? '25/1').split('/').map(Number);
   return { w: v.width, h: v.height, fps: Math.round((n / (d || 1)) * 1000) / 1000 || 25, ar: Number(a.sample_rate) || 48000, ch: a.channels || 2 };
 }
-export function montarPacote(dir, pasta, log = console.log) {
+// Avatar do short: preto e mudo até "negro" + o trecho [inicio, inicio+ate) do arquivo de entrada, numa passada só.
+function recodificarTrecho(entrada, destino, { inicio, negro, ate, m, threads = 2 }) {
+  const entradas = negro > 0 ? ['-f', 'lavfi', '-i', `color=c=black:s=${m.w}x${m.h}:r=${m.fps}:d=${negro.toFixed(4)}`,
+    '-f', 'lavfi', '-i', `anullsrc=r=${m.ar}:cl=${m.ch > 1 ? 'stereo' : 'mono'}:d=${negro.toFixed(4)}`] : [];
+  const grafo = negro > 0 ? ['-filter_complex', `[2:v]setsar=1,format=yuv420p[tv];[0:v]setsar=1,format=yuv420p[pv];[pv][1:a][tv][2:a]concat=n=2:v=1:a=1[v][a]`, '-map', '[v]', '-map', '[a]'] : [];
+  return spawnSync('ffmpeg', ['-v', 'error', '-y', ...entradas, '-ss', inicio.toFixed(4), '-t', ate.toFixed(4), '-i', entrada, ...grafo,
+    '-r', String(m.fps), '-threads', String(threads), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', destino], { encoding: 'utf8' });
+}
+// Corte sem recodificar (quase sem esforço do PC): do quadro-chave antes de "inicio" até inicio+ate. Devolve o deslocamento
+// entre o começo do pedaço e "inicio" (o GitHub faz o corte exato a partir dele) ou null se não deu.
+function cortarSemRecodificar(orig, bruto, inicio, ate) {
+  const p = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-skip_frame', 'nokey', '-show_entries', 'frame=pts_time', '-of', 'csv=p=0',
+    '-read_intervals', `${Math.max(0, inicio - 30).toFixed(3)}%${(inicio + 0.001).toFixed(3)}`, orig], { encoding: 'utf8' });
+  const chaves = String(p.stdout ?? '').split(/\s+/).map(Number).filter(x => Number.isFinite(x) && x <= inicio + 1e-6);
+  if (p.status !== 0 || !chaves.length) return null;
+  const kf = Math.max(...chaves);
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-ss', kf.toFixed(4), '-i', orig, '-t', (inicio - kf + ate + 0.5).toFixed(4), '-map', '0:v:0', '-map', '0:a:0?',
+    '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', bruto], { encoding: 'utf8' });
+  if (r.status !== 0 || !fs.existsSync(bruto) || !fs.statSync(bruto).size) return null;
+  // no pedaço, o áudio pode começar antes do quadro-chave: os tempos são puxados para o áudio em 0 e o vídeo fica um pouco depois
+  const v0 = Number(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=start_time', '-of', 'csv=p=0', bruto], { encoding: 'utf8' }).stdout);
+  return inicio - kf + (Number.isFinite(v0) ? v0 : 0);
+}
+export const ARQ_CORTE = 'corte-avatar.json';
+// No GitHub (antes do render): faz o corte exato que o PC deixou pendente no pacote. Sem o arquivo de corte, não faz nada.
+export function aplicarCorte(dir, log = console.log) {
+  const arq = path.join(dir, ARQ_CORTE);
+  if (!fs.existsSync(arq)) return false;
+  const c = JSON.parse(fs.readFileSync(arq, 'utf8')), bruto = path.join(dir, c.bruto), destino = path.join(dir, c.destino);
+  const t0 = Date.now(), r = recodificarTrecho(bruto, destino, { inicio: c.desloc, negro: c.negro, ate: c.ate, m: c.midia, threads: 0 });
+  if (r.status !== 0) throw new Error(`O corte do avatar falhou: ${(r.stderr || '').trim().slice(0, 300)}`);
+  fs.rmSync(bruto, { force: true }); fs.rmSync(arq, { force: true });
+  log(`Avatar cortado aqui: ${c.destino} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  return true;
+}
+// corteNoGithub: o PC só recorta sem recodificar (rápido) e o GitHub faz o corte exato; false = tudo no PC (como antes).
+export function montarPacote(dir, pasta, log = console.log, { corteNoGithub = process.env.CORTE_NO_PC !== '1' } = {}) {
   const montagem = path.join(pasta, 'pacote');
   fs.rmSync(montagem, { recursive: true, force: true });
   const t = trechoDoAvatar(fs.readFileSync(path.join(dir, 'index.html'), 'utf8'));
@@ -434,11 +471,14 @@ export function montarPacote(dir, pasta, log = console.log) {
     // preto gerado (sem decodificar o começo) + o trecho a partir de um quadro exato, juntos numa passada só (áudio contínuo)
     const negro = Math.floor(Math.max(0, t.ini - margem) * m.fps) / m.fps, ate = Math.min(fim, total) - negro;
     fs.mkdirSync(path.dirname(destino), { recursive: true });
-    const entradas = negro > 0 ? ['-f', 'lavfi', '-i', `color=c=black:s=${m.w}x${m.h}:r=${m.fps}:d=${negro.toFixed(4)}`,
-      '-f', 'lavfi', '-i', `anullsrc=r=${m.ar}:cl=${m.ch > 1 ? 'stereo' : 'mono'}:d=${negro.toFixed(4)}`] : [];
-    const grafo = negro > 0 ? ['-filter_complex', `[2:v]setsar=1,format=yuv420p[tv];[0:v]setsar=1,format=yuv420p[pv];[pv][1:a][tv][2:a]concat=n=2:v=1:a=1[v][a]`, '-map', '[v]', '-map', '[a]'] : [];
-    const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...entradas, '-ss', negro.toFixed(4), '-t', ate.toFixed(4), '-i', orig, ...grafo,
-      '-r', String(m.fps), '-threads', '2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', destino], { encoding: 'utf8' });
+    const bruto = destino + '.bruto.mp4', desloc = corteNoGithub ? cortarSemRecodificar(orig, bruto, negro, ate) : null;
+    if (desloc != null) {
+      fs.writeFileSync(path.join(montagem, ARQ_CORTE), JSON.stringify({ destino: t.src, bruto: path.relative(montagem, bruto).split(path.sep).join('/'), desloc, negro, ate, midia: m }), 'utf8');
+      log(`  Avatar: pedaço sem recodificar (${(fs.statSync(orig).size / 1e6).toFixed(0)} MB → ${(fs.statSync(bruto).size / 1e6).toFixed(0)} MB); o corte exato é feito no GitHub`);
+      return montagem;
+    }
+    fs.rmSync(bruto, { force: true });
+    const r = recodificarTrecho(orig, destino, { inicio: negro, negro, ate, m });
     if (r.status !== 0) { log(`  ! não consegui encurtar o avatar (${(r.stderr || '').trim().slice(0, 200)}); vai inteiro.`); fs.rmSync(destino, { force: true }); ligarOuCopiar(orig, destino); }
     else log(`  Avatar leve no pacote: trecho ${t.ini.toFixed(1)}–${(t.ini + t.dur).toFixed(1)} s · ${(fs.statSync(orig).size / 1e6).toFixed(0)} MB → ${(fs.statSync(destino).size / 1e6).toFixed(0)} MB`);
   }
@@ -463,7 +503,7 @@ async function renderRemoto(projeto, saida, rascunho) {
   fs.mkdirSync(pasta, { recursive: true });
   const montagem = montarPacote(dir, pasta);
   // caminhos relativos: funciona com o tar do Windows e com o do Git (que confunde "C:" com host remoto)
-  const t = spawnSync('tar', ['-cf', path.relative(montagem, pacote).split(path.sep).join('/'), 'index.html', ...(fs.existsSync(path.join(montagem, 'aprovado.sha256')) ? ['aprovado.sha256'] : []), 'assets'], { cwd: montagem, encoding: 'utf8' });
+  const t = spawnSync('tar', ['-cf', path.relative(montagem, pacote).split(path.sep).join('/'), 'index.html', ...(fs.existsSync(path.join(montagem, 'aprovado.sha256')) ? ['aprovado.sha256'] : []), ...(fs.existsSync(path.join(montagem, ARQ_CORTE)) ? [ARQ_CORTE] : []), 'assets'], { cwd: montagem, encoding: 'utf8' });
   if (t.status !== 0) throw new Error(`Não consegui empacotar a saída: ${t.stderr || t.error?.message}`);
   console.log(`Pacote: ${(fs.statSync(pacote).size / 1e6).toFixed(1)} MB. Enviando como release rascunho ${tag}...`);
   let runId = null, baixou = false;
@@ -614,8 +654,41 @@ const lerEnv = () => fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileS
 // Os arquivos SAEM da base (movidos), para a base ficar vazia para o próximo vídeo.
 // verificar: confere o roteiro (só o texto) antes de gravar ou editar: lib/verificador.js. alvo = pasta (base) ou o arquivo.
 function acharScript(pb) { return listar(pb, /\.(txt|md)$/i).find(f => /script|roteiro/i.test(f)) ?? listar(pb, /\.(txt|md)$/i)[0]; }
+// A pasta base pode ter um projeto solto (o roteiro e os vídeos direto nela) e/ou uma subpasta por projeto
+// (base/<nome-do-projeto>/roteiro.md + cenaN.mp4): o nome da subpasta vira o nome do projeto.
+export function projetosDaBase(base) {
+  const pb = path.resolve(base), lista = [];
+  if (!fs.existsSync(pb)) return lista;
+  if (acharScript(pb)) lista.push({ dir: pb, nome: null });
+  for (const d of fs.readdirSync(pb, { withFileTypes: true }).filter(d => d.isDirectory() && !d.name.startsWith('.') && !d.name.startsWith('_')).map(d => d.name).sort((a, b) => a.localeCompare(b)))
+    if (acharScript(path.join(pb, d))) lista.push({ dir: path.join(pb, d), nome: d });
+  return lista;
+}
+// Quais projetos da base usar: com o nome de uma subpasta, só ela; com outro nome, o projeto solto (com esse nome);
+// sem nome, todos.
+export function escolherDaBase(base, nome) {
+  const todos = projetosDaBase(base);
+  if (!nome) return todos;
+  const sub = todos.find(p => p.nome && tagDoVideo(p.nome) === tagDoVideo(nome));
+  if (sub) return [sub];
+  const solto = todos.find(p => !p.nome);
+  return solto ? [{ ...solto, nome }] : [];
+}
+
 export function verificar(alvo, { log = console.log } = {}) {
   const p = path.resolve(alvo || path.join(AQUI, '..', 'base'));
+  // pasta com subpastas de projetos: confere cada roteiro
+  const varios = fs.existsSync(p) && fs.statSync(p).isDirectory() ? projetosDaBase(p) : [];
+  if (varios.length > 1 || varios[0]?.nome) {
+    const res = varios.map(x => {
+      const v = verificar(path.join(x.dir, acharScript(x.dir)), { log: () => {} });
+      log(`\n##### ${x.nome ?? '(arquivos soltos na base)'} #####\n${v.texto}`);
+      return { nome: x.nome ?? '(solto)', ...v };
+    });
+    const ruins = res.filter(r => !r.ok);
+    log(`\nResumo: ${res.length} roteiro(s) · ${ruins.length ? `com erro: ${ruins.map(r => r.nome).join(', ')}` : 'todos sem erro'}.`);
+    return { ok: !ruins.length, erros: res.flatMap(r => r.erros), avisos: res.flatMap(r => r.avisos), info: [], texto: res.map(r => r.texto).join('\n\n'), projetos: res };
+  }
   const arq = fs.existsSync(p) && fs.statSync(p).isDirectory() ? (acharScript(p) ? path.join(p, acharScript(p)) : null) : p;
   if (!arq || !fs.existsSync(arq)) throw new Error(`Não achei o roteiro em ${p}.`);
   const texto = fs.readFileSync(arq, 'utf8');
@@ -720,6 +793,25 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   const sobrou = fs.readdirSync(pb);
   log(`\nProjeto criado: projetos/${nome}${sobrou.length ? ` · ficou na base: ${sobrou.join(', ')}` : ' · a base ficou vazia'}`);
   return { nome, dest, roteiro: r };
+}
+
+// Prepara os projetos da base (um, vários ou o escolhido pelo nome). Um que falhe não impede os outros.
+// A subpasta que ficar vazia depois de preparada é apagada.
+export function prepararBase(base, nome, { log = console.log, ...opcoes } = {}) {
+  const lista = escolherDaBase(base, nome);
+  if (!lista.length) throw new Error(nome ? `Não achei "${nome}" na pasta base (nem uma subpasta com esse nome, nem um roteiro solto).` : `Não achei roteiro na pasta base ${path.resolve(base)}.`);
+  if (lista.length > 1) log(`Pasta base: ${lista.length} projetos (${lista.map(x => x.nome ?? '(arquivos soltos)').join(', ')}).`);
+  const feitos = [], falhas = [];
+  for (const x of lista) {
+    if (lista.length > 1) log(`\n##### ${x.nome ?? '(arquivos soltos)'} #####`);
+    try {
+      feitos.push(preparar(x.dir, x.nome, { log, ...opcoes }));
+      if (x.dir !== path.resolve(base) && !fs.readdirSync(x.dir).length) fs.rmdirSync(x.dir);
+    } catch (e) { falhas.push({ nome: x.nome ?? '(arquivos soltos)', erro: e.message }); log(`✗ ${x.nome ?? '(arquivos soltos)'}: ${e.message}`); }
+  }
+  if (lista.length > 1) log(`\nPreparados: ${feitos.map(f => f.nome).join(', ') || 'nenhum'}${falhas.length ? ` · com problema (ficaram na base): ${falhas.map(f => f.nome).join(', ')}` : ''}.`);
+  if (!feitos.length) throw new Error(falhas.length === 1 ? falhas[0].erro : 'Nenhum projeto foi preparado (veja acima).');
+  return { feitos, falhas };
 }
 
 // ---------------- Paletas ----------------
@@ -881,15 +973,34 @@ async function dividirVideoUnico(video, { chave, fetch, log }) {
 // produzir: o dia a dia num comando só, retomando de onde parou.
 //   base (script + cenaN.mp4) -> preparar -> transcrever -> rascunho das folhas -> imagens por IA (custa; --sem-imagens pula)
 //   -> b-roll -> gerar -> revisão no GitHub (completo e shorts; --sem-revisao pula). Para antes de aprovar: isso é com você.
-export async function produzir(nome, { imagens = true, revisar = true, log = console.log } = {}) {
-  const raiz = path.join(AQUI, '..', 'projetos'), base = path.join(AQUI, '..', 'base');
-  const temScript = listar(base, /\.(txt|md)$/i).length > 0;
-  let video = nome ? path.join(raiz, tagDoVideo(nome)) : null;
+export async function produzir(nome, { imagens = true, revisar = true, log = console.log, base = path.join(AQUI, '..', 'base'), raiz = path.join(AQUI, '..', 'projetos'), etapas } = {}) {
   const etapa = (t) => log(`\n=== ${t} ===`);
-  if (temScript && !(video && fs.existsSync(video))) { etapa('1/7 preparar'); video = preparar(base, nome, { log }).dest; }
-  else if (!video || !fs.existsSync(video)) throw new Error(nome ? `projetos/${tagDoVideo(nome)} não existe e a pasta base não tem script.` : 'A pasta base não tem script: indique o vídeo (produzir <nome>) para continuar um que já existe.');
-  else log(`Continuando projetos/${path.basename(video)}.`);
-  etapa('2/7 transcrever'); await transcrever(video, { log });
+  const existente = nome ? path.join(raiz, tagDoVideo(nome)) : null;
+  if (existente && fs.existsSync(existente)) { log(`Continuando projetos/${path.basename(existente)}.`); return produzirVideo(existente, { imagens, revisar, log, etapas }); }
+  const lista = escolherDaBase(base, nome);
+  if (!lista.length) throw new Error(nome ? `projetos/${tagDoVideo(nome)} não existe e a pasta base não tem esse roteiro.` : 'A pasta base não tem roteiro: indique o vídeo (produzir <nome>) para continuar um que já existe.');
+  etapa('1/7 preparar');
+  const { feitos, falhas } = prepararBase(base, nome, { log, raiz });
+  const res = [];
+  for (const f of feitos) {
+    if (feitos.length > 1) log(`\n################ ${f.nome} ################`);
+    try { res.push({ nome: f.nome, ...(await produzirVideo(f.dest, { imagens, revisar, log, etapas })) }); }
+    catch (e) { log(`✗ ${f.nome}: ${e.message}`); res.push({ nome: f.nome, ok: false, erro: e.message }); }
+  }
+  if (feitos.length > 1 || falhas.length) {
+    log('\n=== RESUMO DA PASTA BASE ===');
+    for (const r of res) log(`  ${r.ok ? '✓' : '✗'} ${r.nome}${r.ok ? '' : ` — ${r.erro ?? 'veja os relatórios acima'}`}`);
+    for (const f of falhas) log(`  ✗ ${f.nome} — não foi preparado: ${f.erro}`);
+  }
+  if (res.some(r => !r.ok) || falhas.length) process.exitCode = 1;
+  return res.length === 1 && !falhas.length ? res[0] : { ok: res.every(r => r.ok) && !falhas.length, videos: res, falhas };
+}
+
+// As etapas 2 a 7 do produzir para um vídeo já preparado. "etapas" (testes) troca as que vão para fora (transcrever, revisão).
+async function produzirVideo(video, { imagens = true, revisar = true, log = console.log, etapas = {} } = {}) {
+  const etapa = (t) => log(`\n=== ${t} ===`);
+  const { transcrever: fTranscrever = transcrever, revisao: fRevisao = revisao } = etapas;
+  etapa('2/7 transcrever'); await fTranscrever(video, { log });
   etapa('3/7 rascunho das folhas'); rascunho(video, { log });
   const cenas = cenasDe(video);
   etapa('4/7 imagens');
@@ -899,10 +1010,10 @@ export async function produzir(nome, { imagens = true, revisar = true, log = con
   etapa('6/7 gerar');
   const falhas = cenas.filter(c => !gerar(c, { log: () => {} }).ok);
   for (const c of cenas) log(`  ${falhas.includes(c) ? '✗' : '✓'} ${path.basename(c)}${falhas.includes(c) ? ` — veja ${path.join(path.basename(c), 'relatorio.txt')}` : ''}`);
-  if (falhas.length) { log('\nCorrija as folhas com erro (relatorio.txt de cada cena) e rode produzir de novo.'); process.exitCode = 1; return { ok: false, video }; }
+  if (falhas.length) { log('\nCorrija as folhas com erro (relatorio.txt de cada cena) e rode produzir de novo.'); process.exitCode = 1; return { ok: false, video, erro: 'folha com erro (relatorio.txt da cena)' }; }
   if (!revisar) { log('\n(--sem-revisao) Pronto para revisão: opção 14 do projeto.cmd.'); return { ok: true, video }; }
   // padrão do canal: primeiro só as 4 cenas; shorts, partes e render final só depois que as 4 forem aprovadas
-  etapa('7/7 revisão no GitHub (as 4 cenas)'); await revisao(video, false);
+  etapa('7/7 revisão no GitHub (as 4 cenas)'); await fRevisao(video, false);
   log(`\nAssista ${path.join(path.basename(video), 'renders', `${path.basename(video)}-revisao.mp4`)}.`);
   log('Ajustes: edite a folha-mestre.json da cena e rode produzir de novo.');
   log('As 4 cenas certas: aprovar-tudo (opção 15, N). Só então: revisão dos shorts e partes (opção 14, S), aprovar (15, S) e finalizar (16).');
@@ -989,9 +1100,16 @@ function gravarTranscricao(c, bruta, fala, fim, log, origem = 'Whisper') {
 }
 
 // Várias execuções do próprio cli em paralelo (renders no GitHub); cada uma com seu log em <video>/.logs.
-async function emParalelo(video, tarefas) {
+// No máximo PARALELO (padrão 3) envios ao mesmo tempo: o GitHub renderiza tudo, mas o PC não empacota e envia 10 de uma vez.
+async function emParalelo(video, tarefas, limite = Math.max(1, Number(process.env.PARALELO) || 3)) {
   const logs = path.join(path.resolve(video), '.logs'); fs.mkdirSync(logs, { recursive: true });
-  const rodar = (t, k) => new Promise(ok => setTimeout(() => {
+  if (tarefas.length > limite) console.log(`  (${tarefas.length} envios, ${limite} por vez)`);
+  const fila = tarefas.map((t, k) => [t, k]), feitos = [];
+  // cada "trabalhador" pega o próximo da fila quando o anterior termina; os primeiros saem escalonados (o GitHub acha a execução pelo nome)
+  const trabalhador = async (w) => { for (let item, k = w; (item = fila.shift()); k = 0) feitos[item[1]] = await rodar(item[0], k); };
+  await Promise.all(Array.from({ length: Math.min(limite, tarefas.length) }, (_, w) => trabalhador(w)));
+  return feitos;
+  function rodar(t, k) { return new Promise(ok => setTimeout(() => {
     const arq = path.join(logs, `${t.rotulo.replace(/[\\/]/g, '-')}.log`), out = fs.openSync(arq, 'w');
     console.log(`  → ${t.rotulo}`);
     const p = spawn(process.execPath, [fileURLToPath(import.meta.url), ...t.args], { stdio: ['ignore', out, out] });
@@ -999,8 +1117,7 @@ async function emParalelo(video, tarefas) {
     try { os.setPriority(p.pid, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* sem permissão: segue normal */ }
     p.on('exit', (code) => { fs.closeSync(out); const txt = fs.readFileSync(arq, 'utf8'); const erro = /ERRO:.*$/m.exec(txt)?.[0];
       console.log(`  ${code === 0 ? '✓' : '✗'} ${t.rotulo}${erro ? ` — ${erro}` : ''}`); ok({ ...t, ok: code === 0, log: arq }); });
-  }, k * 8000));                                                   // escalonado: o GitHub acha cada execução pelo nome
-  return Promise.all(tarefas.map(rodar));
+  }, k * 8000)); }
 }
 
 // Padrão do canal: shorts e partes só depois que as cenas (completo) estiverem todas aprovadas.
@@ -1153,11 +1270,22 @@ ${r.enviados.length} rascunho(s) enviado(s). Registro em ${path.join(base, 'tikt
   if (oque !== 'partes' && !fs.existsSync(path.join(base, tt.PASTA_MIDIAS))) console.log(`(Para mandar também um clipe, cartões ou um carrossel: ponha os arquivos em ${path.join(base, tt.PASTA_MIDIAS)}.)`);
 }
 
-async function main([cmd, projeto, saida, ...resto]) {
+// Comando longo: o PC não suspende nem hiberna até ele terminar (lib/acordado.js).
+async function main(args) {
+  const soltar = COMANDOS_LONGOS.has(args[0]) ? manterAcordado() : () => {};
+  try { return await comando(args); } finally { soltar(); }
+}
+
+async function comando([cmd, projeto, saida, ...resto]) {
   if (cmd === 'gerar' && projeto) { const r = gerar(projeto); process.exitCode = r.ok ? 0 : 1; return; }
   if (cmd === 'broll' && projeto) { importarBroll(projeto); return; }
   if (cmd === 'paleta' && projeto) { trocarPaleta(projeto, saida); return; }
-  if (cmd === 'preparar') { preparar(projeto || path.join(AQUI, '..', 'base'), saida, { verificarAntes: !resto.includes('--sem-verificar') }); return; }
+  if (cmd === 'preparar') {
+    const alvo = path.resolve(projeto || path.join(AQUI, '..', 'base')), opc = { verificarAntes: !resto.includes('--sem-verificar') };
+    // a pasta base (com subpastas de projetos ou não) vai pelo prepararBase; outra pasta qualquer, direto
+    if (path.resolve(alvo) === path.resolve(AQUI, '..', 'base') || (!acharScript(alvo) && projetosDaBase(alvo).length)) { prepararBase(alvo, saida, opc); return; }
+    preparar(alvo, saida, opc); return;
+  }
   if (cmd === 'verificar') { const v = verificar(projeto); process.exitCode = v.ok ? 0 : 1; return; }
   if (cmd === 'produzir') { const a = [projeto, saida, ...resto].filter(x => x != null); return produzir(a.find(x => !x.startsWith('--')), { imagens: !a.includes('--sem-imagens'), revisar: !a.includes('--sem-revisao') }); }
   if (cmd === 'rascunho' && projeto) { rascunho(projeto, { refazer: [saida, ...resto].includes('--refazer') }); return; }
@@ -1195,6 +1323,7 @@ async function main([cmd, projeto, saida, ...resto]) {
     const dir = exigirAprovada(projeto, saida, resto.includes('--rascunho'));
     const out = path.join(path.resolve(projeto), 'renders', `${saida}${resto.includes('--rascunho') ? '-rascunho' : ''}.mp4`);
     fs.mkdirSync(path.dirname(out), { recursive: true });
+    aplicarCorte(dir);                                             // pacote do render remoto: o corte do avatar que o PC deixou para cá
     const t0 = Date.now();
     await npx(['render', '--output', out, '--fps', '30', '--quality', resto.includes('--rascunho') ? 'draft' : 'looks'], dir);
     return console.log(`MP4: ${out} · render em ${((Date.now() - t0) / 1000).toFixed(0)} s`);
