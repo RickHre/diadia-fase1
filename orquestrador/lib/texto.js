@@ -5,8 +5,9 @@ export const norm = (s) => String(s ?? '').toLowerCase().normalize('NFD')
 
 export const tokens = (frase) => String(frase ?? '').split(/\s+/).map(norm).filter(Boolean);
 
-// Palavra como aparece na legenda: ".." e "..." do roteiro são pausas do avatar (HeyGen), não vão para a tela.
-export const naTela = (s) => String(s ?? '').replace(/\.{2,}/g, '');
+// Palavra como aparece na legenda: ".." e "..." do roteiro são pausas do avatar (HeyGen), não vão para a tela;
+// o ":" depois do versículo ("João 4:5:") também sai.
+export const naTela = (s) => String(s ?? '').replace(/\.{2,}/g, '').replace(/^(\d+:\d+(?:[-–]\d+)?):$/, '$1');
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export const seg = (t) => (Math.round(t * 1000) / 1000);

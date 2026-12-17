@@ -1360,4 +1360,8 @@ test('legenda: ".." e "..." (pausas do avatar) não aparecem na tela; o resto da
   assert.equal(naTela('fim.'), 'fim.');
   assert.equal(naTela('quem?'), 'quem?');
   assert.equal(naTela('e…'), 'e…');
+  assert.equal(naTela('4:5:'), '4:5');
+  assert.equal(naTela('35:1-3:'), '35:1-3');
+  assert.equal(naTela('4:5'), '4:5');
+  assert.equal(naTela('disse:'), 'disse:');
 });
