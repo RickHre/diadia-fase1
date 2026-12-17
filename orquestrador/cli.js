@@ -18,7 +18,6 @@
 //   node orquestrador/cli.js aprovar-tudo <video> [--shorts]                       (VOCÊ aprova tudo depois de revisar)
 //   node orquestrador/cli.js finalizar <video> [--shorts]                          (render final das aprovadas + juntar + apaga rascunhos)
 //   node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]                     (backup no repositório privado; --apagar tira do PC depois de conferir)
-//   node orquestrador/cli.js pasta-tiktok <pasta-do-video>                           (TikTok/<video>: partes, carrossel e legendas para postar pelo PC; o finalizar com shorts e o arquivar já fazem)
 //   node orquestrador/cli.js imagens <pasta-da-cena> [--sim] [--opcoes N] [--modelo zimage|schnell|dev|pro]   (gera por IA as imagens que faltam)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,7 +32,7 @@ import { compilarSaida, nomeAsset } from './lib/compilar.js';
 import { clipsDaTrilha } from './lib/layout.js';
 import { importarInsercoes } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
-import { listarParaAcervo, tagDoVideo } from './lib/acervo.js';
+import { listarParaAcervo, listarTiktok, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
 import { verificarRoteiro, textoDaVerificacao } from './lib/verificador.js';
 import { rostosDasImagens } from './lib/rostos.js';
@@ -593,13 +592,13 @@ async function arquivar(pasta, apagar) {
   const env = fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileSync(path.join(AQUI, '..', '.env'), 'utf8') : '';
   const repo = /^\s*ACERVO_REPO\s*=\s*(\S+)/m.exec(env)?.[1] ?? `${gh(['api', 'user', '-q', '.login'])}/diadia-acervo`;
   if (gh(['repo', 'view', repo, '--json', 'visibility', '-q', '.visibility']) !== 'PRIVATE') throw new Error(`O acervo ${repo} não é privado: nada foi enviado.`);
-  separarTiktok(base);   // antes de tudo: a pasta TikTok fica no PC mesmo com --apagar
   const { nome, envios, receita } = listarParaAcervo(base), tag = tagDoVideo(nome);
+  const tiktok = listarTiktok(base), tagTT = `tiktok-${tag}`;
   if (!envios.length && !receita.length) throw new Error(`Nada para arquivar em ${base}.`);
-  const grande = envios.find(e => fs.statSync(e.origem).size >= 2 * 1024 ** 3);
+  const grande = [...envios, ...tiktok].find(e => fs.statSync(e.origem).size >= 2 * 1024 ** 3);
   if (grande) throw new Error(`${grande.nome} passa de 2 GB (limite do GitHub por arquivo).`);
-  let existe = true; try { gh(['release', 'view', tag, '-R', repo, '--json', 'name']); } catch { existe = false; }
-  if (existe) throw new Error(`"${tag}" já está no acervo ${repo}. Apague o release lá ou renomeie a pasta.`);
+  const jaTem = (t) => { try { gh(['release', 'view', t, '-R', repo, '--json', 'name']); return true; } catch { return false; } };
+  for (const t of [tag, ...(tiktok.length ? [tagTT] : [])]) if (jaTem(t)) throw new Error(`"${t}" já está no acervo ${repo}. Apague o release lá ou renomeie a pasta.`);
 
   const stage = path.join(base, '.envio-acervo'), zip = path.join(stage, `receita-${tag}.zip`), rec = path.join(stage, '_receita', nome);
   fs.rmSync(stage, { recursive: true, force: true });
@@ -614,43 +613,32 @@ async function arquivar(pasta, apagar) {
     for (const f of subir) console.log(`  ${path.basename(f).padEnd(34)} ${mb(tam(f)).padStart(5)} MB`);
     console.log(`  total ${mb(subir.reduce((t, f) => t + tam(f), 0))} MB. Enviando (pode levar alguns minutos)...`);
     const notas = [`Backup de ${nome} (${new Date().toLocaleString('pt-BR')}).`, '', 'Para restaurar:', '```', `gh release download ${tag} -R ${repo} -D projetos/${nome}`, '```',
-      `Depois descompacte receita-${tag}.zip e devolva cada avatar-cenaN.mp4 para cenaN/avatar.mp4.`].join('\n');
+      `Depois descompacte receita-${tag}.zip e devolva cada avatar-cenaN.mp4 para cenaN/avatar.mp4.`,
+      ...(tiktok.length ? [`As partes do TikTok (parte-N.mp4) estão no pacote "TikTok · ${nome}" (${tagTT}): devolva cada uma para cenaN/renders.`] : [])].join('\n');
     gh(['release', 'create', tag, ...subir, '-R', repo, '--title', nome, '--notes', notas], { saida: 'inherit' });
 
+    // pacote do TikTok: partes, mídias, carrossel e legendas, para baixar pelo site e postar pelo PC
+    const subirTT = tiktok.map(e => { const d = path.join(stage, 'tiktok', e.nome); ligarOuCopiar(e.origem, d); return d; });
+    if (subirTT.length) {
+      console.log(`Pacote "TikTok · ${nome}" (${tagTT}):`);
+      for (const f of subirTT) console.log(`  ${path.basename(f).padEnd(34)} ${mb(tam(f)).padStart(5)} MB`);
+      const notasTT = [`Para postar no TikTok pelo PC: baixe os arquivos daqui. Os textos (título, descrição, hashtags) estão no tiktok-legendas.txt, na ordem de postar.`,
+        `O carrossel são as imagens carrossel-*.`, '', `Backup do vídeo: pacote "${nome}" (${tag}).`].join('\n');
+      gh(['release', 'create', tagTT, ...subirTT, '-R', repo, '--title', `TikTok · ${nome}`, '--notes', notasTT], { saida: 'inherit' });
+    }
+
     // confere: cada arquivo no GitHub com o mesmo tamanho
-    const la = Object.fromEntries(JSON.parse(gh(['release', 'view', tag, '-R', repo, '--json', 'assets'])).assets.map(a => [a.name, a.size]));
-    const erradas = subir.filter(f => Number(la[path.basename(f)]) !== tam(f));
-    if (erradas.length) throw new Error(`Conferência falhou (${erradas.map(f => path.basename(f)).join(', ')}): nada foi apagado do PC.`);
-    console.log(`Conferido: ${subir.length} arquivos no acervo, tamanhos iguais aos do PC.`);
+    for (const [t, lista] of [[tag, subir], [tagTT, subirTT]]) {
+      if (!lista.length) continue;
+      const la = Object.fromEntries(JSON.parse(gh(['release', 'view', t, '-R', repo, '--json', 'assets'])).assets.map(a => [a.name, a.size]));
+      const erradas = lista.filter(f => Number(la[path.basename(f)]) !== tam(f));
+      if (erradas.length) throw new Error(`Conferência falhou (${erradas.map(f => path.basename(f)).join(', ')}): nada foi apagado do PC.`);
+    }
+    console.log(`Conferido: ${subir.length + subirTT.length} arquivos no acervo, tamanhos iguais aos do PC.`);
   } finally { fs.rmSync(stage, { recursive: true, force: true }); }
   if (!apagar) return console.log('A pasta continua no PC (use --apagar para tirar depois da conferência).');
   fs.rmSync(base, { recursive: true, force: true });
   console.log(`Pasta ${base} apagada do PC. Para trazer de volta: gh release download ${tag} -R ${repo} -D projetos/${nome}`);
-}
-
-// Pasta TikTok (fase1/TikTok/<video>): tudo para postar à mão pelo PC, num lugar só e fora do projeto
-// (continua lá depois do arquivar --apagar). Partes, mídias da pasta tiktok (sem os modelos "_"), carrossel e o tiktok-legendas.txt.
-// Link físico: não ocupa espaço a mais enquanto o projeto existe. Rodar de novo atualiza (o arquivar sempre atualiza).
-export const PASTA_TIKTOK = path.join(AQUI, '..', 'TikTok');
-export function separarTiktok(pasta, { destinoBase = PASTA_TIKTOK, log = console.log } = {}) {
-  const base = path.resolve(pasta), nome = path.basename(base), destino = path.join(destinoBase, nome), feitos = [];
-  const pega = (origem, rel) => { ligarOuCopiar(origem, path.join(destino, rel)); feitos.push(rel); };
-  for (const c of cenasDe(base)) {
-    const r = path.join(c, 'renders');
-    for (const f of (fs.existsSync(r) ? fs.readdirSync(r) : []).filter(f => /^parte-\d+\.mp4$/i.test(f)).sort()) pega(path.join(r, f), f);
-  }
-  const andar = (dir, rel) => {
-    for (const d of (fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }) : [])) {
-      if (d.name.startsWith('_') || d.name.startsWith('.')) continue;
-      const o = path.join(dir, d.name), r = rel ? path.join(rel, d.name) : d.name;
-      if (d.isDirectory()) andar(o, r); else pega(o, r);
-    }
-  };
-  andar(path.join(base, 'tiktok'), '');
-  const leg = path.join(base, 'tiktok-legendas.txt');
-  if (fs.existsSync(leg)) pega(leg, 'tiktok-legendas.txt');
-  if (feitos.length) log(`TikTok: ${feitos.length} arquivo(s) em ${destino} (partes, mídias e legendas para postar pelo PC).`);
-  return { destino, arquivos: feitos };
 }
 
 // Junta os renders das cenas (cena1, cena2, ...) de um vídeo num MP4 só, na ordem, sem recodificar.
@@ -1222,7 +1210,6 @@ export async function finalizar(video, shorts = false) {
   const base = path.resolve(video), rot = path.join(base, 'roteiro.md');
   const leg = tt.gravarLegendas(base, { config: tt.lerConfigTiktok(lerEnv()), textoRoteiro: fs.existsSync(rot) ? fs.readFileSync(rot, 'utf8') : '' });
   if (leg && shorts) console.log(`Legendas do TikTok prontas para copiar: ${leg}`);
-  if (shorts) separarTiktok(base);
 }
 
 // ---------------- YouTube ----------------
@@ -1342,7 +1329,6 @@ async function comando([cmd, projeto, saida, ...resto]) {
   if (cmd === 'youtube-login') return youtubeLogin(projeto);
   if (cmd === 'tiktok' && projeto) return tiktok(projeto, [saida, ...resto].filter(x => x != null));
   if (cmd === 'tiktok-login') return tiktokLogin();
-  if (cmd === 'pasta-tiktok' && projeto) return void separarTiktok(projeto);
   if (cmd === 'arquivar' && projeto) return arquivar(projeto, [saida, ...resto].includes('--apagar'));
   if (cmd === 'imagens' && projeto) {
     const a = [saida, ...resto].filter(x => x != null), val = (f) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };

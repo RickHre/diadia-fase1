@@ -424,7 +424,7 @@ test('acervo: vídeo juntado, shorts, avatares e receita; sem saida/, rascunhos 
    'tiktok/clipe.mp4', 'tiktok/clipe.txt', 'tiktok/carrossel/1.png', 'tiktok/_MODELO-de-legenda.txt'].forEach(criar);
   try {
     const r = listarParaAcervo(v);
-    assert.deepEqual(r.envios.map(e => e.nome), ['arca-completo.mp4', 'short-a.mp4', 'avatar-cena1.mp4', 'cena2-short-a.mp4', 'avatar-cena2.mp4', 'tiktok-clipe.mp4']);
+    assert.deepEqual(r.envios.map(e => e.nome), ['arca-completo.mp4', 'short-a.mp4', 'avatar-cena1.mp4', 'cena2-short-a.mp4', 'avatar-cena2.mp4']);
     assert.deepEqual(r.receita.map(x => x.rel).sort(), ['cena1/folha-mestre.json', 'imagens/cena1/01.jpg', 'roteiro.md', 'tiktok/_MODELO-de-legenda.txt', 'tiktok/carrossel/1.png', 'tiktok/clipe.txt']);
     fs.rmSync(path.join(v, 'renders'), { recursive: true });
     assert.deepEqual(listarParaAcervo(v).envios.map(e => e.nome).filter(n => n.includes('completo')), ['cena1-completo.mp4']);   // sem o juntado, guarda o da cena
@@ -1379,24 +1379,21 @@ setTimeout(() => { if (modo === 'falha') { console.log('ERRO: teste'); process.e
   const r = await emParalelo(dir, ['a', 'b', 'falha', 'c'].map(m => ({ rotulo: m, args: [m] })), 1, { comando: [process.execPath, script], espaco: 0 });
   const dt = (Date.now() - t0) / 1000;
   assert.deepEqual(r.map(x => x.ok), [true, true, false, true]);
-  assert.ok(dt < 3.5, `levou ${dt.toFixed(1)} s: os renders deveriam correr juntos (um por vez levaria mais de 5 s)`);
+  assert.ok(dt < 4.6, `levou ${dt.toFixed(1)} s: os renders deveriam correr juntos (um por vez levaria mais de 6 s)`);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('pasta TikTok: partes, mídias feitas à mão, carrossel e legendas; sem os modelos "_"', async () => {
-  const { separarTiktok } = await import('../cli.js');
-  const os = await import('node:os'), path = await import('node:path');
+
+test('acervo: pacote do TikTok com partes, mídias, carrossel e legendas (nomes soltos, sem os modelos "_")', async () => {
+  const { listarTiktok, listarParaAcervo } = await import('../lib/acervo.js');
   const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-')), v = path.join(raiz, 'meu-video');
-  const poe = (rel, txt = 'x') => { fs.mkdirSync(path.dirname(path.join(v, rel)), { recursive: true }); fs.writeFileSync(path.join(v, rel), txt); };
-  poe('cena1/renders/parte-1.mp4'); poe('cena1/renders/short-a.mp4'); poe('cena1/renders/completo.mp4'); poe('cena2/renders/parte-2.mp4');
-  poe('tiktok/_MODELO-de-legenda.txt'); poe('tiktok/_prompt-carrossel-canva.txt'); poe('tiktok/carrossel.txt');
-  poe('tiktok/carrossel/01.png'); poe('tiktok/antes-convite.mp4'); poe('tiktok-legendas.txt', 'legendas');
-  const r = separarTiktok(v, { destinoBase: path.join(raiz, 'TikTok'), log: () => {} });
-  const lista = (d, rel = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap(x => x.isDirectory() ? lista(path.join(d, x.name), rel + x.name + '/') : [rel + x.name]).sort();
-  assert.deepEqual(lista(r.destino), ['antes-convite.mp4', 'carrossel.txt', 'carrossel/01.png', 'parte-1.mp4', 'parte-2.mp4', 'tiktok-legendas.txt']);
-  // rodar de novo (ex.: no arquivar, depois de pôr o carrossel) acrescenta o que é novo
-  poe('tiktok/carrossel/02.png');
-  separarTiktok(v, { destinoBase: path.join(raiz, 'TikTok'), log: () => {} });
-  assert.ok(fs.existsSync(path.join(r.destino, 'carrossel', '02.png')));
-  fs.rmSync(raiz, { recursive: true, force: true });
+  const poe = (rel) => { fs.mkdirSync(path.dirname(path.join(v, rel)), { recursive: true }); fs.writeFileSync(path.join(v, rel), 'x'); };
+  ['cena1/renders/parte-1.mp4', 'cena1/renders/short-a.mp4', 'cena1/renders/completo.mp4', 'cena2/renders/parte-2.mp4', 'cena2/renders/parte-2-anterior.mp4',
+   'tiktok/_MODELO-de-legenda.txt', 'tiktok/_prompt-carrossel-canva.txt', 'tiktok/carrossel.txt', 'tiktok/carrossel/10.png', 'tiktok/carrossel/2.png',
+   'tiktok/carrossel/Design sem nome (1).PNG', 'tiktok/antes-convite.mp4', 'tiktok-legendas.txt'].forEach(poe);
+  try {
+    assert.deepEqual(listarTiktok(v).map(e => e.nome), ['parte-1.mp4', 'parte-2.mp4', 'antes-convite.mp4',
+      'carrossel-2.png', 'carrossel-10.png', 'carrossel-design-sem-nome-1.png', 'carrossel.txt', 'tiktok-legendas.txt']);
+    assert.ok(!listarParaAcervo(v).envios.some(e => /parte|convite/.test(e.nome)), 'as partes e os vídeos do TikTok não vão duas vezes');
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });

@@ -54,13 +54,14 @@ Linha de comando: `node orquestrador/cli.js imagens <cena> [--sim] [--opcoes N] 
 
 ## 6. Acervo: tirar do PC o vídeo concluído
 
-Quando o vídeo estiver publicado: `projeto.cmd` → pasta do vídeo (ex.: `arca-de-noe`) → `11`. Vai para o repositório **privado** `diadia-acervo` (um release por vídeo):
-o vídeo final (ou o completo de cada cena, se não juntou), os shorts, as partes, os `avatar-cenaN.mp4`, os vídeos da pasta `tiktok` (`tiktok-<nome>.mp4`)
-e `receita-<video>.zip` (folhas, insercao, transcrições, imagens, roteiro e o resto da pasta `tiktok`: imagens, carrosséis e .txt).
+Quando o vídeo estiver publicado: `projeto.cmd` → pasta do vídeo (ex.: `arca-de-noe`) → `11`. Vai para o repositório **privado** `diadia-acervo`, em dois releases por vídeo:
+- **`<video>`** (backup): o vídeo final (ou o completo de cada cena, se não juntou), os shorts, os `avatar-cenaN.mp4`
+e `receita-<video>.zip` (folhas, insercao, transcrições, imagens, roteiro e a pasta `tiktok`);
+- **"TikTok · <video>"** (`tiktok-<video>`): as partes, os vídeos e imagens da pasta `tiktok` (carrossel como `carrossel-01.png`…) e o `tiktok-legendas.txt`, para baixar pelo site e postar pelo PC (seção 10).
 `saida/` e os completos de cada cena não vão (recriáveis). Só depois de conferir no GitHub cada arquivo, com o mesmo tamanho, a pasta é apagada do PC (com a pasta `tiktok` junto).
 O modelo do .txt das mídias não se perde: ele fica em `canal/tiktok-modelo-de-legenda.txt`, e todo vídeo novo (opção `12`/`0`) já nasce
 com a pasta `tiktok` só com `_MODELO-de-legenda.txt` (e, se o roteiro tiver a seção "Carrossel do TikTok", com o carrossel já encaminhado, veja a seção 10).
-Para trazer de volta: `gh release download <video> -R <usuário>/diadia-acervo -D projetos/<video>`. Linha de comando: `node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]`.
+Para trazer de volta: `gh release download <video> -R <usuário>/diadia-acervo -D projetos/<video>` (as partes estão no `tiktok-<video>`). Linha de comando: `node orquestrador/cli.js arquivar <pasta-do-video> [--apagar]`.
 
 ## 7. Paletas (cada vídeo com a sua)
 
@@ -204,7 +205,7 @@ Os shorts são do YouTube e não vão. Para mandar os shorts também, use `--com
    Toque em cada aviso e poste **na ordem** (ou salve como rascunho). Não dá para agendar por esse caminho.
 3. Os textos (título, descrição e hashtags de cada post), na ordem de postar, ficam em `projetos/<video>/tiktok-legendas.txt`. O `finalizar` já grava esse arquivo (partes + texto do carrossel, mesmo sem as imagens), para quem posta à mão pelo PC; a opção 20 só o atualiza.
    A API não deixa o programa preencher a legenda.
-4. **Pasta TikTok** (`fase1/TikTok/<video>/`): tudo para postar pelo PC num lugar só: as partes, as mídias que você pôs em `<video>/tiktok` (carrossel incluído) e o `tiktok-legendas.txt`. O `finalizar` com shorts (opção 16, S) cria e o `arquivar` atualiza (pegando o carrossel colocado depois); ela continua no PC mesmo depois do `arquivar --apagar`. Ponha o carrossel em `projetos/<video>/tiktok/carrossel` (assim ele vai também para o acervo). Para atualizar na hora: `node orquestrador/cli.js pasta-tiktok projetos/<video>`. Depois de postar, apague a pasta do vídeo ali.
+4. **TikTok no acervo:** o `arquivar` (opção 11) manda, além do backup, um pacote **"TikTok · <video>"** para o acervo privado: as partes, as mídias que você pôs em `<video>/tiktok` (o carrossel vira `carrossel-01.png`, `carrossel-02.png`…) e o `tiktok-legendas.txt`. Para postar pelo PC: abra o acervo no GitHub (Releases), entre no pacote do vídeo e baixe os arquivos. Ponha o carrossel em `projetos/<video>/tiktok/carrossel` **antes** de arquivar.
 
 **Mídias (clipe de divulgação, cartões, carrossel).** Ponha em `projetos/<video>/tiktok`:
 - um vídeo (`.mp4`, `.mov`, `.webm`) = 1 post de vídeo (ex.: `clipe-divulgacao.mp4`): vai como rascunho, igual às partes;
