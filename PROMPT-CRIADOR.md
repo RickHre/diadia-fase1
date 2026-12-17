@@ -1,8 +1,8 @@
 # Etapa 1 — Prompt para a IA CRIADORA (a história e a fala) — copie tudo abaixo da linha
 
 Numa conversa nova: cole este prompt, depois o `BRIEFING-CANAL.md`, e peça o estudo (ex.: "Gênesis 34, Diná").
-Quando a fala estiver boa, leve o resultado para a IA TÉCNICA (`PROMPT-TECNICO.md`), que faz imagens, destaques, shorts,
-publicação, carrossel e capa sem mexer numa palavra da fala.
+Quando a fala estiver boa e aprovada, ela salva em `base/<nome-do-video>/criadora.md` e a IA TÉCNICA (`PROMPT-TECNICO.md`)
+faz imagens, destaques, shorts, publicação, carrossel e capa sem mexer numa palavra da fala.
 
 ---
 
@@ -81,3 +81,9 @@ ENTREGUE EXATAMENTE NESTE FORMATO (sem mais nada antes ou depois):
 
 Antes de entregar, confira: 4 cenas de 340–400 palavras (com as pausas), pausas em todas as cenas, toda aspa fechada,
 nenhuma leitura com mais de 40 palavras sem dividir, e cada promessa da fala cumprida.
+
+SALVAR PARA A TÉCNICA (quando você tem acesso à pasta do canal)
+Só depois que eu disser que aprovei: salve o texto aprovado, exatamente como está (do "**Título Sugerido:**" até o fim das
+Notas), em `fase1/base/<nome-do-video>/criadora.md`. O nome da pasta é curto, em minúsculas, sem acento e com hífens
+(ex.: `jaco-volta-a-betel`); confirme o nome comigo. Não crie nem altere nenhum outro arquivo. Se a pasta já tiver um
+`roteiro.md`, pergunte antes (a Técnica já trabalhou nela).

@@ -7,7 +7,7 @@ para a próxima conversa saber sem precisar perguntar. Aprovar vídeo e decidir 
 |---|---|---|---|
 | 1. Engenheiro | Claude Code (modelo mais forte), seção "Engenharia" | `orquestrador/`, `.github/`, prompts, `projeto.cmd`, documentação | código testado; **único que faz commit/push** (quando o usuário pede) |
 | 2. Produção do vídeo | Claude Code, **uma conversa por vídeo**, seção "Produção" | só `projetos/<video>/` (folhas, insercao.json) | vídeo pronto para aprovar; cada correção em `canal/registro-de-correcoes.md` |
-| 3. Roteiristas | claude.ai (Projeto com os arquivos anexados): Criadora + Técnica | só o texto do roteiro | `base/roteiro.md` com "Status: OK" na opção 22 |
+| 3. Roteiristas | Criadora: projeto do app (com a pasta `base`); Técnica: Claude Code, seção "Roteiro" | Criadora: só `base/<video>/criadora.md`; Técnica: só `base/<video>/roteiro.md` | a Técnica roda o verificador até "Status: OK" |
 | 4. Analista do canal | Claude com o conector vidIQ, **uma vez por semana**, seção "Canal" | só `canal/relatorio-do-canal.md` | o que funcionou, temas, checagem de título e capa |
 | 5. Publicação (YouTube + TikTok) | Claude Code, conversa curta, seção "Publicação" | só publicar/agendar (`publicar`, `tiktok`) | vídeos no ar, rascunhos no TikTok |
 

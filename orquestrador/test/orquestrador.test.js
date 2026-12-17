@@ -1337,3 +1337,17 @@ test('PC acordado: só nos comandos longos, no Windows, uma vez só (os envios e
   assert.equal(env.DD_ACORDADO, undefined);
   manterAcordado({ plataforma: 'win32', env: { DD_ACORDADO: '1' } })();                         // filho de quem já segura: nada
 });
+
+test('criadora.md na pasta do vídeo: não é tomado por roteiro e vai junto para o projeto', async () => {
+  const { projetosDaBase, prepararBase } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'criadora-')), base = path.join(raiz, 'base'), proj = path.join(raiz, 'projetos'), d = path.join(base, 'jaco-volta');
+  fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'criadora.md'), 'texto da criadora');
+  try {
+    assert.deepEqual(projetosDaBase(base), []);                                          // só a Criadora: ainda falta a Técnica
+    fs.writeFileSync(path.join(d, 'roteiro.md'), SCRIPT_TESTE);
+    const r = prepararBase(base, null, { log: () => {}, raiz: proj, historico: path.join(raiz, 'p.json'), verificarAntes: false });
+    assert.equal(r.feitos[0].nome, 'jaco-volta');
+    assert.equal(fs.readFileSync(path.join(proj, 'jaco-volta', 'criadora.md'), 'utf8'), 'texto da criadora');
+    assert.equal(fs.existsSync(d), false);
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});

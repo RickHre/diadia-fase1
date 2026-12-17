@@ -653,7 +653,13 @@ const lerEnv = () => fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileS
 // preparar: base/script.txt + base/cenaN.mp4 -> projetos/<nome>/cenaN (avatar.mp4, fala.txt, insercao.json, folha-mestre.json) + roteiro.md.
 // Os arquivos SAEM da base (movidos), para a base ficar vazia para o próximo vídeo.
 // verificar: confere o roteiro (só o texto) antes de gravar ou editar: lib/verificador.js. alvo = pasta (base) ou o arquivo.
-function acharScript(pb) { return listar(pb, /\.(txt|md)$/i).find(f => /script|roteiro/i.test(f)) ?? listar(pb, /\.(txt|md)$/i)[0]; }
+// O roteiro da pasta: o que tem "script"/"roteiro" no nome, senão o primeiro .txt/.md. O texto da Criadora (criadora.md) e
+// arquivos com "_" na frente não são roteiro: a Técnica escreve o roteiro.md a partir dele.
+export const ARQ_CRIADORA = 'criadora.md';
+function acharScript(pb) {
+  const textos = listar(pb, /\.(txt|md)$/i).filter(f => !/^(_|criadora)/i.test(f));
+  return textos.find(f => /script|roteiro/i.test(f)) ?? textos[0];
+}
 // A pasta base pode ter um projeto solto (o roteiro e os vídeos direto nela) e/ou uma subpasta por projeto
 // (base/<nome-do-projeto>/roteiro.md + cenaN.mp4): o nome da subpasta vira o nome do projeto.
 export function projetosDaBase(base) {
@@ -785,6 +791,7 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   }
   if (unico) { fs.renameSync(path.join(pb, unico), path.join(dest, VIDEO_UNICO)); log(`  Vídeo único: ${unico} → ${VIDEO_UNICO} (o transcrever divide nas ${r.cenas.length} cenas, cortando nas pausas da fala)`); }
   fs.renameSync(path.join(pb, script), path.join(dest, 'roteiro.md'));
+  if (fs.existsSync(path.join(pb, ARQ_CRIADORA))) fs.renameSync(path.join(pb, ARQ_CRIADORA), path.join(dest, ARQ_CRIADORA));   // o texto original da Criadora vai junto
   registrarPaleta(nome, paleta, historico);
   log(trilhaAchada?.arquivo ? `  Trilha: ${trilhaAchada.arquivo} (pedida pelo roteiro)` : trilhaAchada ? `  ! Trilha do roteiro: ${trilhaAchada.erro}; vai a de canal/trilhas/${ARQ_TRILHA_ATUAL}.`
     : `  Trilha: a de canal/trilhas/${ARQ_TRILHA_ATUAL} (o roteiro não pediu outra)`);

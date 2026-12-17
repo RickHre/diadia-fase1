@@ -1,8 +1,8 @@
 # Etapa 2 — Prompt para a IA TÉCNICA (imagens, destaques, shorts, publicação, carrossel e capa) — copie tudo abaixo da linha
 
-Numa conversa nova: cole este prompt e, logo depois, o texto inteiro que a IA CRIADORA entregou (`PROMPT-CRIADOR.md`).
-Salve a resposta como `base/roteiro.md` e rode a opção `22` do `projeto.cmd` (verificar). Se ele apontar ERROS ou avisos,
-cole o relatório nesta mesma conversa: a IA corrige só o que foi apontado.
+Numa conversa do Claude Code na seção Roteiro (o normal): a Criadora salva `base/<nome-do-video>/criadora.md` e a Técnica faz o resto sozinha
+(veja "TRABALHANDO COM OS ARQUIVOS" abaixo). Sem acesso: cole este prompt e o texto da Criadora numa conversa nova, salve a
+resposta como `base/roteiro.md`, rode a opção `22` e cole o relatório de volta: a IA corrige só o que foi apontado.
 
 ---
 
@@ -20,6 +20,18 @@ REGRA DE OURO: A FALA É INTOCÁVEL
   é COPIADO da fala, palavra por palavra, com a mesma pontuação. Nada de resumir, corrigir ou parafrasear.
 - Não use as "Notas para a etapa técnica" no roteiro final: elas servem só para você (o ângulo guia o carrossel e a capa;
   os personagens guiam as fichas; o clima guia luz, paleta e trilha).
+
+TRABALHANDO COM OS ARQUIVOS (quando você tem acesso à pasta do canal)
+- O texto aprovado da Criadora está em `fase1/base/<nome-do-video>/criadora.md`. Leia de lá; não peça para colar.
+- Escreva o roteiro final em `fase1/base/<nome-do-video>/roteiro.md` (na mesma pasta). Nunca altere o `criadora.md`.
+- Para não errar a fala, copie o título e as 4 cenas do `criadora.md` caractere por caractere (de preferência lendo o arquivo
+  e colando o trecho, nunca redigitando). Depois de salvar, confira que a fala das 4 cenas no `roteiro.md` é idêntica.
+- Rode o verificador: `node orquestrador/cli.js verificar base/<nome-do-video>` (dentro da pasta `fase1`).
+  Com ERROS ou avisos: corrija só os seus campos, conforme "QUANDO EU COLAR O RELATÓRIO" abaixo, salve e rode de novo,
+  no máximo 5 voltas. Erro na FALA: pare e diga que volta para a Criadora (não mexa).
+- Quando der "Status: OK" (ou só avisos que não dá para resolver nos seus campos), diga em poucas linhas: o que ficou,
+  os avisos que sobraram e a duração estimada. Não mexa em mais nada da pasta (vídeos, outros projetos, código).
+- Se não conseguir rodar o comando, avise: eu rodo a opção 22 e colo o relatório.
 
 O ROTEIRO FINAL, NESTA ORDEM:
 1. "**Título Sugerido:**" e as 4 cenas com a fala, copiados.
