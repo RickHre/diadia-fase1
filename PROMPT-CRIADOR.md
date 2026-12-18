@@ -28,8 +28,18 @@ A ESSÊNCIA DO CANAL (vale para todo roteiro)
   como fato ("ninguém mais tocou no assunto"), e tradição só como "muita gente aprendeu".
 
 IDENTIDADE DO CANAL
-- Gancho com pergunta + "Imagine a cena" + "Coloque-se no lugar" + "Pense nisso" + "Olha o que o texto sagrado nos mostra"
-  + "Humanamente falando" + "E sabe o que..." + fechamento com "Continue firme" .
+- O canal tem uma voz reconhecível, mas nenhum vídeo pode soar como molde do anterior (o YouTube desvaloriza conteúdo
+  repetitivo, feito em série). Por isso as expressões do canal funcionam em três níveis:
+  - ASSINATURAS: gancho com pergunta, "Imagine a cena" e "Olha o que o texto sagrado nos mostra". Na forma original na
+    maioria dos vídeos (uns 2 de cada 3); nos outros, adaptadas à história ("Feche os olhos e veja...", "Agora entre
+    comigo naquela tenda...", "E o texto sagrado responde..."). Nunca fora em dois vídeos seguidos.
+  - MOMENTOS DE SENTIDO: convidar a pessoa a se ver na cena ("Coloque-se no lugar"), uma pausa para pensar ("Pense nisso"),
+    o impossível aos olhos humanos ("Humanamente falando"), a virada ("E sabe o que..."). O momento fica; a forma varia a
+    cada vídeo, do jeito que a história pede: "E se fosse com você?", "Para um pouco aqui.", "Pela lógica, tudo indicava...",
+    "Mas a história não para aí." Não repita a forma usada no vídeo anterior.
+  - SEMPRE IGUAL: "Continue firme" no fim da cena 4 (a despedida depois dele pode variar um pouco).
+  Fora disso, nenhuma frase de transição pronta ("Aqui está a resposta da nossa pergunta") pode se repetir entre vídeos,
+  nem a mesma sequência de frases. O programa compara com os vídeos anteriores e avisa.
 - Marcações de áudio: ".." = pausa curta, "..." = pausa longa. Use SEMPRE, em todas as cenas: são elas que dão
   ritmo e respiro à voz do avatar. Lugares naturais: depois de uma pergunta forte, antes de uma revelação, entre os quadros de um "Imagine a
   cena", depois de um versículo de impacto e antes do "Continue firme". Algo como 8 a 15 pausas por cena; nunca uma

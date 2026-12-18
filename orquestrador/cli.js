@@ -35,6 +35,7 @@ import { fmt } from './lib/texto.js';
 import { listarParaAcervo, listarTiktok, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
 import { verificarRoteiro, textoDaVerificacao } from './lib/verificador.js';
+import { falaDoRoteiro, repeticoes } from './lib/repeticao.js';
 import { rostosDasImagens } from './lib/rostos.js';
 import { conferirSaida, aplicarCorrecoes } from './lib/conferencia.js';
 import { manterAcordado, COMANDOS_LONGOS } from './lib/acordado.js';
@@ -696,13 +697,53 @@ export function escolherDaBase(base, nome) {
   return solto ? [{ ...solto, nome }] : [];
 }
 
-export function verificar(alvo, { log = console.log } = {}) {
+// Falas dos vídeos anteriores, do mais recente para o mais antigo (para a checagem de repetição, lib/repeticao.js):
+// canal/falas-anteriores/<video>.txt (gravada no preparar) + os outros vídeos da base e de projetos. Sem o próprio vídeo.
+export const PASTA_FALAS = 'falas-anteriores';
+const FALAS_PADRAO = () => path.join(CANAL, PASTA_FALAS);
+export function falasAnteriores(proprio, { falas = FALAS_PADRAO(), base = path.join(AQUI, '..', 'base'), projetos = path.join(AQUI, '..', 'projetos') } = {}) {
+  const achados = new Map(), eu = tagDoVideo(proprio ?? '');
+  const por = (nome, arq, ler) => {
+    const k = tagDoVideo(nome);
+    if (!k || k === eu || achados.has(k) || !fs.existsSync(arq)) return;
+    const fala = ler(fs.readFileSync(arq, 'utf8'));
+    if (fala.trim()) achados.set(k, { nome: k, fala, quando: fs.statSync(arq).mtimeMs });
+  };
+  for (const f of listar(falas, /\.txt$/i)) por(f.replace(/\.txt$/i, ''), path.join(falas, f), t => t);
+  for (const raiz of [base, projetos]) {
+    if (!fs.existsSync(raiz)) continue;
+    for (const d of fs.readdirSync(raiz, { withFileTypes: true }).filter(d => d.isDirectory() && !/^[._]/.test(d.name))) {
+      const dir = path.join(raiz, d.name), arq = ['roteiro.md', ARQ_CRIADORA].map(f => path.join(dir, f)).find(f => fs.existsSync(f));
+      if (arq) por(d.name, arq, falaDoRoteiro);
+    }
+  }
+  return [...achados.values()].sort((a, b) => b.quando - a.quando);
+}
+// O nome do vídeo de um roteiro: a subpasta dele na base, senão o título.
+function nomeDoRoteiro(arq, texto) {
+  const dir = path.dirname(path.resolve(arq));
+  if (path.resolve(dir) !== path.resolve(AQUI, '..', 'base')) return path.basename(dir);
+  try { return lerRoteiro(texto).titulo || ''; } catch { return ''; }
+}
+// repeticao <pasta do vídeo>: só a checagem de repetição, no roteiro.md ou no criadora.md (o Revisor usa antes da Técnica).
+export function conferirRepeticao(alvo, { log = console.log, anteriores } = {}) {
+  const p = path.resolve(alvo);
+  const arq = fs.existsSync(p) && fs.statSync(p).isDirectory() ? ['roteiro.md', ARQ_CRIADORA].map(f => path.join(p, f)).find(f => fs.existsSync(f)) : p;
+  if (!arq || !fs.existsSync(arq)) throw new Error(`Não achei roteiro.md nem ${ARQ_CRIADORA} em ${p}.`);
+  const texto = fs.readFileSync(arq, 'utf8');
+  const r = repeticoes(falaDoRoteiro(texto), anteriores ?? falasAnteriores(nomeDoRoteiro(arq, texto)));
+  log(`Repetição de ${path.basename(path.dirname(arq))}/${path.basename(arq)}: comparada com ${r.comparados} vídeo(s) anterior(es).`);
+  log(r.avisos.length ? r.avisos.map(a => '  ! ' + a).join('\n') : '  Nada repetido.');
+  return r;
+}
+
+export function verificar(alvo, { log = console.log, anteriores } = {}) {
   const p = path.resolve(alvo || path.join(AQUI, '..', 'base'));
   // pasta com subpastas de projetos: confere cada roteiro
   const varios = fs.existsSync(p) && fs.statSync(p).isDirectory() ? projetosDaBase(p) : [];
   if (varios.length > 1 || varios[0]?.nome) {
     const res = varios.map(x => {
-      const v = verificar(path.join(x.dir, acharScript(x.dir)), { log: () => {} });
+      const v = verificar(path.join(x.dir, acharScript(x.dir)), { log: () => {}, anteriores });
       log(`\n##### ${x.nome ?? '(arquivos soltos na base)'} #####\n${v.texto}`);
       return { nome: x.nome ?? '(solto)', ...v };
     });
@@ -714,14 +755,20 @@ export function verificar(alvo, { log = console.log } = {}) {
   if (!arq || !fs.existsSync(arq)) throw new Error(`Não achei o roteiro em ${p}.`);
   const texto = fs.readFileSync(arq, 'utf8');
   const v = verificarRoteiro(texto, { trilhas: listar(path.join(CANAL, 'trilhas'), AUDIO) });
+  if (v.info.length) {   // repetição com os vídeos anteriores (só avisos)
+    const rp = repeticoes(falaDoRoteiro(texto), anteriores ?? falasAnteriores(nomeDoRoteiro(arq, texto)));
+    v.avisos.push(...rp.avisos);
+    if (rp.comparados) v.info.push(`Repetição: fala comparada com ${rp.comparados} vídeo(s) anterior(es).`);
+  }
   const txt = textoDaVerificacao(v, path.basename(arq));
   log(txt);
   return { ...v, texto: txt };
 }
 
-export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI, '..', 'projetos'), historico, verificarAntes = true } = {}) {
+export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI, '..', 'projetos'), historico, falas, verificarAntes = true } = {}) {
   // histórico de paletas do canal; com outra pasta de projetos (testes), fica nela
   historico ??= path.resolve(raiz) === path.resolve(AQUI, '..', 'projetos') ? ARQ_PALETAS() : path.join(raiz, 'paletas-usadas.json');
+  falas ??= path.resolve(raiz) === path.resolve(AQUI, '..', 'projetos') ? FALAS_PADRAO() : path.join(raiz, PASTA_FALAS);
   const pb = path.resolve(base);
   const script = acharScript(pb);
   if (!script) throw new Error(`Não achei o script (script.txt) em ${pb}.`);
@@ -809,6 +856,8 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   for (const f of [ARQ_CRIADORA, ARQ_REVISAO])   // o texto original da Criadora e a revisão vão junto
     if (fs.existsSync(path.join(pb, f))) fs.renameSync(path.join(pb, f), path.join(dest, f));
   registrarPaleta(nome, paleta, historico);
+  fs.mkdirSync(falas, { recursive: true });   // a fala fica guardada para a checagem de repetição dos próximos vídeos
+  fs.writeFileSync(path.join(falas, `${nome}.txt`), r.cenas.map(c => c.fala ?? '').join('\n'), 'utf8');
   log(trilhaAchada?.arquivo ? `  Trilha: ${trilhaAchada.arquivo} (pedida pelo roteiro)` : trilhaAchada ? `  ! Trilha do roteiro: ${trilhaAchada.erro}; vai a de canal/trilhas/${ARQ_TRILHA_ATUAL}.`
     : `  Trilha: a de canal/trilhas/${ARQ_TRILHA_ATUAL} (o roteiro não pediu outra)`);
   log(`  Paleta: ${paleta} (${PALETAS[paleta].nome}) · ${motivo}${cor ? ` (cor média ${cor.join(',')})` : ''} · troque com: cli.js paleta projetos/${nome} <nome>`);
@@ -1320,6 +1369,7 @@ async function comando([cmd, projeto, saida, ...resto]) {
     preparar(alvo, saida, opc); return;
   }
   if (cmd === 'verificar') { const v = verificar(projeto); process.exitCode = v.ok ? 0 : 1; return; }
+  if (cmd === 'repeticao' && projeto) { conferirRepeticao(projeto); return; }
   if (cmd === 'produzir') { const a = [projeto, saida, ...resto].filter(x => x != null); return produzir(a.find(x => !x.startsWith('--')), { imagens: !a.includes('--sem-imagens'), revisar: !a.includes('--sem-revisao') }); }
   if (cmd === 'rascunho' && projeto) { rascunho(projeto, { refazer: [saida, ...resto].includes('--refazer') }); return; }
   if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir'), modo: modoDeTranscricao(lerEnv(), [saida, ...resto]) });

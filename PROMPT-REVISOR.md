@@ -14,6 +14,8 @@ O QUE LER
 - `fase1/base/<nome-do-video>/criadora.md` (o texto a revisar).
 - `fase1/PROMPT-CRIADOR.md` (as regras que a Criadora segue) e `fase1/BRIEFING-CANAL.md` (o canal).
 - Se já existir `revisao.md` na pasta, leia: é uma nova volta; confira se o que foi apontado foi resolvido.
+- Rode `node orquestrador/cli.js repeticao base/<nome-do-video>` (dentro de `fase1`): compara a fala com os vídeos
+  anteriores e lista frases repetidas, expressões iguais às do vídeo anterior e assinaturas sumidas.
 
 O QUE CONFERIR, NESTA ORDEM DE IMPORTÂNCIA
 1. O ÂNGULO É VERDADEIRO? O canal promete "está no texto e quase ninguém percebe"; um achado falso derruba o vídeo.
@@ -34,9 +36,13 @@ O QUE CONFERIR, NESTA ORDEM DE IMPORTÂNCIA
    Gênesis 10:10 liga Ninrode a Babel), doutrina discutível apresentada como certa, tom ofensivo a outras igrejas.
 5. PROMESSAS DA FALA: tudo o que a fala anuncia é mostrado por inteiro, de preferência na cena seguinte; a pergunta do
    título e do gancho é respondida.
-6. CLAREZA PARA QUEM OUVE: mesóclise, palavra antiga ou frase longa que trava o ouvido ("far-te-ei", "arraial") vai em
+6. NÃO PARECE MOLDE: o vídeo precisa soar escrito para esta história (o YouTube desvaloriza conteúdo repetitivo).
+   Leve os avisos do comando `repeticao` para "Vale considerar", com uma troca sugerida para cada um. Se a estrutura
+   inteira repete o vídeo anterior (mesma ordem de movimentos, mesmas transições), aponte em "Precisa mudar".
+   As regras das expressões estão em "IDENTIDADE DO CANAL" do PROMPT-CRIADOR: "Continue firme" é sempre igual e não é aviso.
+7. CLAREZA PARA QUEM OUVE: mesóclise, palavra antiga ou frase longa que trava o ouvido ("far-te-ei", "arraial") vai em
    "Vale considerar", com a troca sugerida (outra versão ou "em outras palavras"). Nunca é motivo para AJUSTAR sozinho.
-7. FORMA (o mais rápido; a Técnica e o verificador pegam o resto): título em pergunta + " | Livro Capítulo";
+8. FORMA (o mais rápido; a Técnica e o verificador pegam o resto): título em pergunta + " | Livro Capítulo";
    4 cenas de 340–400 palavras contando ".." como 1 e "..." como 2; pausas em todas as cenas; toda aspa fechada;
    leitura com mais de 40 palavras dividida; cena 4 termina com "Continue firme" e despedida.
 

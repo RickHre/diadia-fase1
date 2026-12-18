@@ -13,6 +13,8 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
    Vários vídeos de uma vez: uma subpasta por vídeo em `base/` (o nome dela vira o nome do projeto); `verificar`, `preparar` e `produzir`
    sem nome fazem todos, com o nome de uma subpasta só ela (`projetosDaBase`/`escolherDaBase`/`prepararBase` no cli.js).
    Antes de gravar: `verificar` (opção 22) confere o roteiro da base só pelo texto (`lib/verificador.js`: fala estimada + o mesmo rascunho).
+   Repetição (`lib/repeticao.js`): o verificar e o comando `repeticao <pasta>` (o Revisor usa no criadora.md) comparam a fala com os vídeos anteriores
+   (`canal/falas-anteriores/<video>.txt`, gravada no preparar, + base e projetos): frase repetida, expressão de sentido igual à do anterior, assinatura sumida em dois seguidos. Só avisos.
    O `preparar` também confere: com erro, para sem mover nada (`--sem-verificar` pula); avisos em `<video>/verificacao-roteiro.txt`.
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
    Faz preparar → transcrever → rascunho das folhas → imagens por IA → b-roll → gerar → revisão no GitHub.

@@ -34,6 +34,8 @@ Período desta análise: <de dd/mm a dd/mm>.
 - Diga o que funcionou e o que não funcionou, e por quê (tema, título, capa, gancho, onde o público saiu).
 - Traga 3 a 5 temas ou ângulos para os próximos vídeos, com a busca ou tendência que sustenta cada um.
 - Se eu trouxer o título e a capa do próximo vídeo longo, confira as buscas antes de fecharmos.
+- Risco de conteúdo repetitivo: compare os títulos, capas e aberturas da semana (estão parecidos demais entre si?) e
+  pergunte se o YouTube Studio mostra algum aviso de monetização. Diga numa linha se o canal está variado o bastante.
 - Escreva o resumo no topo de fase1/canal/relatorio-do-canal.md, no modelo de lá.
 - Proponha as linhas "Para a Criadora", mas só grave no BRIEFING-CANAL.md com o meu ok.
 - Pergunte antes de usar créditos do vidIQ. Você não mexe em código, roteiros nem vídeos.

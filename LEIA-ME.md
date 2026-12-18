@@ -86,6 +86,10 @@ valendo como um projeto, ao lado das subpastas. Nas opções `22`, `12` e `0`, d
 ou digite o nome de uma subpasta para fazer só ela. Um projeto com problema não para os outros (o resumo no fim diz quem ficou na base).
 A subpasta preparada sai da base. Atenção: com imagens por IA, o custo é de cada vídeo (a opção 0 gera as de todos).
 
+**Repetição entre vídeos:** a opção `22` (verificar) também compara a fala com os vídeos anteriores e avisa frase repetida,
+expressão igual à do vídeo anterior e assinatura do canal sumida (o YouTube desvaloriza vídeos de molde). O `preparar` guarda
+a fala de cada vídeo em `canal/falas-anteriores/`. Só o texto da Criadora: `node orquestrador/cli.js repeticao base/<video>`.
+
 1. Coloque em `base/` o `script.txt` (formato do vídeo de Abrão: `### CENA N:` + `**Fala do Avatar:**`; imagens com `**NN — Título**`,
    `**Onde inserir:** Em `trecho falado``, o prompt em bloco ``` e `Negative:` opcional) e os vídeos `cena1.mp4`… (ou "Cena 1.mp4").
    **Ou um vídeo só** (o avatar gravado de uma vez, qualquer nome): o `preparar` guarda como `video-unico.mp4` e o `transcrever`

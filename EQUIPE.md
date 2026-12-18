@@ -8,7 +8,7 @@ para a próxima conversa saber sem precisar perguntar. Aprovar vídeo e decidir 
 | 1. Engenheiro | Claude Code (modelo mais forte), seção "Engenharia" | `orquestrador/`, `.github/`, prompts, `projeto.cmd`, documentação | código testado; **único que faz commit/push** (quando o usuário pede) |
 | 2. Produção do vídeo | Claude Code, **uma conversa por vídeo**, seção "Produção" | só `projetos/<video>/` (folhas, insercao.json) | vídeo pronto para aprovar; cada correção em `canal/registro-de-correcoes.md` |
 | 3. Roteiristas | Criadora: projeto do app (com a pasta `base`); Revisor e Técnica: Claude Code, seção "Roteiro" | Criadora: só `base/<video>/criadora.md`; Revisor: só `base/<video>/revisao.md`; Técnica: só `base/<video>/roteiro.md` | o Revisor confere a fala e o ângulo ("Status: OK" no revisao.md); a Técnica roda o verificador até "Status: OK" |
-| 4. Analista do canal | Claude com o conector vidIQ, **uma vez por semana**, seção "Canal" | só `canal/relatorio-do-canal.md` | o que funcionou, temas, checagem de título e capa |
+| 4. Analista do canal | Claude com o conector vidIQ, **uma vez por semana**, seção "Canal" | só `canal/relatorio-do-canal.md` | o que funcionou, temas, checagem de título e capa, risco de conteúdo repetitivo |
 | 5. Publicação (YouTube + TikTok) | Claude Code, conversa curta, seção "Publicação" | só publicar/agendar (`publicar`, `tiktok`) | vídeos no ar, rascunhos no TikTok |
 
 Para começar uma conversa de cada frente, use o prompt de `PROMPTS-INICIAIS.md`.

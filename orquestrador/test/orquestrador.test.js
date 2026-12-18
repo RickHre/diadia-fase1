@@ -1399,3 +1399,41 @@ test('acervo: pacote do TikTok com partes, mídias, carrossel e legendas (nomes 
     assert.ok(!listarParaAcervo(v).envios.some(e => /parte|convite/.test(e.nome)), 'as partes e os vídeos do TikTok não vão duas vezes');
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
+
+test('repetição: frase inteira de outro vídeo, expressão de sentido igual à do anterior e assinatura sumida', async () => {
+  const { repeticoes, frasesDaFala } = await import('../lib/repeticao.js');
+  const antes = 'Imagine a cena. Uma tenda no deserto. .. Aqui está a resposta da nossa pergunta. Pense nisso. Olha o que diz Gênesis 1:1: "No princípio criou Deus os céus e a terra." Continue firme.';
+  const nova = 'Uma cidade de tijolos. .. Aqui está a resposta da nossa pergunta! Pense nisso. E o versículo 2 diz mais. Gênesis 1:1: "No princípio criou Deus os céus e a terra." Continue firme.';
+  // leituras entre aspas, frases com número, "Continue firme" e frases curtas não contam
+  assert.deepEqual(frasesDaFala(nova), ['Uma cidade de tijolos', 'Aqui está a resposta da nossa pergunta']);
+  const r = repeticoes(nova, [{ nome: 'babel', fala: antes }]);
+  assert.equal(r.comparados, 1);
+  assert.equal(r.avisos.length, 3, r.avisos.join('\n'));
+  assert.match(r.avisos[0], /Frase repetida de "babel": "Aqui está a resposta da nossa pergunta"/);
+  assert.match(r.avisos[1], /"Pense nisso" igual ao vídeo anterior/);
+  assert.match(r.avisos[2], /"Olha o que o texto sagrado nos mostra" ficou de fora neste e no vídeo anterior/);   // "Imagine a cena" estava no anterior: ok
+  assert.deepEqual(repeticoes(nova, []).avisos, []);                                                             // sem histórico, nada
+});
+
+test('repetição: o preparar guarda a fala; o verificar e o comando repeticao comparam com os outros vídeos', async () => {
+  const { prepararBase, falasAnteriores, conferirRepeticao, verificar, PASTA_FALAS } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'repeticao-')), base = path.join(raiz, 'base'), proj = path.join(raiz, 'projetos');
+  try {
+    fs.mkdirSync(path.join(base, 'primeiro'), { recursive: true });
+    fs.writeFileSync(path.join(base, 'primeiro', 'roteiro.md'), SCRIPT_TESTE);
+    prepararBase(base, null, { log: () => {}, raiz: proj, historico: path.join(raiz, 'p.json'), verificarAntes: false });
+    const falas = path.join(proj, PASTA_FALAS);
+    assert.ok(fs.readFileSync(path.join(falas, 'primeiro.txt'), 'utf8').length > 50);
+    // o próximo vídeo, ainda só com o texto da Criadora, com a mesma fala
+    fs.mkdirSync(path.join(base, 'segundo'), { recursive: true });
+    fs.writeFileSync(path.join(base, 'segundo', 'criadora.md'), SCRIPT_TESTE);
+    const ant = falasAnteriores('segundo', { falas, base, projetos: proj });
+    assert.deepEqual(ant.map(a => a.nome), ['primeiro']);                                  // o próprio vídeo não entra
+    const r = conferirRepeticao(path.join(base, 'segundo'), { log: () => {}, anteriores: ant });
+    assert.ok(r.avisos.some(a => /Frase repetida de "primeiro"/.test(a)), r.avisos.join('\n'));
+    fs.renameSync(path.join(base, 'segundo', 'criadora.md'), path.join(base, 'segundo', 'roteiro.md'));
+    const v = verificar(path.join(base, 'segundo'), { log: () => {}, anteriores: ant });
+    assert.ok(v.avisos.some(a => /Frase repetida/.test(a)));
+    assert.ok(/Repetição: fala comparada com 1 vídeo/.test(v.texto));
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});
