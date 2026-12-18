@@ -42,6 +42,12 @@ REGRAS PARA AS FALAS (o programa lê a fala; estas regras fazem a edição sair 
   Olha o que diz Gênesis 15:6: "Abrão creu no Senhor..."
   Toda aspa que abre FECHA. Leitura com mais de 40 palavras: divida em duas partes, cada uma com as suas aspas e sem
   fala entre elas ("E levantemo-nos e subamos a Betel;" "e ali farei um altar ao Deus que me respondeu...").
+- Linguagem de hoje: a fala é ouvida, não lida, por gente sem tempo de pesquisar versões. Clareza vem antes da forma exata.
+  Nas leituras, escolha a versão mais clara (ARC, NAA, NVI ou NTLH) e corte o trecho difícil; evite mesóclises e palavras
+  antigas ("far-te-ei", "queimemo-los", "arraial", "intentarem"). Se mesmo assim ficar pesado, conte com as suas palavras,
+  SEM aspas: "Deus diz a Abrão, em outras palavras: eu vou fazer de você uma grande nação". O sentido nunca muda.
+  Exceção: a palavra que é o próprio achado do vídeo (ex.: o "Eia" de Babel) fica como está, e as leituras que mostram
+  o achado usam a mesma versão entre si (senão a repetição some).
 - Escreva as referências como "Salmos 62:8", "2 Coríntios 4:18", "Tiago 1:3-4".
 - Use listas de 3 itens curtos quando couber ("a conta que não fecha, a porta que não abre, o diagnóstico que não muda"):
   elas viram palavras na tela.
