@@ -15,6 +15,9 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
    Antes de gravar: `verificar` (opção 22) confere o roteiro da base só pelo texto (`lib/verificador.js`: fala estimada + o mesmo rascunho).
    Repetição (`lib/repeticao.js`): o verificar e o comando `repeticao <pasta>` (o Revisor usa no criadora.md) comparam a fala com os vídeos anteriores
    (`canal/falas-anteriores/<video>.txt`, gravada no preparar, + base e projetos): frase repetida, expressão de sentido igual à do anterior, assinatura sumida em dois seguidos. Só avisos.
+   Sem erro, o verificar grava `falas-heygen.txt` na pasta do vídeo (só as falas, para o HeyGen; não é roteiro, vai junto no preparar).
+   Vídeos citados: a Criadora lê `base/_videos-publicados.md` (o usuário atualiza) e lista em "**Referências:**"; a Técnica põe em "**Cards:**" da Publicação;
+   o `publicar` grava `cards-youtube.txt` com o minuto de cada card (`tempoDosCards`, pela transcrição; a API não põe cards: o usuário põe no Studio).
    O `preparar` também confere: com erro, para sem mover nada (`--sem-verificar` pula); avisos em `<video>/verificacao-roteiro.txt`.
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
    Faz preparar → transcrever → rascunho das folhas → imagens por IA → b-roll → gerar → revisão no GitHub.
@@ -27,7 +30,7 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
 5. Ajustes = editar `cenaN/folha-mestre.json` e rodar `node orquestrador/cli.js gerar projetos/<video>/cenaN`
    (depois `revisao projetos/<video>` de novo; `--shorts` só depois das 4 cenas aprovadas).
    O rascunho também cria `parte-N` em cada cena: a cena inteira em 9:16 para o TikTok ("Parte N/T" + chamada da próxima + "Estudo completo no canal @DialogoDiarioOficial" nos últimos 6 s, na altura do peito). Vai junto com os shorts (resposta S).
-   Todo short tem "Assista ao estudo completo / Toque no link do vídeo" no começo (3,5 s, no primeiro trecho livre do centro) e nos últimos 5 s (perfil `short.chamada`; o link é o Vídeo relacionado, escolhido no Studio). As partes do TikTok não mudam.
+   Todo short tem "Assista ao estudo completo / Toque no link do vídeo" no começo (3,5 s, no primeiro trecho livre do centro) e nos últimos 5 s (perfil `short.chamada`; o link é o Vídeo relacionado, escolhido no Studio). No fim, com `capa.jpg` na pasta do vídeo, entram a miniatura do vídeo completo e uma seta para o link (`short.chamada.capa: false` tira); sem capa, aviso. As partes do TikTok não mudam.
 6. **Aprovar é do usuário**, em duas etapas (padrão do canal): primeiro as 4 cenas (`aprovar-tudo`, opção 15 com N).
    Só com as 4 aprovadas: revisão dos shorts e partes (opção 14 com S), aprovar (15 com S), `finalizar` (16, N e S) e `arquivar` (11).
    O `produzir` renderiza só as 4 cenas; o programa recusa shorts/partes antes das cenas aprovadas.

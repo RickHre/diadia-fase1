@@ -338,6 +338,13 @@ function prepararMidiasDoCanal(s, perfil, base, dir, folha, avisos) {
   const marca = perfil.identidade?.arquivo && path.join(CANAL, perfil.identidade.arquivo);
   if (marca && fs.existsSync(marca)) s.identidade = { src: copiar(marca, 'canal') };
   else if (marca && (s.elementos ?? []).some(e => e.tipo === 'encerramento')) avisos.push(`Saída ${s.id}: sem selo do canal (canal/${perfil.identidade.arquivo}); o encerramento sai só com o texto.`);
+  // fim do short: a capa do vídeo completo (capa.jpg da pasta do vídeo) + a seta para o link "Vídeo relacionado"
+  if (s.completo && perfil.short?.chamada?.capa !== false) {
+    const proj = /^cena\d+$/i.test(path.basename(base)) ? path.dirname(base) : base;
+    const capa = ['capa.jpg', 'capa.jpeg', 'capa.png'].map(f => path.join(proj, f)).find(f => fs.existsSync(f));
+    if (capa) s.completo.capa = copiar(capa, 'capa');
+    else avisos.push(`Saída ${s.id}: sem capa.jpg na pasta do vídeo; o fim do short sai sem a miniatura do vídeo completo (ponha a capa e gere de novo).`);
+  }
 }
 
 // Posição da cena no vídeo: soma das durações das cenas anteriores (avatar.mp4 de cada cenaN irmã).
@@ -671,9 +678,9 @@ const lerEnv = () => fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileS
 // verificar: confere o roteiro (só o texto) antes de gravar ou editar: lib/verificador.js. alvo = pasta (base) ou o arquivo.
 // O roteiro da pasta: o que tem "script"/"roteiro" no nome, senão o primeiro .txt/.md. O texto da Criadora (criadora.md), a revisão
 // do Revisor (revisao.md) e arquivos com "_" na frente não são roteiro: a Técnica escreve o roteiro.md a partir deles.
-export const ARQ_CRIADORA = 'criadora.md', ARQ_REVISAO = 'revisao.md';
+export const ARQ_CRIADORA = 'criadora.md', ARQ_REVISAO = 'revisao.md', ARQ_FALAS_HEYGEN = 'falas-heygen.txt';
 function acharScript(pb) {
-  const textos = listar(pb, /\.(txt|md)$/i).filter(f => !/^(_|criadora|revis[aã]o)/i.test(f));
+  const textos = listar(pb, /\.(txt|md)$/i).filter(f => !/^(_|criadora|revis[aã]o|falas-heygen)/i.test(f));
   return textos.find(f => /script|roteiro/i.test(f)) ?? textos[0];
 }
 // A pasta base pode ter um projeto solto (o roteiro e os vídeos direto nela) e/ou uma subpasta por projeto
@@ -737,7 +744,10 @@ export function conferirRepeticao(alvo, { log = console.log, anteriores } = {}) 
   return r;
 }
 
-export function verificar(alvo, { log = console.log, anteriores } = {}) {
+// As falas das cenas, como o avatar grava (com as pausas ".." e "..."), uma cena por bloco.
+export const falasParaHeygen = (r) => r.cenas.map(c => `CENA ${c.n}${c.titulo ? ` — ${c.titulo}` : ''}\n\n${(c.fala ?? '').trim()}\n`).join('\n');
+
+export function verificar(alvo, { log = console.log, anteriores, gravarFalas = true } = {}) {
   const p = path.resolve(alvo || path.join(AQUI, '..', 'base'));
   // pasta com subpastas de projetos: confere cada roteiro
   const varios = fs.existsSync(p) && fs.statSync(p).isDirectory() ? projetosDaBase(p) : [];
@@ -759,6 +769,14 @@ export function verificar(alvo, { log = console.log, anteriores } = {}) {
     const rp = repeticoes(falaDoRoteiro(texto), anteriores ?? falasAnteriores(nomeDoRoteiro(arq, texto)));
     v.avisos.push(...rp.avisos);
     if (rp.comparados) v.info.push(`Repetição: fala comparada com ${rp.comparados} vídeo(s) anterior(es).`);
+  }
+  // sem erro: as falas das 4 cenas num .txt leve, para copiar no HeyGen sem abrir o roteiro inteiro
+  if (v.ok && gravarFalas) {
+    try {
+      const r = lerRoteiro(texto);
+      fs.writeFileSync(path.join(path.dirname(arq), ARQ_FALAS_HEYGEN), falasParaHeygen(r), 'utf8');
+      v.info.push(`Falas para o HeyGen: ${ARQ_FALAS_HEYGEN} na pasta do vídeo.`);
+    } catch { /* sem cenas legíveis: sem arquivo */ }
   }
   const txt = textoDaVerificacao(v, path.basename(arq));
   log(txt);
@@ -853,7 +871,7 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   }
   if (unico) { fs.renameSync(path.join(pb, unico), path.join(dest, VIDEO_UNICO)); log(`  Vídeo único: ${unico} → ${VIDEO_UNICO} (o transcrever divide nas ${r.cenas.length} cenas, cortando nas pausas da fala)`); }
   fs.renameSync(path.join(pb, script), path.join(dest, 'roteiro.md'));
-  for (const f of [ARQ_CRIADORA, ARQ_REVISAO])   // o texto original da Criadora e a revisão vão junto
+  for (const f of [ARQ_CRIADORA, ARQ_REVISAO, ARQ_FALAS_HEYGEN])   // o texto original da Criadora, a revisão e as falas vão junto
     if (fs.existsSync(path.join(pb, f))) fs.renameSync(path.join(pb, f), path.join(dest, f));
   registrarPaleta(nome, paleta, historico);
   fs.mkdirSync(falas, { recursive: true });   // a fala fica guardada para a checagem de repetição dos próximos vídeos

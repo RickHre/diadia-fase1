@@ -121,6 +121,8 @@ export function verificarRoteiro(texto, { trilhas = null } = {}) {
     if (!t) avisos.push(`Short "${s.nome}": sem título em **Títulos dos shorts:** (vai o título do vídeo).`);
     else if (t.length > 100) avisos.push(`Short "${s.nome}": título com ${t.length} caracteres (até 100).`);
   }
+  const falaToda = norm(r.cenas.map(c => c.fala ?? '').join(' '));
+  for (const c of pub.cards) if (!falaToda.includes(norm(c.trecho))) avisos.push(`Card "${c.titulo}": o trecho "${c.trecho}" não está na fala (copie da fala, palavra por palavra).`);
   for (const n of Object.keys(pub.shorts)) if (!nomes.includes(n)) avisos.push(`Títulos dos shorts: "${n}" não está na lista de **Shorts:** das sugestões.`);
   const capa = lerCapa(texto);
   if (!capa) avisos.push('Sem "### Capa do YouTube" (texto e prompt da capa).');

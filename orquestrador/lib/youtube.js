@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { ocorrencias } from './ancoras.js';
+import { palavrasDaTranscricao } from './transcricao.js';
 
 // Publicação no YouTube (YouTube Data API v3, OAuth do próprio canal).
 //  - configuração no .env: YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN (criado pelo "youtube-login") e preferências;
@@ -78,7 +80,7 @@ export function lerClientSecret(json) {
 //   - nome-curto: Título do short
 export function lerPublicacao(texto) {
   const t = String(texto ?? '').replace(/\r\n/g, '\n');
-  const p = { titulo: null, descricao: null, tags: [], shorts: {}, hashtags: [] };
+  const p = { titulo: null, descricao: null, tags: [], shorts: {}, hashtags: [], cards: [] };
   const ini = t.search(/^#{2,4}\s*Publica[çc][ãa]o\b/im);
   if (ini < 0) return p;
   const resto = t.slice(ini).replace(/^.*\n?/, '');
@@ -98,8 +100,32 @@ export function lerPublicacao(texto) {
   if (campos['hashtags']) p.hashtags = campos['hashtags'].split(/[\s,]+/).map(x => x.replace(/^#+/, '').trim()).filter(Boolean).map(x => `#${x}`);
   const sh = campos['titulos dos shorts'] ?? campos['shorts'] ?? '';
   for (const m of sh.matchAll(/^\s*[-*]\s*(?:short-)?([\w-]+)\s*:\s*(.+)$/gm)) p.shorts[m[1].toLowerCase()] = m[2].replace(/^["“]|["”]$/g, '').trim();
+  // **Cards:** - `trecho da fala onde o vídeo é citado` → Título do vídeo já publicado
+  for (const m of (campos['cards'] ?? '').matchAll(/^\s*[-*]\s*`([^`]+)`\s*(?:→|->|=>)\s*(.+)$/gm))
+    p.cards.push({ trecho: m[1].trim(), titulo: m[2].replace(/^["“]|["”]$/g, '').trim() });
   return p;
 }
+
+// Cards do YouTube (a API não deixa pôr cards: o usuário põe no Studio, Editor → Cards). Para cada card do roteiro,
+// acha o trecho na transcrição das cenas e soma a duração das cenas anteriores = o minuto no vídeo completo.
+// cenas = [{ dir, duracao }] na ordem. Devolve { linhas: [{ tempo, segundos, titulo, trecho }], avisos }.
+export function tempoDosCards(cards, cenas) {
+  const linhas = [], avisos = [];
+  const falas = cenas.map(c => { try { return palavrasDaTranscricao(JSON.parse(fs.readFileSync(path.join(c.dir, 'transcricao.json'), 'utf8'))); } catch { return []; } });
+  for (const card of cards ?? []) {
+    let achou = null, ini = 0;
+    for (let k = 0; k < cenas.length && !achou; k++) {
+      const o = ocorrencias(falas[k], card.trecho)[0];
+      if (o) achou = ini + falas[k][o.i].start;
+      ini += cenas[k].duracao ?? 0;
+    }
+    if (achou == null) { avisos.push(`Card "${card.titulo}": não achei "${card.trecho}" na fala das cenas.`); continue; }
+    linhas.push({ tempo: mmss(achou), segundos: achou, titulo: card.titulo, trecho: card.trecho });
+  }
+  return { linhas: linhas.sort((a, b) => a.segundos - b.segundos), avisos };
+}
+export const textoDosCards = (linhas) => ['Cards do YouTube (Studio → Conteúdo → o vídeo → Editor → Cards → Vídeo):', '',
+  ...linhas.map(l => `${l.tempo}  ${l.titulo}\n       (quando o avatar diz: "${l.trecho}")`)].join('\n') + '\n';
 
 // Limites do YouTube: título até 100 caracteres, descrição até 5000 bytes, sem "<" ">"; tags somando até 500.
 export const limparTitulo = (s) => { const t = String(s ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().replace(/^["“*]+|["”*]+$/g, '').trim(); return t.length > 100 ? t.slice(0, 99).trimEnd() + '…' : t; };
@@ -484,6 +510,16 @@ export async function publicarVideo(base, { config, sim = false, agendar: ag = n
     depoisDe: Object.values(reg.enviados).find(x => x.tipo === 'video')?.publicarEm ?? null });
   else if (privacidade) faltam = faltam.map(e => ({ ...e, privacidade }));
 
+  // cards: o minuto de cada vídeo citado, para pôr à mão no Studio (cards-youtube.txt)
+  const cards = lerPublicacao(textoRoteiro).cards;
+  if (cards.length && arqs.cenas.length) {
+    const tc = tempoDosCards(cards, arqs.cenas.map(c => ({ dir: path.join(base, c), duracao: duracao(path.join(base, c, 'renders', 'completo.mp4')) })));
+    avisos.push(...tc.avisos);
+    if (tc.linhas.length) {
+      fs.writeFileSync(path.join(base, 'cards-youtube.txt'), textoDosCards(tc.linhas), 'utf8');
+      log(`Cards: ${tc.linhas.map(l => `${l.tempo} ${l.titulo}`).join(' · ')} (ponha no Studio depois de enviar; lista em cards-youtube.txt).`);
+    }
+  }
   for (const a of avisos) log(`! ${a}`);
   for (const e of jaFoi) log(`= já enviado: ${e.chave} → ${reg.enviados[e.chave].url}`);
   const estado = (e) => e.publicarEm ? `agendado para ${e.publicarEm.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ({ private: 'privado', unlisted: 'não listado', public: 'PÚBLICO' })[e.privacidade ?? config.privacidade] ?? e.privacidade;

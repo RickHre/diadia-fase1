@@ -117,7 +117,7 @@ test('youtube: seção Publicação do roteiro (descrição em parágrafos, tags
   assert.deepEqual(p.tags, ['Abrão', 'Gênesis 15', 'fé', 'estudo bíblico']);
   assert.deepEqual(p.shorts, { sinceridade: 'Deus aguenta a sua honestidade?', estrelas: 'Conte as estrelas, se puder' });
   assert.equal(p.titulo, null);
-  assert.deepEqual(yt.lerPublicacao('sem seção'), { titulo: null, descricao: null, tags: [], shorts: {}, hashtags: [] });
+  assert.deepEqual(yt.lerPublicacao('sem seção'), { titulo: null, descricao: null, tags: [], shorts: {}, hashtags: [], cards: [] });
 });
 
 test('youtube: títulos, descrição dos shorts, capítulos e limites do YouTube', () => {
@@ -381,4 +381,21 @@ test('capa: texto, cor e prompt da seção do roteiro; avisos de tamanho, caixa 
   assert.deepEqual(repeticoesDaCapa('Por que Deus te faz esperar? | Gênesis 15', ['TEMPO DE', 'ESPERAR']), ['esperar']);
   assert.deepEqual(repeticoesDaCapa('Por que a mulher de Ló virou estátua de sal? | Gênesis 19', ['ONDE ESTÁ', 'O SEU', 'CORAÇÃO?']), []);
   assert.equal(lerCapa('### Publicação\n**Tags:** a'), null);
+});
+
+test('cards: lê "**Cards:**" do roteiro e acha o minuto no vídeo completo (soma das cenas anteriores)', () => {
+  const p = yt.lerPublicacao('### Publicação\n**Descrição:** x\n**Cards:**\n- `no nosso estudo sobre Abraão` → Quando a promessa demora | Gênesis 15\n- `trecho que não existe` -> Outro vídeo\n');
+  assert.deepEqual(p.cards, [{ trecho: 'no nosso estudo sobre Abraão', titulo: 'Quando a promessa demora | Gênesis 15' },
+    { trecho: 'trecho que não existe', titulo: 'Outro vídeo' }]);
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'cards-'));
+  try {
+    const cena = (n, palavras) => { const d = path.join(raiz, `cena${n}`); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'transcricao.json'), JSON.stringify({ words: palavras })); return d; };
+    const w = (text, start) => ({ text, start, end: start + 0.3 });
+    const c1 = cena(1, [w('Olá', 0), w('pessoal.', 0.4)]);
+    const c2 = cena(2, [w('Como', 0), w('vimos', 0.4), w('no', 5), w('nosso', 5.3), w('estudo', 5.6), w('sobre', 5.9), w('Abraão,', 6.2)]);
+    const r = yt.tempoDosCards(p.cards, [{ dir: c1, duracao: 150 }, { dir: c2, duracao: 160 }]);
+    assert.deepEqual(r.linhas.map(l => [l.tempo, l.titulo]), [['2:35', 'Quando a promessa demora | Gênesis 15']]);   // 150 s + 5 s
+    assert.match(r.avisos[0], /não achei "trecho que não existe"/);
+    assert.match(yt.textoDosCards(r.linhas), /2:35  Quando a promessa demora/);
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });

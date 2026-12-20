@@ -53,6 +53,9 @@ Antes de tudo, leia fase1/EQUIPE.md e fase1/CLAUDE.md (passo 7, publicar).
   título, descrição, tags, capa, shorts com os títulos, partes do TikTok e mídias da pasta tiktok.
 - YouTube: publicar (opção 18) só depois do meu ok; vai PRIVADO por padrão, eu decido quando abrir.
 - TikTok: tiktok (opção 20) manda como RASCUNHO para o app; diga o que ficou para eu postar à mão (foto, carrossel).
+- Cards: se o roteiro citar vídeos já publicados, o publicar grava cards-youtube.txt com o minuto de cada um; me passe a lista
+  para eu pôr no Studio (Editor → Cards; a API do YouTube não deixa pôr cards). Depois de publicar, lembre-me de
+  acrescentar o vídeo em base/_videos-publicados.md.
 - Nunca peça chaves ou senhas no chat. Se o login vencer, me diga qual opção rodar (18/21).
 - Você não muda código: se faltar algo na forma de publicar, anote o pedido para o Engenheiro e me avise.
 ```

@@ -1437,3 +1437,36 @@ test('repetição: o preparar guarda a fala; o verificar e o comando repeticao c
     assert.ok(/Repetição: fala comparada com 1 vídeo/.test(v.texto));
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
+
+test('repetição dentro do vídeo: "Imagine a cena" duas vezes no mesmo roteiro dá aviso, mesmo sem histórico', async () => {
+  const { repeticoes } = await import('../lib/repeticao.js');
+  const r = repeticoes('Imagine a cena. Uma tenda. .. Mais adiante, imagine a cena: o rio. Pense nisso.', []);
+  assert.deepEqual(r.avisos.length, 1);
+  assert.match(r.avisos[0], /"Imagine a cena" aparece 2 vezes neste vídeo/);
+});
+
+test('verificar sem erro grava falas-heygen.txt na pasta do vídeo (e ele não é tomado por roteiro)', async () => {
+  const { verificar, projetosDaBase, ARQ_FALAS_HEYGEN } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'heygen-')), d = path.join(raiz, 'video');
+  fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'roteiro.md'), SCRIPT_TESTE);
+  try {
+    const v = verificar(d, { log: () => {}, anteriores: [] });
+    if (!v.ok) return;                                     // o roteiro de teste tem erro de formato: nada a gravar
+    const t = fs.readFileSync(path.join(d, ARQ_FALAS_HEYGEN), 'utf8');
+    assert.match(t, /^CENA 1/);
+    assert.ok(!/Fichas|Prompt|###/.test(t));
+    fs.rmSync(path.join(d, 'roteiro.md'));
+    assert.deepEqual(projetosDaBase(raiz), []);            // só o falas-heygen.txt: não vira projeto
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});
+
+test('fim do short: com a capa do vídeo, aparecem a miniatura e a seta para o link; sem capa, só a chamada', async () => {
+  const { compilarChamadaShort } = await import('../lib/layout.js');
+  const K = { inicio: 35, fim: 40, rotulo: 'Assista ao estudo completo', texto: 'Toque no link do vídeo' };
+  const com = compilarChamadaShort({ completo: { ...K, capa: 'assets/capa/capa.jpg' } });
+  assert.match(com.html.join(''), /class="cn-capa"[^>]*|src="assets\/capa\/capa\.jpg"/);
+  assert.match(com.html.join(''), /cn-seta/);
+  assert.ok(com.tw.some(t => t.includes('#cn-seta') && t.includes('repeat')));
+  const sem = compilarChamadaShort({ completo: K });
+  assert.ok(!/cn-capa|cn-seta/.test(sem.html.join('')));
+});

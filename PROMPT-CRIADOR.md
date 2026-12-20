@@ -40,6 +40,13 @@ IDENTIDADE DO CANAL
   - SEMPRE IGUAL: "Continue firme" no fim da cena 4 (a despedida depois dele pode variar um pouco).
   Fora disso, nenhuma frase de transição pronta ("Aqui está a resposta da nossa pergunta") pode se repetir entre vídeos,
   nem a mesma sequência de frases. O programa compara com os vídeos anteriores e avisa.
+  DENTRO DO MESMO VÍDEO, cada assinatura e cada momento de sentido aparece UMA vez só, na forma escolhida. Se a
+  história pede imersão em duas cenas, a segunda usa outras palavras ("Agora volte comigo até...", "Veja o
+  acampamento..."), nunca "Imagine a cena" de novo.
+- VÍDEOS JÁ PUBLICADOS: antes de escrever, leia `base/_videos-publicados.md` (a lista do canal, que eu atualizo). Se
+  algum estudo publicado conversa com este (mesmo personagem, mesma promessa, um paralelo), cite-o na fala, num momento
+  natural, uma ou duas vezes no máximo: "No nosso estudo sobre Abraão, vimos que...". Use o título como está na lista.
+  Nesse momento o YouTube mostra o card do vídeo citado. Liste cada citação nas Notas, em "**Referências:**".
 - Marcações de áudio: ".." = pausa curta, "..." = pausa longa. Use SEMPRE, em todas as cenas: são elas que dão
   ritmo e respiro à voz do avatar. Lugares naturais: depois de uma pergunta forte, antes de uma revelação, entre os quadros de um "Imagine a
   cena", depois de um versículo de impacto e antes do "Continue firme". Algo como 8 a 15 pausas por cena; nunca uma
@@ -99,9 +106,12 @@ ENTREGUE EXATAMENTE NESTE FORMATO (sem mais nada antes ou depois):
 **Ângulo:** (numa frase, o detalhe que quase ninguém percebe e que o estudo revela)
 **Personagens:** (cada um com idade aproximada e fase da vida em que aparece; ex.: Jacó (~100 anos, em Siquém) / Jacó jovem (em Betel))
 **Clima:** (o tom que domina o vídeo: ex.: sério e reflexivo, com esperança no fim)
+**Referências:** (só se a fala citar um vídeo já publicado; uma linha por citação:
+- Cena N: `trecho da fala onde o vídeo é citado, copiado palavra por palavra` → Título do vídeo como está na lista)
 
 Antes de entregar, confira: 4 cenas de 340–400 palavras (com as pausas), pausas em todas as cenas, toda aspa fechada,
-nenhuma leitura com mais de 40 palavras sem dividir, cada promessa da fala cumprida e o achado verdadeiro no original.
+nenhuma leitura com mais de 40 palavras sem dividir, cada promessa da fala cumprida, o achado verdadeiro no original e
+nenhuma assinatura ou expressão repetida dentro do vídeo.
 
 SALVAR PARA O REVISOR E A TÉCNICA (quando você tem acesso à pasta do canal)
 Só depois que eu disser que aprovei: salve o texto aprovado, exatamente como está (do "**Título Sugerido:**" até o fim das

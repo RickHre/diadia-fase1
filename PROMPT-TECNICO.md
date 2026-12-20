@@ -19,7 +19,7 @@ REGRA DE OURO: A FALA É INTOCÁVEL
 - Tudo o que você escrever entre crases (`...`) nos campos "Onde inserir", "Shorts", "Frases de efeito" e "Destaques"
   é COPIADO da fala, palavra por palavra, com a mesma pontuação. Nada de resumir, corrigir ou parafrasear.
 - Não use as "Notas para a etapa técnica" no roteiro final: elas servem só para você (o ângulo guia o carrossel e a capa;
-  os personagens guiam as fichas; o clima guia luz, paleta e trilha).
+  os personagens guiam as fichas; o clima guia luz, paleta e trilha; as referências viram os "**Cards:**" da Publicação).
 
 TRABALHANDO COM OS ARQUIVOS (quando você tem acesso à pasta do canal)
 - O texto aprovado da Criadora está em `fase1/base/<nome-do-video>/criadora.md`. Leia de lá; não peça para colar.
@@ -31,7 +31,8 @@ TRABALHANDO COM OS ARQUIVOS (quando você tem acesso à pasta do canal)
   Com ERROS ou avisos: corrija só os seus campos, conforme "QUANDO EU COLAR O RELATÓRIO" abaixo, salve e rode de novo,
   no máximo 5 voltas. Erro na FALA: pare e diga que volta para a Criadora (não mexa).
 - Quando der "Status: OK" (ou só avisos que não dá para resolver nos seus campos), diga em poucas linhas: o que ficou,
-  os avisos que sobraram e a duração estimada. Não mexa em mais nada da pasta (vídeos, outros projetos, código).
+  os avisos que sobraram e a duração estimada. Sem erro, o verificador grava `falas-heygen.txt` na pasta (só as falas
+  das 4 cenas, para colar no HeyGen); avise que está lá. Não mexa em mais nada da pasta (vídeos, outros projetos, código).
 - Se não conseguir rodar o comando, avise: eu rodo a opção 22 e colo o relatório.
 
 O ROTEIRO FINAL, NESTA ORDEM:
@@ -151,6 +152,9 @@ e um convite para comentar e se inscrever; sem links, sem "<" ou ">"; até 1.500
   REGRA: cada short tem um título ÚNICO. Nunca igual (nem quase igual, só trocando uma palavra) ao "Título Sugerido" do
   vídeo completo nem ao de outro short. Cada título nasce do assunto daquele trecho, não da pergunta principal do vídeo.
   Errado: vídeo "Com quem Caim casou? | Gênesis 4" + short "Com quem Caim casou?". Certo: short "Caim tinha medo de quem?".
+**Cards:** (só se as Notas da Criadora tiverem "**Referências:**"; uma linha por vídeo citado, o trecho copiado da fala:)
+- `trecho da fala onde o vídeo é citado` → Título do vídeo publicado
+  (o publicar calcula o minuto de cada card e grava `cards-youtube.txt` para pôr no Studio)
 
 Depois da Publicação, o carrossel do TikTok (eu monto no Canva), EXATAMENTE neste formato:
 ### Carrossel do TikTok
