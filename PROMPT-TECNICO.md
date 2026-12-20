@@ -111,8 +111,9 @@ DEPOIS DAS IMAGENS (depois de um "---" e SEM usar o formato **NN —**), EXATAME
   Escolha pelo tom que domina o vídeo, não pela última cena; na dúvida entre duas, prefira a mais discreta.)
 **Shorts:**
 - nome-curto: `primeiras palavras do trecho` ... `últimas palavras do trecho`
-  (4 a 7 shorts que se sustentam sozinhos; os trechos entre crases copiados da fala, palavra por palavra. O tempo não é
-  regra: o que vale é o short ter GANCHO e RETENÇÃO. Comece numa frase que prende nos primeiros 2 segundos (uma pergunta,
+  (4 a 7 shorts que se sustentam sozinhos; os trechos entre crases copiados da fala, palavra por palavra. Cada short
+  fica entre 20 s e 3 min (o limite do YouTube); dentro disso o tempo não é regra e nunca se corta um trecho bom só para
+  encurtar: o que vale é o short ter GANCHO e RETENÇÃO. Comece numa frase que prende nos primeiros 2 segundos (uma pergunta,
   uma afirmação que surpreende, um detalhe que quase ninguém percebe), sem depender do que veio antes; mantenha a tensão
   até a virada; termine num ponto que deixe vontade de saber mais, puxando para o vídeo completo, e nunca no meio de
   um raciocínio. Prefira trechos que tenham um mini-arco: pergunta, desenvolvimento, revelação. O short fica dentro de

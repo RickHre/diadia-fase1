@@ -99,7 +99,7 @@ export function verificarRoteiro(texto, { trilhas = null } = {}) {
   for (const c of cenas) {
     const res = rascunhoDaCena(c.words, { cena: c.n, ultima: c === cenas.at(-1), sugestoes: sug, principal });
     // avisos que dependem do vídeo de verdade (conflito de tela, lugar do lembrete) ficam para o rascunho
-    for (const a of res.avisos) if (!/ficou de fora|Inscrição:/.test(a)) avisos.push(`Cena ${c.n}: ${a.replace(/(\d+) s \(mais de 60 s/, '~$1 s (mais de 60 s')}`);
+    for (const a of res.avisos) if (!/ficou de fora|Inscrição:/.test(a)) avisos.push(`Cena ${c.n}: ${a.replace(/^(Short "[^"]+": )(\d+) s/, '$1~$2 s')}`);
     for (const s of res.saidas.filter(s => s.id.startsWith('short-'))) {
       const i = ocorrencias(c.words, tokens(s.de).join(' '))[0]?.i, j = ocorrencias(c.words, tokens(s.ate).join(' '), i ?? 0)[0]?.j;
       shortsAchados.set(s.id.slice(6), { cena: c.n, dur: i != null && j != null ? c.words[j].end - c.words[i].start : null });

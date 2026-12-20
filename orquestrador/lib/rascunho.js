@@ -1,5 +1,7 @@
 import { ocorrencias } from './ancoras.js';
 import { norm, tokens } from './texto.js';
+// Duração de um short: o YouTube Shorts aceita até 3 min; abaixo de 20 s não dá para ter gancho, desenvolvimento e virada.
+export const SHORT_MIN = 20, SHORT_MAX = 180;
 
 // Rascunho automático da Folha Mestre de uma cena, a partir da transcrição (já corrigida pelo script) e das
 // "Sugestões de edição" do roteiro. Sem IA: regras fixas do canal.
@@ -435,7 +437,7 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     else avisos.push(`Inscrição: não achei lugar para o lembrete perto do fim da cena ${cena}; ficou sem.`);
   }
 
-  // shorts das sugestões que caem nesta cena
+  // shorts das sugestões que caem nesta cena (fora de SHORT_MIN–SHORT_MAX s: aviso)
   const saidas = [{ id: 'completo', formato: '16:9' }];
   for (const s of sugestoes.shorts ?? []) {
     // tolerante: o avatar às vezes fala uma palavra a mais ou a menos ("registra a luta"); tenta começos e fins mais curtos
@@ -445,7 +447,8 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     const b = [5, 3, 2].map(n => ocorrencias(words, fimT.slice(-n).join(' '), a.i)[0]).find(Boolean);
     if (!b) continue;                                     // começo parecido numa cena, mas o short não está nela (o rascunho avisa se não achar em nenhuma)
     const dur = words[b.j].end - words[a.i].start;
-    if (dur > 60) avisos.push(`Short "${s.nome}": ${dur.toFixed(0)} s (mais de 60 s; o YouTube Shorts aceita até 3 min, mas o ideal é até 55 s).`);
+    if (dur > SHORT_MAX) avisos.push(`Short "${s.nome}": ${dur.toFixed(0)} s (mais de ${SHORT_MAX} s, o limite do YouTube Shorts).`);
+    else if (dur < SHORT_MIN) avisos.push(`Short "${s.nome}": ${dur.toFixed(0)} s (menos de ${SHORT_MIN} s: curto demais para ter gancho e virada).`);
     saidas.push({ id: `short-${s.nome}`, formato: '9:16', ...trecho(a.i, b.j) });
   }
 
