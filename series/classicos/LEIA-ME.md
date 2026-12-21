@@ -125,6 +125,27 @@ Depois: Revisor (`PROMPT-REVISOR.md`, pedindo também para conferir as falas do 
 biografia) → Técnica (`PROMPT-TECNICO.md`) → Produção, tudo como num vídeo normal. As falas do Spurgeon entre aspas
 aparecem na tela como citação (o programa já faz isso com qualquer fala entre aspas sem versículo antes).
 
+### Recado para a Técnica (cole depois do `PROMPT-TECNICO.md` e do texto verificado)
+```
+Este vídeo é da série "Pregações Clássicas": o avatar comenta um sermão de Charles Spurgeon (Londres, 1862).
+O prompt técnico é o de sempre; só acrescente isto:
+- As falas do Spurgeon (Spurgeon disse: "...") NÃO são versículos: não use selo nem painel da Bíblia nelas.
+  Elas já aparecem na tela como citação. Não repita essas frases num destaque "frase" por cima.
+- Imagens: as da cena 1 sobre a dor de hoje são atuais (pessoa acordada de madrugada, celular, contas).
+  As do Spurgeon e das ilustrações dele são de época: Londres vitoriana, inverno de 1862, um pregador jovem de
+  27 anos, cabelo escuro repartido, rosto sem barba (a barba veio anos depois), terno escuro, num grande púlpito de madeira, igreja lotada,
+  luz de lampião a gás; o carregador e o comerciante com roupas do século 19. Mantenha o mesmo rosto do Spurgeon
+  em todas as imagens. As do barco de Pedro seguem o estilo bíblico de sempre.
+- Paleta: caramelo (é a mais perto do sépia e dourado da série).
+- Shorts: a Criadora deixou uma "Ideia de short" no fim do texto; use como um dos shorts (começa na fala do
+  Spurgeon, fim seco). Os outros, como sempre.
+- Capa: o Spurgeon em estilo de retrato antigo (gravura, tons sépia e dourado), olhando para a câmera, sério e
+  acolhedor; o texto da capa completa o título, como sempre.
+- Carrossel: "Estudo Bíblico | 1 Pedro 5" em todos os slides, como de costume.
+- Descrição: no fim, "Sermão: 'A Cure for Care', Charles H. Spurgeon, 12/01/1862 (domínio público). Tradução e
+  adaptação: Diálogo Diário." e o link do estudo de Abraão (Gênesis 15).
+```
+
 ### Como saber se o teste deu certo (olhar com a Analista depois de ~7 dias)
 - O vídeo longo passa a média dos longos do canal (hoje 7 a 48 views) e a retenção não cai na cena 1 (quem foi o pregador).
 - Os shorts da série puxam gente para o vídeo longo e para o estudo da ponte.
