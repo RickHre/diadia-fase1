@@ -171,12 +171,22 @@ Depois da Publicação, o carrossel do TikTok (eu monto no Canva), EXATAMENTE ne
 ### Carrossel do TikTok
 **Prompt para o Canva:**
 ```
-(um prompt pronto para colar no Canva, em português: "Crie um carrossel para TikTok, 1080x1350, 7 slides, estilo
-cinematográfico bíblico, [fundo e clima do vídeo], fonte bold branca, texto pequeno embaixo "Estudo Bíblico | Livro N"
-em todos os slides e a marca "@DialogoDiarioOficial" pequena e legível num canto limpo (fundo liso, sem texto,
-rosto ou detalhe importante por trás), sempre no mesmo lugar, com o SELO do canal (a imagem enviada) pequeno ao lado
-do @, um pouco maior na primeira e na última imagem; use o selo exatamente como enviado. Nomeie cada imagem gerada conforme a ordem: 01, 02, 03, 04, 05, 06, 07."
-e depois uma linha por slide: Slide 01 - imagem 01: "texto grande" / "texto menor", imagem de [cena].
+(um prompt pronto para colar no Canva, em português, seguindo o padrão do canal (fase1/canal/carrossel-padrao.md).
+Escolha o MODELO: "foto" (padrão: a força está nas cenas da história) ou "leitura" (a força está nas palavras:
+explicações, listas, comparações, versículos em sequência; foto só na capa, e se quiser no fechamento, e os slides do
+meio só com texto, para a imagem não tirar o foco).
+Modelo foto: "Crie um carrossel para TikTok, 1080x1350, 7 slides. Em cada slide, foto cinematográfica bíblica nos 60% de
+cima ([fundo e clima do vídeo], luz dourada) e, embaixo, faixa lisa verde-oliva bem escura (#26260F) com o título em
+branco, negrito, fonte sem serifa forte (tipo Montserrat), sem ponto final, e o texto menor em creme (#F3E2BD), grande
+o bastante para ler no celular. Slide 01 com o título em MAIÚSCULAS.
+Modelo leitura: o mesmo, mas só o slide 01 (e o 07, se eu pedir) tem foto; os slides do meio têm o fundo inteiro liso
+#26260F, um número ou fio dourado pequeno no topo, título grande à esquerda e o texto menor logo abaixo, no meio do slide.
+Nos dois modelos, rodapé igual em todos os slides: fio dourado (#C8913A) fino de margem a margem; embaixo dele, à
+esquerda "Estudo Bíblico | Livro N" e à direita o SELO do canal (a imagem enviada, sem o fundo azul, exatamente como
+enviado) + "@DialogoDiarioOficial", em branco e negrito, na mesma linha; o selo um pouco maior na primeira e na última
+imagem. Nomeie cada imagem gerada conforme a ordem: 01, 02, 03, 04, 05, 06, 07."
+e depois uma linha por slide: Slide 01 - imagem 01: "texto grande" / "texto menor", imagem de [cena]
+(no modelo leitura, os slides do meio dizem "só texto" no lugar da imagem). A imagem mostra o que o texto diz.
 Slide 01 = título forte (gancho) + subtítulo com a pergunta do vídeo e a referência;
 slides 02 a 06 = os pontos principais do estudo, na ordem do vídeo (uma ideia por slide; frase grande de até 8 palavras
 e frase menor de até 15, com a referência bíblica quando houver);
