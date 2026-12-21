@@ -61,6 +61,8 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       fim = Math.min(fim, ini + max);
       const tarde = itens.find(it => it.t > fim - 1.2);
       if (tarde) { const m = `a linha "${tarde.texto}" é falada em ${fmt(tarde.t)}, mas a frase sai em ${fmt(fim)} (máximo ${max} s): comece o "de" mais perto ou divida em duas frases`; erros.push(`Evento ${ev.id}: ${m}.`); eventos.push({ id: ev.id, tipo: ev.tipo, erro: m }); continue; }
+      for (const it of itens) if (palavrasDoItem(it.texto) > LINHA_MAX)
+        avisos.push(`Evento ${ev.id}: a linha "${it.texto}" do painel tem mais de ${LINHA_MAX} palavras; o painel é um resumo da ideia (até ${LINHA_MAX} palavras por linha; o "em" continua o trecho falado).`);
     }
     if (ev.tipo === 'encerramento') fim = total;                                 // o encerramento vai até o fim do vídeo
     const painel = ev.tipo === 'destaque' || ev.tipo === 'referencia' || ev.tipo === 'palavra';
@@ -324,6 +326,8 @@ export function segurarDestaques(evs, perfil, total) {
 
 // Lista da lateral (palavras): cada item com no máximo 3 palavras (padrão do canal desde 21/12/2026).
 export const ITEM_MAX = 3;
+// Painel da esquerda (frase): cada linha com no máximo 4 palavras, um resumo da ideia (padrão do canal desde 21/12/2026).
+export const LINHA_MAX = 4;
 export const palavrasDoItem = (t) => String(t).split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;
 export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento', 'frase', 'inscricao'];
 // Chamada de inscrição: momentos (s desde o início, para 5,5 s; encolhem se o trecho for menor) do cartão, dos cliques e da saída.

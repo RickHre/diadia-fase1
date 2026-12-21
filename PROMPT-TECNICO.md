@@ -141,7 +141,9 @@ DEPOIS DAS IMAGENS (depois de um "---" e SEM usar o formato **NN —**), EXATAME
     com 1 ou 2 itens (repetições como "Ló demorava. A mulher demorava.", contrastes, perguntas, "1º detalhe")
     o programa mostra como painel com o texto em destaque; "1º detalhe", "2º detalhe"... também viram painel, com o
     número como rótulo em cima (ex.: → 1º detalhe / O corpo dela saiu / porque foi puxado);
-  painel = frase em painel lateral que desloca o avatar (2 linhas de até 5 palavras; "rótulo" opcional, acima);
+  painel = frase em painel lateral que desloca o avatar (2 linhas de até 4 palavras cada, um RESUMO da ideia e não a
+    fala transcrita: "Quando você não consegue olhar, ele abre os seus olhos" vira → Sem forças para olhar / Ele abre
+    seus olhos; linha com mais de 4 palavras dá aviso; "rótulo" opcional, acima);
     use nas ideias mais fortes e nos pares; o trecho de um painel tem até ~15 palavras (ele fica no máximo 7 s);
   grave = som grave com aproximação leve, sem texto; use em revelações curtas e viradas ("o Senhor vai destruir este lugar"),
     no máximo 3 por cena;

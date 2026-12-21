@@ -297,6 +297,9 @@ test('v2: frase — linhas entram quando faladas, realce dourado, no máximo 7 s
   const r = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 });
   assert.deepEqual(r.erros, []);
   const e = r.eventos.find(x => x.id === 'f1');
+  assert.ok(!r.avisos.some(a => a.includes('linha')), 'linhas curtas: sem aviso');
+  const linhaLonga = montarPlano(folhaV2([{ id: 'f1', tipo: 'frase', de: 'Antes de entender', ate: 'aquele estrangeiro.', linhas: ['A decisão', { texto: 'a decisão corajosa de Rebeca', em: 'de Rebeca,' }] }]), words, perfil2, { duracaoVideo: 69.5 });
+  assert.ok(linhaLonga.avisos.some(a => a.includes('f1') && a.includes('mais de 4 palavras')));
   assert.ok(e.fim - e.inicio <= 7 + 1e-9, 'no máximo 7 s');
   const s = r.plano.saidas[0], el = s.elementos.find(x => x.id === 'f1');
   assert.equal(el.itens.length, 2);

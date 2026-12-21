@@ -1,6 +1,6 @@
 import { ocorrencias } from './ancoras.js';
 import { norm, tokens } from './texto.js';
-import { ITEM_MAX, palavrasDoItem } from './plano.js';
+import { ITEM_MAX, LINHA_MAX, palavrasDoItem } from './plano.js';
 // Duração de um short: o YouTube Shorts aceita até 3 min; abaixo de 20 s não dá para ter gancho, desenvolvimento e virada.
 export const SHORT_MIN = 20, SHORT_MAX = 180;
 
@@ -362,13 +362,19 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
       if (longos.length) avisos.push(`Destaque (texto) na cena ${cena}: ${longos.map(t => `"${t}"`).join(', ')} com mais de ${ITEM_MAX} palavras; a lista da lateral pede itens de 1 a ${ITEM_MAX} palavras.`);
       cand.push({ prio: 2, ev: { id: id('p'), tipo: 'palavras', ...trecho(i, j), itens: itensNoTrecho(words, i, j, itens) } }); marcar(i, j);
     }
-    else painelDeItens(i, j, itens, 2);
+    else {
+      const longas = itens.length <= 2 ? itens.filter(t => palavrasDoItem(t) > LINHA_MAX) : [];
+      if (longas.length) avisos.push(`Destaque (texto) na cena ${cena}: ${longas.map(t => `"${t}"`).join(', ')} com mais de ${LINHA_MAX} palavras; no painel, cada linha é um resumo de até ${LINHA_MAX} palavras.`);
+      painelDeItens(i, j, itens, 2);
+    }
   }
 
   // frases de efeito das sugestões (painel com 2 linhas, no máximo ~6,5 s)
   for (const f of (sugestoes.frases ?? []).filter(x => x.cena === cena)) {
     const oc = acharTrecho(f.trecho);
     if (!oc) { avisos.push(`Frase "${f.linhas.join(' / ')}": o trecho \`${f.trecho}\` não está na fala da cena ${cena}.`); continue; }
+    const longas = f.linhas.filter(t => palavrasDoItem(t) > LINHA_MAX);
+    if (longas.length) avisos.push(`Painel na cena ${cena}: ${longas.map(t => `"${t}"`).join(', ')} com mais de ${LINHA_MAX} palavras; cada linha do painel é um resumo de até ${LINHA_MAX} palavras.`);
     let { i, j } = oc;
     while (i < j - 2 && words[j].end - words[i].start > 6.5) i++;
     if (i !== oc.i) avisos.push(`Frase "${f.linhas.join(' / ')}": trecho longo demais para 7 s; começa em ${fala(i, i + 3)}.`);
