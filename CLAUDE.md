@@ -45,8 +45,8 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
    Acervo: o `arquivar` cria dois releases no repositório privado: o backup (`<tag>`, sem as partes) e "TikTok · <video>" (`tiktok-<tag>`, `listarTiktok` em lib/acervo.js: partes + mídias de `<video>/tiktok` sem `_*`, com nomes soltos como `carrossel-01.png`, + `tiktok-legendas.txt`). O usuário baixa esse pacote pelo site e posta à mão pelo PC.
    Carrossel: o roteiro traz "### Carrossel do TikTok" (prompt do Canva + Título/Descrição/Hashtags); o `preparar` cria
    `tiktok/_prompt-carrossel-canva.txt`, `tiktok/carrossel/` (o usuário baixa as imagens do Canva ali) e `tiktok/carrossel.txt`.
-   Marca: toda mídia extra (carrossel, cartões, foto) leva "@DialogoDiarioOficial" (sempre sem acento) num lugar limpo; o `preparar` acrescenta essa
-   regra ao prompt do Canva se o roteiro não citar a marca.
+   Marca: toda mídia extra (carrossel, cartões, foto) leva "@DialogoDiarioOficial" (sempre sem acento) e o selo do canal (`canal/identidade/selo.png`, enviado ao Canva como imagem) num lugar limpo; o `preparar` acrescenta essas
+   regras ao prompt do Canva se o roteiro não citar a marca ou o selo (`comMarca` em lib/tiktok.js).
    Capa: "### Capa do YouTube" no roteiro → `capa-prompt.txt` na pasta do vídeo; o usuário gera a imagem fora e salva `capa.jpg`
    (o `publicar` envia como miniatura). Regra do canal: o título pergunta (aplicação para a vida; personagem só em passagem conhecida), a capa dá a pista, nunca a resposta completa (1–3 palavras, nunca repete o título; luz, pose e personagens seguem a história).
 

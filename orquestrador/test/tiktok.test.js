@@ -316,9 +316,10 @@ test('tiktok mídias: vídeos da pasta vão como rascunho na ordem; foto e carro
 
 test('carrossel: a marca do canal entra no prompt do Canva (uma vez só)', () => {
   const p = tt.comMarca('Crie um carrossel para TikTok, 7 slides.');
-  assert.ok(p.includes('@DialogoDiarioOficial') && /canto limpo/.test(p));
+  assert.ok(p.includes('@DialogoDiarioOficial') && /canto limpo/.test(p) && /SELO do canal/.test(p));
   assert.equal(tt.comMarca(p), p);
-  assert.equal(tt.comMarca('Slides com @DiálogoDiárioOficial embaixo.'), 'Slides com @DiálogoDiárioOficial embaixo.');
+  assert.equal(tt.comMarca('Slides com @DiálogoDiárioOficial e o selo embaixo.'), 'Slides com @DiálogoDiárioOficial e o selo embaixo.');
+  assert.match(tt.comMarca('Slides com @DiálogoDiárioOficial embaixo.'), /SELO do canal/, 'com o @ mas sem o selo: acrescenta só o selo');
   assert.equal(tt.comMarca(''), '');
 });
 

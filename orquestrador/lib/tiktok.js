@@ -329,12 +329,17 @@ export function lerCarrossel(textoRoteiro) {
 export const MARCA = '@DialogoDiarioOficial';
 export const REGRA_MARCA = `Em TODOS os slides, a marca "${MARCA}" em letra pequena e legível, num canto limpo `
   + '(fundo liso, sem texto, rosto ou detalhe importante por trás), sempre no mesmo lugar, com contraste para ler bem.';
-// Garante a regra da marca no prompt do Canva (se o roteiro já citar a marca, fica como está).
+// O selo do canal (canal/identidade/selo.png) entra como imagem enviada ao Canva: a IA do Canva não desenha o selo igual.
+export const REGRA_SELO = 'Junto da marca, o SELO do canal (a imagem do selo que enviei: livro aberto com chama dourada '
+  + 'num círculo azul-marinho), pequeno, ao lado do @; na primeira e na última imagem ele pode ficar um pouco maior. '
+  + 'Use o selo exatamente como enviado, sem redesenhar.';
+// Garante as regras da marca e do selo no prompt do Canva (o que o roteiro já citar fica como está).
 export function comMarca(prompt) {
   const p = String(prompt ?? '').trim();
   if (!p) return p;
   const sem = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  return sem(p).includes(sem(MARCA)) ? p : `${p}\n\n${REGRA_MARCA}`;
+  const falta = [!sem(p).includes(sem(MARCA)) && REGRA_MARCA, !/\bselo\b/.test(sem(p)) && REGRA_SELO].filter(Boolean);
+  return falta.length ? `${p}\n\n${falta.join(' ')}` : p;
 }
 // Texto do .txt do carrossel, no formato que o envio lê.
 export function textoDoCarrossel(c) {

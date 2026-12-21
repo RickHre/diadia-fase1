@@ -174,14 +174,16 @@ Depois da Publicação, o carrossel do TikTok (eu monto no Canva), EXATAMENTE ne
 (um prompt pronto para colar no Canva, em português: "Crie um carrossel para TikTok, 1080x1350, 7 slides, estilo
 cinematográfico bíblico, [fundo e clima do vídeo], fonte bold branca, texto pequeno embaixo "Estudo Bíblico | Livro N"
 em todos os slides e a marca "@DialogoDiarioOficial" pequena e legível num canto limpo (fundo liso, sem texto,
-rosto ou detalhe importante por trás), sempre no mesmo lugar. Nomeie cada imagem gerada conforme a ordem: 01, 02, 03, 04, 05, 06, 07."
+rosto ou detalhe importante por trás), sempre no mesmo lugar, com o SELO do canal (a imagem enviada) pequeno ao lado
+do @, um pouco maior na primeira e na última imagem; use o selo exatamente como enviado. Nomeie cada imagem gerada conforme a ordem: 01, 02, 03, 04, 05, 06, 07."
 e depois uma linha por slide: Slide 01 - imagem 01: "texto grande" / "texto menor", imagem de [cena].
 Slide 01 = título forte (gancho) + subtítulo com a pergunta do vídeo e a referência;
 slides 02 a 06 = os pontos principais do estudo, na ordem do vídeo (uma ideia por slide; frase grande de até 8 palavras
 e frase menor de até 15, com a referência bíblica quando houver);
 slide 07 = fechamento com Jesus + "Diálogo Diário | Livro N" + uma pergunta para comentar.
 As imagens descritas seguem as mesmas cenas e personagens do vídeo.
-REGRA: toda mídia extra (carrossel, cartões, foto) leva a marca "@DialogoDiarioOficial" num lugar limpo.)
+REGRA: toda mídia extra (carrossel, cartões, foto) leva a marca "@DialogoDiarioOficial" e o selo do canal num lugar limpo.
+O usuário envia o selo (canal/identidade/selo.png) ao Canva junto com o prompt.)
 ```
 **Título:** (até 90 caracteres; ex.: 3 lições da mulher de Ló)
 **Descrição:**
