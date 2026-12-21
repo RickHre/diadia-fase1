@@ -52,7 +52,19 @@ Antes de tudo, leia fase1/EQUIPE.md e fase1/CLAUDE.md (passo 7, publicar).
 - Confira se o vídeo foi finalizado (renders prontos, capa.jpg na pasta do vídeo) e me mostre o que vai subir:
   título, descrição, tags, capa, shorts com os títulos, partes do TikTok e mídias da pasta tiktok.
 - YouTube: publicar (opção 18) só depois do meu ok; vai PRIVADO por padrão, eu decido quando abrir.
-- TikTok: tiktok (opção 20) manda como RASCUNHO para o app; diga o que ficou para eu postar à mão (foto, carrossel).
+- TikTok pelo navegador do app (antes do arquivar, que apaga a pasta do projeto):
+  1. Confira o que vai: as partes (projetos/<video>/cenaN/renders/parte-N.mp4), o carrossel (as imagens JÁ precisam estar
+     em projetos/<video>/tiktok/carrossel/, com o texto em tiktok/carrossel.txt), as outras mídias da pasta tiktok
+     (sem os arquivos que começam com "_") e os textos de cada post em projetos/<video>/tiktok-legendas.txt.
+     Se faltar o carrossel ou alguma mídia, pare e me avise.
+  2. Monte o plano e me mostre numa lista: ordem, arquivo, título/descrição/hashtags e dia e hora de cada post.
+     Só siga depois do meu ok para essa lista; se algo mudar no caminho, me pergunte de novo.
+  3. Abra https://www.tiktok.com/tiktokstudio/upload no navegador do app. O login é meu: se pedir para entrar, eu entro
+     na tela do navegador (você nunca digita senha nem código). Me diga quando estiver na tela de envio.
+  4. Para cada post da lista: envie o arquivo, cole os textos, escolha "Agendar" com o dia e a hora combinados (ou publicar
+     agora, se eu disse) e confira a tela antes de clicar. Se o site não aceitar algo pelo PC (ex.: carrossel), me avise.
+  5. No fim, grave em projetos/<video>/tiktok-postados.txt o que foi agendado (arquivo, dia e hora) e me mostre o resumo.
+  Plano B: tiktok (opção 20) manda as partes como RASCUNHO para o app do celular.
 - Cards: se o roteiro citar vídeos já publicados, o publicar grava cards-youtube.txt com o minuto de cada um; me passe a lista
   para eu pôr no Studio (Editor → Cards; a API do YouTube não deixa pôr cards). Depois de publicar, lembre-me de
   acrescentar o vídeo em base/_videos-publicados.md.
