@@ -41,6 +41,8 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
         itens.push({ texto, t: seg(words[a.i].start) }); cursor = a.i + 1;
       }
       if (falhou) { erros.push(`Evento ${ev.id}: ${falhou}.`); eventos.push({ id: ev.id, tipo: ev.tipo, erro: falhou }); continue; }
+      if (ev.tipo === 'palavras') for (const it of itens) if (palavrasDoItem(it.texto) > ITEM_MAX)
+        avisos.push(`Evento ${ev.id}: o item "${it.texto}" tem mais de ${ITEM_MAX} palavras; a lista da lateral é só com textos curtos (resuma em 1 a ${ITEM_MAX} palavras no "texto"; o "em" continua o trecho falado).`);
     }
     if (ev.tipo === 'frase') {                                                    // painel animado à esquerda: cada linha entra quando é falada; no máximo perfil.frase.max s
       const F = perfil.frase ?? {}, max = ev.duracao ?? F.max ?? 7;
@@ -77,7 +79,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
   pares(brolls, (a, b) => `Eventos ${a.id} e ${b.id}: dois b-rolls ao mesmo tempo (${fmt(Math.max(a.inicio, b.inicio))}).`);
   // Zonas de tela: duas coisas na mesma zona ao mesmo tempo é erro; o centro (gancho, citação, encerramento) cobre todas as outras.
   const zonas = ok.flatMap(zonasDoEvento);
-  const NOME = { painel: 'dois painéis', canto: 'duas Bíblias no canto', centro: 'duas telas centrais', inferior: 'dois textos no terço inferior', lateral: 'dois números na lateral' };
+  const NOME = { painel: 'dois painéis', canto: 'duas Bíblias no canto', centro: 'duas telas centrais', inferior: 'dois textos no terço inferior', lateral: 'duas coisas na lateral direita (listas, números, contadores)' };
   for (let x = 0; x < zonas.length; x++) for (let y = x + 1; y < zonas.length; y++) {
     const a = zonas[x], b = zonas[y];
     if (a.id === b.id || !sobrepoe(a, b)) continue;
@@ -297,6 +299,9 @@ export function paginasDeCitacao(palavras, letras) {
 }
 
 // ---------- Layout padrão do canal (perfil diadia-v2) ----------
+// Lista da lateral (palavras): cada item com no máximo 3 palavras (padrão do canal desde 21/12/2026).
+export const ITEM_MAX = 3;
+export const palavrasDoItem = (t) => String(t).split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;
 export const ELEMENTOS = ['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'encerramento', 'frase', 'inscricao'];
 // Chamada de inscrição: momentos (s desde o início, para 5,5 s; encolhem se o trecho for menor) do cartão, dos cliques e da saída.
 export function temposInscricao(e) {
@@ -306,7 +311,7 @@ export function temposInscricao(e) {
   if (e.sino !== false) cliques.push(T(e.curtir !== false ? 3.5 : 2.45));
   return { k, entra: T(0), cliques, cursorSai: T(Math.min(4.3, (cliques.at(-1) - e.inicio) / k + 0.7)) };
 }
-const ZONA = { inscricao: 'inferior', destaque: 'painel', palavra: 'painel', frase: 'painel', gancho: 'centro', citacao: 'centro', encerramento: 'centro', palavras: 'inferior', topico: 'inferior', numero: 'lateral', contador: 'lateral' };
+const ZONA = { inscricao: 'inferior', destaque: 'painel', palavra: 'painel', frase: 'painel', gancho: 'centro', citacao: 'centro', encerramento: 'centro', palavras: 'lateral', topico: 'inferior', numero: 'lateral', contador: 'lateral' };
 
 // Em que parte da tela (e quando) cada evento aparece. A referência com leitura ocupa o canto (selo) e, na leitura, o painel.
 export function zonasDoEvento(e) {

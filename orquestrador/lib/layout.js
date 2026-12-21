@@ -5,7 +5,7 @@ const ICONE = { like: 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.3
 
 // Elementos do layout padrão do canal (perfil diadia-v2): gancho, palavras-chave, contador, número, tópico, citação,
 // cartão de palavra do original e encerramento. Cada função devolve HTML + linhas de timeline; o CSS sai de cssLayout().
-// Zonas: centro (gancho, citação, encerramento) · inferior (palavras, tópico) · lateral (número, contador) · painel (palavra).
+// Zonas: centro (gancho, citação, encerramento) · inferior (tópico, inscrição) · lateral direita (palavras, número, contador) · painel (palavra).
 
 const n = (x) => Number(Number(x).toFixed(3));
 const J = JSON.stringify;
@@ -28,10 +28,14 @@ export function compilarElementos(s, perfil) {
     }
 
     if (e.tipo === 'palavras') {
-      const chips = e.itens.map((it, k) => `<span class="chip" id="${e.id}-c${k}">${esc(it.texto)}</span>`).join('');
-      clip(e, 'inferior', `<div class="chips" id="${e.id}-cs">${chips}</div>`);
-      e.itens.forEach((it, k) => tw.push(`tl.fromTo('#${e.id}-c${k}', { opacity: 0, y: 30, scale: 0.9 }, { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: 'back.out(1.8)' }, ${it.t});`));
-      tw.push(`tl.to('#${e.id}-cs', { opacity: 0, y: 20, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
+      // lista curta na lateral direita: cada item entra quando é falado, com o número e um traço dourado embaixo
+      const itens = e.itens.map((it, k) => `<div class="li" id="${e.id}-c${k}"><span class="li-n">${k + 1}</span><span class="li-c"><span class="li-t">${esc(it.texto)}</span><span class="li-u" id="${e.id}-u${k}"></span></span></div>`).join('');
+      clip(e, 'lateral', `<div class="li-sombra" id="${e.id}-sb"></div><div class="lista" id="${e.id}-cs">${itens}</div>`);
+      tw.push(`tl.fromTo('#${e.id}-sb', { opacity: 0 }, { opacity: 1, duration: 0.45, ease: 'power2.out' }, ${e.itens[0]?.t ?? e.inicio});`);
+      e.itens.forEach((it, k) => tw.push(
+        `tl.fromTo('#${e.id}-c${k}', { opacity: 0, x: 50 }, { opacity: 1, x: 0, duration: 0.45, ease: 'back.out(1.6)' }, ${it.t});`,
+        `tl.fromTo('#${e.id}-u${k}', { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power2.out' }, ${n(it.t + 0.15)});`));
+      tw.push(`tl.to(['#${e.id}-cs', '#${e.id}-sb'], { opacity: 0, x: 30, duration: 0.4, ease: 'power2.in' }, ${sai(e)});`);
     }
 
     if (e.tipo === 'contador') {
@@ -204,8 +208,12 @@ export function cssLayout(s, perfil) {
 .gancho{position:relative;max-width:${v ? '86%' : '72%'};text-align:center;font-weight:800;font-size:${px(v ? 96 : 92)};line-height:1.12;${sombra}}
 .barra-c{position:absolute;left:50%;margin-left:-${px(W * 0.06)};width:${px(W * 0.12)};height:${px(v ? 12 : 10)};top:${v ? '62%' : '70%'};background:${C.acento};border-radius:99px}
 .inferior{z-index:25;pointer-events:none}
-.chips{position:absolute;left:0;right:0;${v ? `top:${px(H * 0.58)}` : `bottom:${px(H * 0.1)}`};display:flex;flex-wrap:wrap;justify-content:center;gap:${px(v ? 18 : 22)}}
-.chip{display:inline-block;padding:${v ? '14px 30px' : '12px 30px'};border-radius:99px;background:${cartao};border:3px solid ${C.acento};font-weight:800;font-size:${px(v ? 58 : 54)};line-height:1.1;box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0}
+.li-sombra{position:absolute;right:0;${v ? `top:${px(H * 0.42)};height:${px(H * 0.3)};width:${px(W * 0.7)};-webkit-mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent)` : `top:0;bottom:0;width:${px(W * 0.36)}`};background:linear-gradient(270deg, ${fundo}B8, ${fundo}73 60%, ${fundo}00);opacity:0}
+.lista{position:absolute;right:${px(W * (v ? 0.06 : 0.07))};top:${px(H * (v ? 0.49 : 0.31))};display:flex;flex-direction:column;gap:${px(v ? 28 : 22)}}
+.li{display:flex;align-items:center;opacity:0}
+.li-n{flex:none;display:flex;align-items:center;justify-content:center;width:${px(v ? 56 : 52)};height:${px(v ? 56 : 52)};margin-right:${px(v ? 24 : 22)};border-radius:50%;background:${C.acento};color:${fundo};font-weight:800;font-size:${px(v ? 34 : 30)}}
+.li-t{display:block;white-space:nowrap;font-weight:800;font-size:${px(v ? 56 : 50)};line-height:1.15;${sombra}}
+.li-u{display:block;height:${px(v ? 6 : 5)};margin-top:${px(4)};background:${C.acento};border-radius:99px;transform-origin:0% 50%;transform:scaleX(0)}
 .lateral{z-index:25;pointer-events:none}
 .cartao{position:absolute;box-sizing:border-box;background:${cartao};border-radius:${px(v ? 32 : 28)};border-left:${px(v ? 10 : 8)} solid ${C.acento};box-shadow:0 12px 40px rgba(0,0,0,.5);padding:${v ? '28px 40px' : '26px 40px'}}
 .num,.cont{${v ? `left:50%;transform:translateX(-50%);top:${px(H * 0.47)}` : `right:${px(W * 0.06)};top:${px(H * 0.24)}`};min-width:${px(v ? 520 : 420)};text-align:center}

@@ -306,7 +306,7 @@ zoom contínuo bem lento, aproximação automática quando entra palavra/número
 | Tipo | Âncora | Campos | Onde aparece |
 |---|---|---|---|
 | `gancho` | `de` + `ate` ou `em` | `texto` | centro, véu escuro (abertura) |
-| `palavras` | `de` + `ate` | `itens`: `["Sem", "Cam"]` ou `[{ "texto": "40 dias de chuva", "em": "a chuva caindo" }]` | terço inferior; cada item entra quando é falado |
+| `palavras` | `de` + `ate` | `itens`: `["Sem", "Cam"]` ou `[{ "texto": "40 dias", "em": "a chuva caindo" }]` | lista numerada na lateral direita (itens de 1 a 3 palavras; mais dá aviso); cada item entra quando é falado |
 | `contador` | `de` + `ate` | `itens` (mesmo formato) | cartão na lateral que troca a cada item ("Ano 1 → Ano 5 → Ano 20") |
 | `numero` | `em` (ou trecho) | `valor` (número conta de 0 até ele; texto aparece pronto), `unidade`, `rotulo` | cartão na lateral |
 | `topico` | `em` | `numero`, `texto` | faixa no terço inferior ("1 · O betume") |

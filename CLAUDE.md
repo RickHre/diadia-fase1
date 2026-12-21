@@ -58,7 +58,7 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
   Se falhar: no PC (se o `instalar-alinhador.cmd` foi rodado), senão Whisper (Groq). `--alinhar-pc`/`--whisper` ou `TRANSCRICAO=` no `.env` escolhem outro.
 - Âncoras (`em`, `de`, `ate`) são trechos LITERAIS da fala; precisam ser únicos (senão use `"ocorrencia"`). O `ate` é procurado depois do `de`.
 - Regra dos 7 s: no máximo ~7 s sem estímulo na tela. Os destaques vêm do roteiro ("**Destaques:**": texto com 3 itens = `palavras`
-  no terço inferior (só listas de 3, padrão do canal); texto com 1, 2 ou 4 itens e painel = `frase`; grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que
+  numa lista numerada na lateral direita (só listas de 3, itens de 1 a 3 palavras: resumo, não a frase; mais que isso dá aviso; padrão do canal); texto com 1, 2 ou 4 itens e painel = `frase`; grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que
   ainda sobrar vazio ganha uma aproximação leve do avatar no `gerar` (respiro). Valide pela cena 1 antes das outras.
 - Uma `frase` dura no máximo 7 s; zonas da tela não podem se sobrepor (o `gerar` diz quem conflita, pelo `id`).
 - Prompts de imagem: só descrições positivas (o gerador Z-Image não entende "avoid"/"no X": citar X faz X aparecer).

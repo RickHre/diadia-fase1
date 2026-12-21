@@ -129,8 +129,11 @@ DEPOIS DAS IMAGENS (depois de um "---" e SEM usar o formato **NN —**), EXATAME
 - Cena N · grave: `trecho copiado da fala`
   (regra do canal: no máximo 7 s sem nenhum estímulo na tela. Marque destaques em TODA a fala, um a cada 7–12 s, nos
   trechos sem imagem e sem versículo lido; cerca de 10 a 14 por cena. Tipos:
-  texto = palavras no terço inferior, SÓ para listas de EXATAMENTE 3 itens curtos (até 5 palavras cada; cada item
-    aparece quando é falado). É o padrão do canal: o espectador aprende que ali embaixo vêm 3 destaques;
+  texto = lista numerada na lateral direita, SÓ para listas de EXATAMENTE 3 itens, cada item com 1 a 3 palavras
+    (cada item aparece quando é falado). O item é um RESUMO, não a frase inteira: a fala "uma escrava fugida, grávida,
+    numa fonte à beira da estrada" vira → Escrava fugida / Grávida / Na fonte. Use em cada item uma palavra que a
+    avatar diz naquele momento (é por ela que o programa acha o tempo); item com mais de 3 palavras dá aviso.
+    É o padrão do canal: o espectador aprende que ali do lado vêm 3 destaques;
     com 1 ou 2 itens (repetições como "Ló demorava. A mulher demorava.", contrastes, perguntas, "1º detalhe")
     o programa mostra como painel com o texto em destaque; "1º detalhe", "2º detalhe"... também viram painel, com o
     número como rótulo em cima (ex.: → 1º detalhe / O corpo dela saiu / porque foi puxado);

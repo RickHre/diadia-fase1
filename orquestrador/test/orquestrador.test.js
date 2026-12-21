@@ -182,6 +182,17 @@ test('v2: palavras entram quando cada item é falado; item não falado é erro c
   assert.ok(montarPlano(g, words, perfil2, { duracaoVideo: 69.5 }).erros.some(e => e.includes('p1') && e.includes('camelo')));
 });
 
+test('v2: lista da lateral — item com mais de 3 palavras dá aviso; lista e número juntos na lateral é erro', () => {
+  const longo = folhaV2([{ id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['moça', { texto: 'Um coração muito bom demais', em: 'coração' }, 'serva'] }]);
+  const r = montarPlano(longo, words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(r.erros, []);
+  assert.ok(r.avisos.some(a => a.includes('p1') && a.includes('mais de 3 palavras')));
+  const curto = montarPlano(folhaV2([{ id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['moça', { texto: 'Bom coração', em: 'coração' }, 'serva'] }]), words, perfil2, { duracaoVideo: 69.5 });
+  assert.ok(!curto.avisos.some(a => a.includes('palavras;')));
+  const junto = folhaV2([{ id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['moça'] }, { id: 'n1', tipo: 'numero', em: 'Ele pediu', valor: 1 }]);
+  assert.ok(montarPlano(junto, words, perfil2, { duracaoVideo: 69.5 }).erros.some(e => e.includes('p1') && e.includes('n1') && e.includes('lateral')));
+});
+
 test('v2: zonas — dois números juntos e citação cobrindo palavras são erro; Bíblia no canto convive com palavras', () => {
   const ruim = folhaV2([
     { id: 'n1', tipo: 'numero', em: 'Repara,', valor: 1 }, { id: 'n2', tipo: 'numero', em: 'Repara,', valor: 2 },

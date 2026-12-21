@@ -1,5 +1,6 @@
 import { ocorrencias } from './ancoras.js';
 import { norm, tokens } from './texto.js';
+import { ITEM_MAX, palavrasDoItem } from './plano.js';
 // Duração de um short: o YouTube Shorts aceita até 3 min; abaixo de 20 s não dá para ter gancho, desenvolvimento e virada.
 export const SHORT_MIN = 20, SHORT_MAX = 180;
 
@@ -324,7 +325,7 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     return oc ?? null;
   };
 
-  // Padrão do canal: o terço inferior (palavras) é só para listas de 3 ("As amigas / A casa / Uma vida inteira");
+  // Padrão do canal: a lista da lateral direita (palavras) é só para listas de 3, itens de 1 a 3 palavras ("As amigas / A casa / Uma vida inteira");
   // 1, 2 ou 4 itens viram painel com o texto em destaque (desloca o avatar), sem o grave (que fica para as viradas).
   const painelDeItens = (i, j, itens, prio, rotulo = null) => {
     const jFala = j;                                                                     // a fala do destaque (o resto só segura a tela)
@@ -342,7 +343,7 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     cand.push({ prio, ev: { id: id('f'), tipo: 'frase', ...trecho(i, j), ...(rotulo ? { rotulo } : {}), som: 'painel-sobe', linhas: ls, realce } }); marcar(i, jFala);
   };
 
-  // destaques do roteiro (regra dos 7 s): texto = palavras no terço inferior; grave = som grave + aproximação leve
+  // destaques do roteiro (regra dos 7 s): texto = lista curta na lateral direita; grave = som grave + aproximação leve
   for (const d of (sugestoes.destaques ?? []).filter(x => x.cena === cena)) {
     const oc = acharTrecho(d.trecho);
     if (!oc) { avisos.push(`Destaque (${d.tipo}): o trecho \`${d.trecho}\` não está na fala da cena ${cena}.`); continue; }
@@ -356,7 +357,11 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     const itens = (d.itens.length ? d.itens : [limpa(texto(words, i, j))]).slice(0, 4);
     // "1º detalhe", "2º detalhe"...: sempre painel, com o número como rótulo acima ("1º detalhe" / O corpo saiu / porque foi puxado)
     if (/^\d+\s*[º°ª]/.test(itens[0]) && itens.length > 1) { painelDeItens(i, j, itens.slice(1), 2, itens[0].replace('°', 'º')); continue; }
-    if (itens.length === 3 && !/^\d+\s*[º°ª]/.test(itens[0])) { cand.push({ prio: 2, ev: { id: id('p'), tipo: 'palavras', ...trecho(i, j), itens: itensNoTrecho(words, i, j, itens) } }); marcar(i, j); }
+    if (itens.length === 3 && !/^\d+\s*[º°ª]/.test(itens[0])) {
+      const longos = itens.filter(t => palavrasDoItem(t) > ITEM_MAX);
+      if (longos.length) avisos.push(`Destaque (texto) na cena ${cena}: ${longos.map(t => `"${t}"`).join(', ')} com mais de ${ITEM_MAX} palavras; a lista da lateral pede itens de 1 a ${ITEM_MAX} palavras.`);
+      cand.push({ prio: 2, ev: { id: id('p'), tipo: 'palavras', ...trecho(i, j), itens: itensNoTrecho(words, i, j, itens) } }); marcar(i, j);
+    }
     else painelDeItens(i, j, itens, 2);
   }
 
