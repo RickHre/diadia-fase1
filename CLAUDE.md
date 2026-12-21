@@ -60,6 +60,8 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
 - Regra dos 7 s: no máximo ~7 s sem estímulo na tela. Os destaques vêm do roteiro ("**Destaques:**": texto com 3 itens = `palavras`
   numa lista numerada na lateral direita (só listas de 3, itens de 1 a 3 palavras: resumo, não a frase; mais que isso dá aviso; padrão do canal); texto com 1, 2 ou 4 itens e painel = `frase`; grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que
   ainda sobrar vazio ganha uma aproximação leve do avatar no `gerar` (respiro). Valide pela cena 1 antes das outras.
+- Tempo para fixar: o último item de lista/frase fica ~1,8 s na tela (`segurarDestaques` no plano.js, `duracoes.segurarDestaque`), sem encavalar no próximo texto (colado nele = aviso).
+  Imagens em sequência: cada uma fica ~3,5 s (`SEQUENCIA_ALVO` no insercoes.js: a próxima entra um pouco depois, dentro do trecho dela).
 - Uma `frase` dura no máximo 7 s; zonas da tela não podem se sobrepor (o `gerar` diz quem conflita, pelo `id`).
 - Prompts de imagem: só descrições positivas (o gerador Z-Image não entende "avoid"/"no X": citar X faz X aparecer).
 - Commit/push só quando o usuário pedir. `canal/paletas-usadas.json` e `projetos/` ficam fora do git.

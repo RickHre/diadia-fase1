@@ -61,6 +61,7 @@
   },
   "duracoes": {
     "destaque": 2.5,
+    "segurarDestaque": 1.8,
     "referencia": 4,
     "fade": 0.35,
     "painelEntrada": 0.6,

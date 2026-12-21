@@ -182,6 +182,22 @@ test('v2: palavras entram quando cada item é falado; item não falado é erro c
   assert.ok(montarPlano(g, words, perfil2, { duracaoVideo: 69.5 }).erros.some(e => e.includes('p1') && e.includes('camelo')));
 });
 
+test('destaques: o último item fica ~1,8 s na tela, sem encavalar no próximo texto; colado no próximo dá aviso', async () => {
+  const { segurarDestaques } = await import('../lib/plano.js');
+  const p1 = { id: 'p1', tipo: 'palavras', inicio: 10, fim: 13, itens: [{ texto: 'A', t: 10 }, { texto: 'B', t: 11 }, { texto: 'C', t: 12.6 }] };
+  const f1 = { id: 'f1', tipo: 'frase', inicio: 20, fim: 22, itens: [{ texto: 'x', t: 20 }, { texto: 'y', t: 20.5 }] };
+  assert.deepEqual(segurarDestaques([p1, f1], perfil2, 100), []);
+  assert.equal(p1.fim, 14.8);                                    // 12,6 + 1,8 + 0,4 de saída
+  assert.equal(f1.fim, 22.7);
+  const p2 = { id: 'p2', tipo: 'palavras', inicio: 10, fim: 13, itens: [{ texto: 'A', t: 10 }, { texto: 'B', t: 11 }, { texto: 'C', t: 12.6 }] };
+  const f2 = { id: 'f2', tipo: 'frase', inicio: 13.6, fim: 16, itens: [{ texto: 'x', t: 13.6 }] };
+  const av = segurarDestaques([p2, f2], perfil2, 100);
+  assert.equal(p2.fim, 13.45);                                   // para antes da frase seguinte
+  assert.ok(av.some(a => a.includes('p2') && a.includes('f2')));
+  const manual = { id: 'p3', tipo: 'palavras', inicio: 10, fim: 13, duracao: 3, itens: [{ texto: 'C', t: 12.6 }] };
+  segurarDestaques([manual], perfil2, 100); assert.equal(manual.fim, 13);
+});
+
 test('v2: lista da lateral — item com mais de 3 palavras dá aviso; lista e número juntos na lateral é erro', () => {
   const longo = folhaV2([{ id: 'p1', tipo: 'palavras', de: 'Ele pediu', ate: 'serva', itens: ['moça', { texto: 'Um coração muito bom demais', em: 'coração' }, 'serva'] }]);
   const r = montarPlano(longo, words, perfil2, { duracaoVideo: 69.5 });
@@ -1083,22 +1099,22 @@ test('trilha: a de TRILHA-ATUAL.txt; sem ele, a colocada por último em canal/tr
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 
-test('b-roll: imagens em sequência ("Imagine a cena") emendam num corte seco a partir de 2,5 s; mais perto, fica só a primeira', async () => {
+test('b-roll: imagens em sequência ("Imagine a cena") emendam num corte seco; cada uma fica ~3,5 s (a próxima espera um pouco)', async () => {
   const { importarInsercoes } = await import('../lib/insercoes.js');
   const txt = 'um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove vinte';
   const words = txt.split(' ').map((t, i) => ({ text: t, start: i, end: i + 0.9 }));
   const cands = ['a', 'b', 'c', 'd'].map(n => ({ nome: n + '.jpg', rel: 'imagens/' + n + '.jpg' }));
-  // a em 0 s, b em 3 s (a teria 4 s no mínimo), c em 6 s: as três ficam, emendadas
+  // a em 0 s, b em 3 s, c em 6 s: as três ficam, emendadas; b espera até 4 s e c até 8 s (cada uma ~3,5 s na tela)
   const r = importarInsercoes({ eventos: [], saidas: [] }, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres' }, { nome_arquivo: 'b.jpg', onde: 'quatro cinco seis' },
     { nome_arquivo: 'c.jpg', onde: 'sete oito nove' }] }, words, cands);
-  assert.deepEqual(r.importados.map(b => [b.asset, b.inicio, b.fim]), [['br-a', 0, 2.9], ['br-b', 3, 5.9], ['br-c', 6, 12.9]]);
+  assert.deepEqual(r.importados.map(b => [b.asset, b.inicio, b.fim]), [['br-a', 0, 3.9], ['br-b', 4, 7.9], ['br-c', 8, 14.9]]);
   const ev = r.folha.eventos.filter(e => e.tipo === 'broll');
   assert.equal(ev[0].saida, 'corte'); assert.equal(ev[1].entrada, 'corte'); assert.equal(ev[1].saida, 'corte'); assert.equal(ev[2].entrada, 'corte');
   assert.deepEqual(r.avisos, []);
-  // d só 2 s depois de a: fica só a primeira, com aviso
+  // d só 2 s depois de a: d espera a completar ~3,5 s (entra em "cinco", 4 s) em vez de sumir
   const r2 = importarInsercoes({ eventos: [], saidas: [] }, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres' }, { nome_arquivo: 'd.jpg', onde: 'tres quatro cinco' }] }, words, cands);
-  assert.deepEqual(r2.importados.map(b => b.asset), ['br-a']);
-  assert.match(r2.avisos[0], /menos de 2,5 s/);
+  assert.deepEqual(r2.importados.map(b => [b.asset, b.inicio]), [['br-a', 0], ['br-d', 4]]);
+  assert.deepEqual(r2.avisos, []);
   // pausa de 0,5 s entre as frases: continua emendada (corte), e no plano a anterior cobre a pausa até a próxima entrar
   const lento = txt.split(' ').map((t, i) => ({ text: t, start: i * 1.1 + (i >= 3 ? 0.5 : 0), end: i * 1.1 + 0.9 + (i >= 3 ? 0.5 : 0) }));
   const r3 = importarInsercoes({ eventos: [], saidas: [] }, { insercoes: [{ nome_arquivo: 'a.jpg', onde: 'um dois tres' }, { nome_arquivo: 'b.jpg', onde: 'quatro cinco seis' }] }, lento, cands);

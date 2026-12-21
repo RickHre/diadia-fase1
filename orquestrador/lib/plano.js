@@ -71,6 +71,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     eventos.push({ ...ev, inicio: seg(ini), fim: seg(fim), leitura, itens, ancora: r.absoluto ? 'segundos' : 'texto' });
   }
   const ok = eventos.filter(e => !e.erro);
+  avisos.push(...segurarDestaques(ok, perfil, total));
 
   // 2. Regras do perfil (sobre o tempo absoluto).
   const sobrepoe = (a, b) => a.inicio < b.fim && b.inicio < a.fim;
@@ -299,6 +300,28 @@ export function paginasDeCitacao(palavras, letras) {
 }
 
 // ---------- Layout padrão do canal (perfil diadia-v2) ----------
+// Tempo para fixar: o último item de uma lista (palavras, contador) ou a última linha de uma frase fica na tela pelo menos
+// perfil.duracoes.segurarDestaque (1,8 s) antes de começar a sair (~0,4 s). Só estende até o próximo texto na tela (nunca
+// encavala), até o máximo da frase (perfil.frase.max) e até o fim do vídeo; quem escreveu "duracao" manda.
+const SEGURAVEIS = new Set(['palavras', 'contador', 'frase']);
+const TEXTOS = new Set(['gancho', 'palavras', 'contador', 'numero', 'topico', 'citacao', 'palavra', 'destaque', 'encerramento', 'frase', 'inscricao', 'referencia']);
+export function segurarDestaques(evs, perfil, total) {
+  const segura = perfil.duracoes?.segurarDestaque ?? 1.8, saida = 0.4, folga = 0.15, avisos = [];
+  for (const e of evs) {
+    if (!SEGURAVEIS.has(e.tipo) || e.duracao != null || !e.itens?.length) continue;
+    const alvo = e.itens.at(-1).t + segura + saida;
+    if (alvo <= e.fim) continue;
+    let teto = total, quem = null;
+    for (const x of evs) if (x !== e && TEXTOS.has(x.tipo) && !(x.tipo === 'referencia' && x.painel === false && !x.leitura) && x.inicio >= e.fim - 1e-9 && x.inicio - folga < teto) { teto = x.inicio - folga; quem = x; }
+    if (e.tipo === 'frase' && e.inicio + (perfil.frase?.max ?? 7) < teto) { teto = e.inicio + (perfil.frase?.max ?? 7); quem = null; }
+    const novo = Math.min(alvo, teto);
+    if (novo > e.fim) e.fim = seg(novo);
+    const fica = e.fim - saida - e.itens.at(-1).t;
+    if (quem && fica < 1) avisos.push(`Evento ${e.id}: o último item ("${e.itens.at(-1).texto}") fica só ${fmt(Math.max(0, fica))} na tela, porque ${quem.id} entra logo depois; afaste os dois destaques (~2 s entre eles) para dar tempo de ler.`);
+  }
+  return avisos;
+}
+
 // Lista da lateral (palavras): cada item com no máximo 3 palavras (padrão do canal desde 21/12/2026).
 export const ITEM_MAX = 3;
 export const palavrasDoItem = (t) => String(t).split(/\s+/).filter(w => /[\p{L}\d]/u.test(w)).length;

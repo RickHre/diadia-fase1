@@ -88,7 +88,11 @@ REGRAS PARA AS IMAGENS
   prompt em que ele aparecer.
   Se o personagem envelhece na história (José com 17, 30 e 39 anos), mude só a idade e a roupa; o rosto continua
   igual em todas as fases (mesmo cabelo, mesma barba, mesmos olhos e pele), para o público reconhecer que é ele.
-- Diga a quantidade de pessoas: "exactly ONE ...", "exactly TWO ...".
+- Diga a quantidade de pessoas: "exactly ONE ...", "exactly TWO ...". Com pessoas DIFERENTES (uma mulher e um anjo,
+  um homem e uma criança), NUNCA junte numa conta só ("TWO figures", "two people"): o gerador repete a primeira pessoa
+  (na Hagar saíram duas Agars). Conte cada uma pelo que ela é, com a ficha dela e o lugar na cena:
+  "exactly ONE woman [ficha de Agar] kneeling on the ground, and exactly ONE angel [cabelo dourado, túnica branca
+  luminosa] standing beside her". Quem é diferente precisa parecer diferente (roupa, cor, luz).
 - Rostos: quem importa na cena aparece de frente ou de perfil, com o rosto visível; os personagens principais ficam
   perto uns dos outros e perto do centro da imagem, com o rosto na metade de cima, sem encostar na borda (o vídeo corta
   a imagem em 16:9 e em 9:16 pelos rostos; gente espalhada pelas pontas não cabe no vídeo em pé).
@@ -141,7 +145,9 @@ DEPOIS DAS IMAGENS (depois de um "---" e SEM usar o formato **NN —**), EXATAME
     use nas ideias mais fortes e nos pares; o trecho de um painel tem até ~15 palavras (ele fica no máximo 7 s);
   grave = som grave com aproximação leve, sem texto; use em revelações curtas e viradas ("o Senhor vai destruir este lugar"),
     no máximo 3 por cena;
-  os trechos entre crases são copiados da fala, palavra por palavra, e não podem se sobrepor)
+  os trechos entre crases são copiados da fala, palavra por palavra, e não podem se sobrepor; deixe ~2 s (umas 5
+  palavras) entre o fim de um destaque e o começo do próximo: o último item fica ~1,8 s na tela para fixar, e colado
+  no próximo ele sai antes e dá aviso)
 
 Depois, os textos do YouTube, EXATAMENTE neste formato:
 ### Publicação

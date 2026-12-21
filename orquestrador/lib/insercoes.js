@@ -25,6 +25,9 @@ export const DURACAO_MAX = 6, DURACAO_MIN = 4;
 export const DURACAO_ALVO = 7;
 // Imagens em sequência (uma emenda na outra): a anterior precisa ficar ao menos SEQUENCIA_MIN s antes de a próxima entrar.
 export const SEQUENCIA_MIN = 2.5;
+// Em sequência, cada imagem fica de preferência SEQUENCIA_ALVO s: a próxima entra um pouco depois (na 1ª palavra dali em diante,
+// dentro do próprio trecho), para dar tempo de ver cada uma (pedido do usuário em 21/12/2026: na Hagar saíam com 1,9 s).
+export const SEQUENCIA_ALVO = 3.5;
 // Imagens a menos de EMENDA_MAX s uma da outra emendam num corte seco (o plano cobre o vão): o avatar não pisca entre elas.
 export const EMENDA_MAX = 1.5;
 export function trechoPelaFrase(words, onde, max = DURACAO_MAX) {
@@ -115,6 +118,12 @@ export function importarInsercoes(folha, insercao, words, candidatos) {
     if (ant && e.inicio < ant.fim - 0.01) {
       // sequência ("Imagine a cena": o vau, o acampamento, Jacó): a próxima começa antes de a anterior completar o trecho
       // mínimo. Se a anterior já ficou SEQUENCIA_MIN s na tela, ela sai onde a próxima entra (corte seco); senão, fica só ela.
+      // a próxima espera a anterior completar SEQUENCIA_ALVO s, se ainda couber no trecho dela
+      if (e.inicio - ant.inicio < SEQUENCIA_ALVO) {
+        const k = words.findIndex((w, x) => x >= e._i && x <= e._j && x > ant._i && w.start >= ant.inicio + SEQUENCIA_ALVO - 0.01);
+        const de = k >= 0 && ancoraDe(words, k, e._j);
+        if (de) { e._i = k; e.inicio = words[k].start; e.de = de; }
+      }
       let j = ant._j; while (j > ant._i && words[j].end > e.inicio + 0.01) j--;
       if (e.inicio - ant.inicio < SEQUENCIA_MIN || words[j].end - ant.inicio < SEQUENCIA_MIN - 0.5) {
         avisos.push(`${ant.asset} e ${e.asset} começam a menos de ${String(SEQUENCIA_MIN).replace('.', ',')} s uma da outra; mantive só a primeira inserção nesse trecho.`); return;
