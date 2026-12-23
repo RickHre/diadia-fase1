@@ -69,7 +69,8 @@ Para os vídeos não ficarem todos iguais, a folha escolhe uma paleta da bibliot
 `noite-dourado` (dourado + azul-noite) · `caramelo` (caramelo + café) · `oliva` (dourado + oliva) · `vinho` (âmbar + vinho) · `petroleo` (areia + verde-petróleo) · `grafite` (coral + grafite).
 Cada paleta tem só acento, fundo e texto; painéis, cartões, véu, karaokê e brilho do título saem delas.
 
-- O `preparar` escolhe sozinho: mede a cor média do cenário do avatar (quente, frio, verde ou neutro), fica com uma paleta que combina
+- Vale a paleta que o roteiro pede (`**Paleta:**`), escolhida pelo clima junto com o cenário do avatar, mesmo que repita a de outro vídeo.
+- Sem ela, o `preparar` escolhe sozinho: mede a cor média do cenário do avatar (quente, frio, verde ou neutro), fica com uma paleta que combina
   e evita as 2 últimas usadas (histórico em `canal/paletas-usadas.json`, só no PC).
 - Trocar: `node orquestrador/cli.js paleta projetos/<video> <nome>` (todas as cenas; rode gerar e aprove de novo). Sem nome, lista a biblioteca e os últimos vídeos.
 - Cenário do avatar (roupa e hora do dia, para gravar no HeyGen): o roteiro pede com `**Cenário do avatar:** <nome>`; guia em

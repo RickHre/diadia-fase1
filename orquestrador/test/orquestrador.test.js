@@ -1490,6 +1490,19 @@ test('verificar sem erro grava falas-heygen.txt na pasta do vídeo (e ele não �
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
 
+test('paleta pedida no roteiro vale mesmo usada nos últimos vídeos (os vídeos saem fora de ordem)', async () => {
+  const { preparar } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'paleta-')), base = path.join(raiz, 'base'), proj = path.join(raiz, 'projetos');
+  try {
+    for (const v of ['um', 'dois']) {
+      fs.mkdirSync(base, { recursive: true });
+      fs.writeFileSync(path.join(base, 'roteiro.md'), SCRIPT_TESTE.replace(/### Sugest[\s\S]*$/, '') + '\n### Sugestões de edição\n**Paleta:** vinho\n');
+      preparar(base, v, { log: () => {}, raiz: proj, verificarAntes: false });
+      assert.equal(JSON.parse(fs.readFileSync(path.join(proj, v, 'cena1', 'folha-mestre.json'), 'utf8')).paleta, 'vinho');
+    }
+  } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
+});
+
 test('cenário do avatar: lido do roteiro, conferido com a paleta, no topo das falas e igual no guia e no prompt', async () => {
   const { CENARIOS, conferirCenario, cenariosDaPaleta } = await import('../lib/cenarios.js');
   const { PALETAS } = await import('../lib/paletas.js');
@@ -1504,7 +1517,6 @@ test('cenário do avatar: lido do roteiro, conferido com a paleta, no topo das f
   assert.match(conferirCenario('praia', 'vinho')[0], /não existe/);
   assert.match(conferirCenario('noite-sueter-azul', 'caramelo')[0], /não é dos que combinam/);
   assert.match(conferirCenario('especial-natal', 'vinho')[0], /só para vídeo de Natal/);
-  assert.match(conferirCenario('noite-sueter-azul', 'petroleo', { recentes: ['noite-sueter-azul'] })[0], /2 últimos/);
   const r = { cenas: [{ n: 1, titulo: 'A', fala: 'Oi.' }] };
   assert.match(falasParaHeygen(r, 'noite-sueter-azul'), /^GRAVAR COM O CENÁRIO: noite-sueter-azul.*\n\nCENA 1/);
   assert.match(falasParaHeygen(r), /^CENA 1/);

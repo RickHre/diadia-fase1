@@ -15,8 +15,8 @@ export const cenariosDaPaleta = (paleta, cenarios = CENARIOS) => Object.keys(cen
   .filter(n => cenarios[n].paletas.includes(paleta))
   .sort((a, b) => cenarios[a].paletas.indexOf(paleta) - cenarios[b].paletas.indexOf(paleta));
 
-// Avisos do cenário pedido no roteiro. recentes = cenários dos 2 últimos vídeos preparados.
-export function conferirCenario(nome, paleta, { recentes = [], cenarios = CENARIOS } = {}) {
+// Avisos do cenário pedido no roteiro. Repetir o de outro vídeo não é aviso: o clima e a paleta decidem (os vídeos saem fora de ordem).
+export function conferirCenario(nome, paleta, { cenarios = CENARIOS } = {}) {
   const bons = cenariosDaPaleta(paleta, cenarios), dica = bons.length ? ` Com a paleta ${paleta}: ${bons.join(' ou ')}.` : '';
   if (!nome) return [`Sem "**Cenário do avatar:**" nas Sugestões (com que roupa e hora do dia gravar).${dica}`];
   const c = cenarios[nome];
@@ -24,6 +24,5 @@ export function conferirCenario(nome, paleta, { recentes = [], cenarios = CENARI
   const avisos = [];
   if (c.especial) avisos.push(`Cenário "${nome}": só para vídeo de ${c.especial}; confira se este é.`);
   else if (bons.length && !bons.includes(nome)) avisos.push(`Cenário "${nome}" não é dos que combinam com a paleta ${paleta}.${dica}`);
-  if (recentes.includes(nome)) avisos.push(`Cenário "${nome}" foi usado num dos 2 últimos vídeos; varie, se o clima permitir.`);
   return avisos;
 }

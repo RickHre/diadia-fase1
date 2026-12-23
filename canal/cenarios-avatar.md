@@ -16,7 +16,8 @@ O `verificar` confere e põe a indicação no topo do `falas-heygen.txt`.
 
 ## Regras
 - Um cenário por vídeo: as 4 cenas com a mesma roupa e a mesma hora.
-- O clima que domina o vídeo decide; a paleta desempata.
-- Varie: olhe o cenário dos outros roteiros em `base/` e não repita o dos 2 últimos vídeos.
+- Paleta e cenário saem do clima que domina o roteiro e da combinação entre os dois. Repetir o de outro vídeo não é problema
+  (os vídeos são publicados fora de ordem).
+- Variar é só desempate: se dois servirem igualmente, prefira o menos usado nos outros roteiros de `base/`.
 - O cenário antigo (noite, blusa preta, abajur à esquerda e luzinhas) já está em vários vídeos gravados; não use em novos.
 - Cenário novo: a foto em `canal/identidade/avatar/`, uma linha aqui, outra em `orquestrador/lib/cenarios.js` e no `PROMPT-TECNICO.md`.
