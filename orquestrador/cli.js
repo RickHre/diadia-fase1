@@ -43,6 +43,7 @@ import { alinharCena, alinharNoGithub, conferirAlinhamento, modoDeTranscricao, p
 import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript, lerChaveGroq, transcreverComIntegridade, GROQ_MODELO } from './lib/whisper.js';
 import { corrigirComScript } from './lib/corretor.js';
 import { PALETAS, aplicarPaleta, tomDaCor, escolherPaleta } from './lib/paletas.js';
+import { CENARIOS, conferirCenario } from './lib/cenarios.js';
 import { lerSugestoes, rascunhoDaCena, capituloPrincipal } from './lib/rascunho.js';
 import { cortesDasCenas, trechoDasPalavras } from './lib/divisao.js';
 import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
@@ -745,9 +746,10 @@ export function conferirRepeticao(alvo, { log = console.log, anteriores } = {}) 
 }
 
 // As falas das cenas, como o avatar grava (com as pausas ".." e "..."), uma cena por bloco.
-export const falasParaHeygen = (r) => r.cenas.map(c => `CENA ${c.n}${c.titulo ? ` — ${c.titulo}` : ''}\n\n${(c.fala ?? '').trim()}\n`).join('\n');
+// cenario = o do roteiro: vai no topo, para gravar com a roupa e a hora certas.
+export const falasParaHeygen = (r, cenario) => (CENARIOS[cenario] ? `GRAVAR COM O CENÁRIO: ${cenario} (${CENARIOS[cenario].nome}), igual em todas as cenas. Não copie esta linha.\n\n` : '') + r.cenas.map(c => `CENA ${c.n}${c.titulo ? ` — ${c.titulo}` : ''}\n\n${(c.fala ?? '').trim()}\n`).join('\n');
 
-export function verificar(alvo, { log = console.log, anteriores, gravarFalas = true } = {}) {
+export function verificar(alvo, { log = console.log, anteriores, gravarFalas = true, cenariosRecentes = lerHistoricoPaletas().slice(-2).map(h => h.cenario).filter(Boolean) } = {}) {
   const p = path.resolve(alvo || path.join(AQUI, '..', 'base'));
   // pasta com subpastas de projetos: confere cada roteiro
   const varios = fs.existsSync(p) && fs.statSync(p).isDirectory() ? projetosDaBase(p) : [];
@@ -770,11 +772,17 @@ export function verificar(alvo, { log = console.log, anteriores, gravarFalas = t
     v.avisos.push(...rp.avisos);
     if (rp.comparados) v.info.push(`Repetição: fala comparada com ${rp.comparados} vídeo(s) anterior(es).`);
   }
+  // cenário do avatar: só importa antes de gravar (com os vídeos das cenas já na pasta, a falta dele não vira aviso)
+  const sug = lerSugestoes(texto), gravado = listar(path.dirname(path.resolve(arq)), /\.(mp4|mov|webm)$/i).length > 0;
+  if (v.info.length && (sug.cenario || !gravado)) {
+    v.avisos.push(...conferirCenario(sug.cenario, sug.paleta, { recentes: gravado ? [] : cenariosRecentes }));
+    if (CENARIOS[sug.cenario]) v.info.push(`Cenário do avatar: ${sug.cenario} (${CENARIOS[sug.cenario].nome}).`);
+  }
   // sem erro: as falas das 4 cenas num .txt leve, para copiar no HeyGen sem abrir o roteiro inteiro
   if (v.ok && gravarFalas) {
     try {
       const r = lerRoteiro(texto);
-      fs.writeFileSync(path.join(path.dirname(arq), ARQ_FALAS_HEYGEN), falasParaHeygen(r), 'utf8');
+      fs.writeFileSync(path.join(path.dirname(arq), ARQ_FALAS_HEYGEN), falasParaHeygen(r, sug.cenario), 'utf8');
       v.info.push(`Falas para o HeyGen: ${ARQ_FALAS_HEYGEN} na pasta do vídeo.`);
     } catch { /* sem cenas legíveis: sem arquivo */ }
   }
@@ -873,7 +881,7 @@ export function preparar(base, nome, { log = console.log, raiz = path.join(AQUI,
   fs.renameSync(path.join(pb, script), path.join(dest, 'roteiro.md'));
   for (const f of [ARQ_CRIADORA, ARQ_REVISAO, ARQ_FALAS_HEYGEN])   // o texto original da Criadora, a revisão e as falas vão junto
     if (fs.existsSync(path.join(pb, f))) fs.renameSync(path.join(pb, f), path.join(dest, f));
-  registrarPaleta(nome, paleta, historico);
+  registrarPaleta(nome, paleta, historico, lerSugestoes(texto).cenario);
   fs.mkdirSync(falas, { recursive: true });   // a fala fica guardada para a checagem de repetição dos próximos vídeos
   fs.writeFileSync(path.join(falas, `${nome}.txt`), r.cenas.map(c => c.fala ?? '').join('\n'), 'utf8');
   log(trilhaAchada?.arquivo ? `  Trilha: ${trilhaAchada.arquivo} (pedida pelo roteiro)` : trilhaAchada ? `  ! Trilha do roteiro: ${trilhaAchada.erro}; vai a de canal/trilhas/${ARQ_TRILHA_ATUAL}.`
@@ -907,9 +915,10 @@ export function prepararBase(base, nome, { log = console.log, ...opcoes } = {}) 
 // ---------------- Paletas ----------------
 const ARQ_PALETAS = () => path.join(CANAL, 'paletas-usadas.json');
 function lerHistoricoPaletas(arq = ARQ_PALETAS()) { try { return JSON.parse(fs.readFileSync(arq, 'utf8')); } catch { return []; } }
-function registrarPaleta(video, paleta, arq = ARQ_PALETAS()) {
-  const h = lerHistoricoPaletas(arq).filter(x => x.video !== video);
-  h.push({ video, paleta, data: new Date().toISOString().slice(0, 10) });
+function registrarPaleta(video, paleta, arq = ARQ_PALETAS(), cenario) {
+  const antes = lerHistoricoPaletas(arq), h = antes.filter(x => x.video !== video);
+  cenario ??= antes.find(x => x.video === video)?.cenario;      // trocar a paleta não apaga o cenário gravado
+  h.push({ video, paleta, ...(cenario ? { cenario } : {}), data: new Date().toISOString().slice(0, 10) });
   fs.mkdirSync(path.dirname(arq), { recursive: true });
   fs.writeFileSync(arq, JSON.stringify(h, null, 1) + '\n', 'utf8');
 }

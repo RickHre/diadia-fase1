@@ -72,6 +72,8 @@ Cada paleta tem só acento, fundo e texto; painéis, cartões, véu, karaokê e 
 - O `preparar` escolhe sozinho: mede a cor média do cenário do avatar (quente, frio, verde ou neutro), fica com uma paleta que combina
   e evita as 2 últimas usadas (histórico em `canal/paletas-usadas.json`, só no PC).
 - Trocar: `node orquestrador/cli.js paleta projetos/<video> <nome>` (todas as cenas; rode gerar e aprove de novo). Sem nome, lista a biblioteca e os últimos vídeos.
+- Cenário do avatar (roupa e hora do dia, para gravar no HeyGen): o roteiro pede com `**Cenário do avatar:** <nome>`; guia em
+  `canal/cenarios-avatar.md`, fotos em `canal/identidade/avatar/`. O `verificar` confere e indica no topo do `falas-heygen.txt`.
 - Nova paleta: acrescente em `PALETAS` (acento, fundo, texto e os tons de cenário com que combina).
 
 ## 8. Fluxo pela pasta base (vídeo novo)

@@ -1490,6 +1490,38 @@ test('verificar sem erro grava falas-heygen.txt na pasta do vídeo (e ele não �
   } finally { fs.rmSync(raiz, { recursive: true, force: true }); }
 });
 
+test('cenário do avatar: lido do roteiro, conferido com a paleta, no topo das falas e igual no guia e no prompt', async () => {
+  const { CENARIOS, conferirCenario, cenariosDaPaleta } = await import('../lib/cenarios.js');
+  const { PALETAS } = await import('../lib/paletas.js');
+  const { lerSugestoes } = await import('../lib/rascunho.js');
+  const { falasParaHeygen, verificar } = await import('../cli.js');
+  const bloco = '### Sugestões de edição\n**Paleta:** petroleo\n**Cenário do avatar:** noite-sueter-azul\n';
+  assert.equal(lerSugestoes(bloco).cenario, 'noite-sueter-azul');
+  assert.equal(lerSugestoes('### Sugestões de edição\n**Cenário do avatar:**\n**Trilha:** neutral').cenario, null);
+  for (const p of Object.keys(PALETAS)) assert.ok(cenariosDaPaleta(p).length, `paleta ${p} sem cenário`);
+  assert.deepEqual(conferirCenario('noite-sueter-azul', 'petroleo'), []);
+  assert.match(conferirCenario(null, 'petroleo')[0], /Sem .*tarde-nublada-cardiga-verde ou noite-sueter-azul/);
+  assert.match(conferirCenario('praia', 'vinho')[0], /não existe/);
+  assert.match(conferirCenario('noite-sueter-azul', 'caramelo')[0], /não é dos que combinam/);
+  assert.match(conferirCenario('especial-natal', 'vinho')[0], /só para vídeo de Natal/);
+  assert.match(conferirCenario('noite-sueter-azul', 'petroleo', { recentes: ['noite-sueter-azul'] })[0], /2 últimos/);
+  const r = { cenas: [{ n: 1, titulo: 'A', fala: 'Oi.' }] };
+  assert.match(falasParaHeygen(r, 'noite-sueter-azul'), /^GRAVAR COM O CENÁRIO: noite-sueter-azul.*\n\nCENA 1/);
+  assert.match(falasParaHeygen(r), /^CENA 1/);
+  const raizF = path.join(import.meta.dirname, '..', '..');
+  for (const f of ['PROMPT-TECNICO.md', 'canal/cenarios-avatar.md']) for (const n of Object.keys(CENARIOS))
+    assert.ok(fs.readFileSync(path.join(raizF, f), 'utf8').includes(n), `${n} falta em ${f}`);
+  // já gravado (vídeo na pasta): a falta do cenário não vira aviso
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cenario-'));
+  try {
+    fs.writeFileSync(path.join(d, 'roteiro.md'), SCRIPT_TESTE);
+    const ver = () => verificar(d, { log: () => {}, anteriores: [], gravarFalas: false }).avisos.some(a => /Cenário do avatar/.test(a));
+    assert.equal(ver(), true);
+    fs.writeFileSync(path.join(d, 'cena1.mp4'), '');
+    assert.equal(ver(), false);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
 test('fim do short: com a capa do vídeo, aparecem a miniatura e a seta para o link; sem capa, só a chamada', async () => {
   const { compilarChamadaShort } = await import('../lib/layout.js');
   const K = { inicio: 35, fim: 40, rotulo: 'Assista ao estudo completo', texto: 'Toque no link do vídeo' };

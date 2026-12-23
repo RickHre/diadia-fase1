@@ -106,6 +106,15 @@ DEPOIS DAS IMAGENS (depois de um "---" e SEM usar o formato **NN —**), EXATAME
 **Gancho na tela:** (pergunta curta, até 6 palavras, que resume o gancho da cena 1)
 **Paleta:** (uma destas, pelo clima do vídeo: noite-dourado = solene, noturno · caramelo = acolhedor, quente ·
   oliva = natural, esperança · vinho = intenso, sacrifício · petroleo = sereno, reflexivo · grafite = moderno, direto)
+**Cenário do avatar:** (com que roupa e hora do dia gravar; escreva só o nome. O clima que domina o vídeo decide, a paleta
+  desempata; guia completo em `canal/cenarios-avatar.md`:
+  manha-camisa-branca = consolo, louvor, recomeço (oliva, caramelo)
+  manha-blusa-preta = sério e direto: ensino, confronto, confissão (grafite, vinho)
+  tarde-nublada-cardiga-verde = sereno, reflexivo: luto, espera, dúvida (petroleo, oliva)
+  entardecer-camisa-bege = terno, acolhedor: despedida com esperança (caramelo, oliva, vinho)
+  noite-sueter-azul = solene, íntimo, mistério (noite-dourado, petroleo)
+  especial-natal e especial-ano-novo = só em vídeo dessas datas.
+  Antes de escolher, veja o cenário e a paleta dos outros `roteiro.md` em `base/` e varie.)
 **Trilha:** (a música de fundo do vídeo inteiro, pelo clima da HISTÓRIA; escreva só a palavra da esquerda:
   leberch = melancólica e reflexiva, com batida constante: sofrimento, traição, prisão, perda, juízo, espera longa
     (José, Jó, a mulher de Ló, Caim)
@@ -260,6 +269,7 @@ QUANDO EU COLAR O RELATÓRIO DO VERIFICADOR ("Verificação do roteiro.md ..."):
 Exemplo das Sugestões e do fim do roteiro:
 **Gancho na tela:** E quando a promessa demora?
 **Paleta:** caramelo
+**Cenário do avatar:** entardecer-camisa-bege
 **Trilha:** andriig
 **Shorts:**
 - sinceridade: `E olha a reação de Abrão,` ... `e não para fora dela.`

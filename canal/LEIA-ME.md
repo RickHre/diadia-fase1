@@ -17,6 +17,7 @@ o vídeo sai sem aquele som (o `relatorio.txt` avisa). Estes arquivos **não** v
 | `sons/transicao/` | fim de cada cena (antes do corte para a próxima) | riser curto que termina em golpe suave, 1–1,5 s |
 | `trilhas/` | o vídeo inteiro: baixa nas pausas, mais baixa na fala, sobe um pouco no encerramento; nas cenas (cena1, cena2...) continua de onde a anterior parou | piano/pad calmo, sem voz; usa a música escrita em `trilhas/TRILHA-ATUAL.txt` (sem ele, a última colocada na pasta) |
 | `identidade/selo.png` | ao lado do título do canal (topo à direita), no encerramento e no cartão de inscrição | logo do canal em PNG com fundo transparente |
+| `identidade/avatar/` | não entra no vídeo: fotos dos cenários do avatar, para escolher como gravar (`cenarios-avatar.md`) | uma foto por cenário, com o nome do guia |
 
 ## Sons sintéticos (já incluídos)
 `python canal/gerar-sons.py` cria 2 variações de cada efeito (`sintetico-1.wav`, `sintetico-2.wav`) e uma trilha calma
