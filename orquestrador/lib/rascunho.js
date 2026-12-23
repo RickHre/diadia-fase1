@@ -41,10 +41,10 @@ export function lerSugestoes(texto) {
     if (linhas.length) s.frases.push({ cena: Number(m[1]), trecho: m[2].trim(), linhas, realce, ...(rotulo ? { rotulo } : {}) });
   }
   // Destaques na tela (a regra dos 7 s): "- Cena 1 · texto: `trecho` → Item / Item", "· painel: `trecho` → linha / linha / realce: x / rótulo: y",
-  // "· grave: `trecho`" (som grave com aproximação leve).
-  for (const m of bloco.matchAll(/^\s*[-*]\s*Cena\s*(\d+)\s*[·•:,\-–]\s*(texto|painel|grave)\s*:\s*`([^`]+)`(?:\s*(?:→|->|=>)\s*(.+))?\s*$/gim)) {
+  // "· assinatura: ..." (igual ao painel, mas leve, no canto inferior direito do 16:9), "· grave: `trecho`" (som grave com aproximação leve).
+  for (const m of bloco.matchAll(/^\s*[-*]\s*Cena\s*(\d+)\s*[·•:,\-–]\s*(texto|painel|assinatura|grave)\s*:\s*`([^`]+)`(?:\s*(?:→|->|=>)\s*(.+))?\s*$/gim)) {
     const tipo = m[2].toLowerCase(), { realce, rotulo, itens } = partesDe(m[4]);
-    if (tipo === 'painel') { if (itens.length) s.frases.push({ cena: Number(m[1]), trecho: m[3].trim(), linhas: itens.slice(0, 2), realce, ...(rotulo ? { rotulo } : {}) }); }
+    if (tipo === 'painel' || tipo === 'assinatura') { if (itens.length) s.frases.push({ cena: Number(m[1]), trecho: m[3].trim(), linhas: itens.slice(0, 2), realce, ...(rotulo ? { rotulo } : {}), ...(tipo === 'assinatura' ? { estilo: tipo } : {}) }); }
     else s.destaques.push({ cena: Number(m[1]), tipo, trecho: m[3].trim(), itens: itens.slice(0, 4) });
   }
   return s;
@@ -327,8 +327,9 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
   };
 
   // Padrão do canal: a lista da lateral direita (palavras) é só para listas de 3, itens de 1 a 3 palavras ("As amigas / A casa / Uma vida inteira");
-  // 1, 2 ou 4 itens viram painel com o texto em destaque (desloca o avatar), sem o grave (que fica para as viradas).
+  // 1 ou 2 itens viram assinatura (canto inferior direito, sem mover o avatar); 4 itens e "1º detalhe" viram painel, sem o grave.
   const painelDeItens = (i, j, itens, prio, rotulo = null) => {
+    const leve = !rotulo && itens.length <= 2;
     const jFala = j;                                                                     // a fala do destaque (o resto só segura a tela)
     const linhas = itens.length > 2 ? [itens.slice(0, 2).join(' / '), itens.slice(2).join(' / ')] : itens;
     const tx = (x) => typeof x === 'string' ? x : x.texto;
@@ -341,7 +342,7 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     const kU = ocorrencias(words, ls.at(-1).em, i)[0]?.i;              // só segura a tela: não toma a fala seguinte
     if (kU != null) { while (j + 1 < words.length && words[j].end - words[kU].start < 1.8 && words[j + 1].end - words[i].start <= 6.5) j++; ls = itensNoTrecho(words, i, j, linhas.map(tx)); }
     const realce = [tx(linhas.at(-1)).split(/\s+/).map(limpa).sort((a, b) => b.length - a.length)[0]];
-    cand.push({ prio, ev: { id: id('f'), tipo: 'frase', ...trecho(i, j), ...(rotulo ? { rotulo } : {}), som: 'painel-sobe', linhas: ls, realce } }); marcar(i, jFala);
+    cand.push({ prio, ev: { id: id('f'), tipo: 'frase', ...trecho(i, j), ...(leve ? { estilo: 'assinatura' } : {}), ...(rotulo ? { rotulo } : {}), som: 'painel-sobe', linhas: ls, realce } }); marcar(i, jFala);
   };
 
   // destaques do roteiro (regra dos 7 s): texto = lista curta na lateral direita; grave = som grave + aproximação leve
@@ -379,7 +380,7 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
     let { i, j } = oc;
     while (i < j - 2 && words[j].end - words[i].start > 6.5) i++;
     if (i !== oc.i) avisos.push(`Frase "${f.linhas.join(' / ')}": trecho longo demais para 7 s; começa em ${fala(i, i + 3)}.`);
-    const ev = { id: id('f'), tipo: 'frase', ...trecho(i, j), ...(f.rotulo ? { rotulo: f.rotulo } : {}), linhas: [], realce: f.realce.length ? f.realce : [] };
+    const ev = { id: id('f'), tipo: 'frase', ...trecho(i, j), ...(f.estilo ? { estilo: f.estilo } : {}), ...(f.rotulo ? { rotulo: f.rotulo } : {}), linhas: [], realce: f.realce.length ? f.realce : [] };
     if (f.linhas.length === 1) ev.linhas.push({ texto: f.linhas[0], em: texto(words, i, Math.min(j, i + 2)) });
     else {
       const meio = words[i].start + (words[j].end - words[i].start) * 0.4;

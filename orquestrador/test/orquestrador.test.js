@@ -924,10 +924,11 @@ test('rascunho: destaques do roteiro (texto, painel com rótulo, grave) e rede d
   const por = (t) => r.eventos.filter(e => e.tipo === t);
   assert.deepEqual(por('frase')[0].linhas.map(l => l.texto), ['Ló demorava', 'A mulher demorava']); assert.equal(por('frase')[0].rotulo, 'Repare');
   assert.equal(por('camera')[0].som, 'impacto'); assert.equal(por('camera')[0].movimento, 'aproximar');
-  // 2 itens: painel com o texto em destaque (o terço inferior é só para listas de 3), sem o grave
+  // 2 itens: assinatura (destaque leve no 16:9), sem o grave
   const p = por('frase').find(e => e.linhas[0].texto === 'Não são homens comuns');
   assert.ok(p.linhas[1].em.startsWith('São anjos.'), 'a linha entra no "São" logo antes de "anjos" (não no de "não são homens")');
   assert.equal(p.som, 'painel-sobe'); assert.deepEqual(p.realce, ['anjos']);
+  assert.equal(p.estilo, 'assinatura', '1 ou 2 itens: destaque leve'); assert.equal(por('frase')[0].estilo, undefined, 'painel escrito no roteiro continua painel');
   assert.ok(por('palavras').every(e => e.itens.length === 3), 'palavras só com 3 itens');
   assert.ok(por('palavras').some(e => e.itens.map(i => i.texto).join('|') === 'Não olhe|Não pare|Suba o monte'), 'contagem anunciada vira lista');
   assert.deepEqual(contagens('com suas duas filhas, sendo-lhe o Senhor misericordioso, e tiraram-no, e foi.'.split(' ').map((text, k) => ({ text, start: k, end: k + 0.5 }))), [], 'só quando a contagem abre a frase');
@@ -1543,4 +1544,49 @@ test('fim do short: com a capa do vídeo, aparecem a miniatura e a seta para o l
   assert.ok(com.tw.some(t => t.includes('#cn-seta') && t.includes('repeat')));
   const sem = compilarChamadaShort({ completo: K });
   assert.ok(!/cn-capa|cn-seta/.test(sem.html.join('')));
+});
+
+test('assinatura: canto direito no 16:9 sem mover o avatar; no 9:16 continua o painel', () => {
+  const ev = { id: 'f1', tipo: 'frase', estilo: 'assinatura', de: 'Antes de entender', ate: 'aquele estrangeiro.', linhas: ['A decisão', { texto: 'de Rebeca', em: 'de Rebeca,' }] };
+  const f = { ...folhaV2([ev]), saidas: [{ id: 'completo', formato: '16:9' }, { id: 'vert', formato: '9:16' }] };
+  assert.deepEqual(validarFolha(f).erros, []);
+  assert.ok(validarFolha(folhaV2([{ ...ev, estilo: 'xis' }])).erros.length, 'estilo desconhecido é erro');
+  const r = montarPlano(f, words, perfil2, { duracaoVideo: 69.5 });
+  assert.deepEqual(r.erros, []);
+  const [h, v] = r.plano.saidas, hh = compilarSaida(h, perfil2), hv = compilarSaida(v, perfil2);
+  assert.equal(h.deslocar.length, 0);
+  assert.deepEqual(h.sons.filter(x => x.id === 'f1').map(x => x.cat), ['pop']);
+  assert.ok(h.cameraAuto.some(c => c.leve));
+  assert.match(hh, /id="f1-l1"><span class="as-w">de/); assert.doesNotMatch(hh, /id="f1"[^>]*fr-clip/);
+  assert.match(hv, /class="clip fr-clip"/); assert.doesNotMatch(hv, /class="as-w"/);
+  // 9:16: igual ao painel sem estilo
+  const { estilo, ...semEstilo } = ev;
+  const p = montarPlano({ ...f, eventos: [semEstilo] }, words, perfil2, { duracaoVideo: 69.5 }).plano.saidas[1];
+  assert.equal(hv, compilarSaida(p, perfil2));
+});
+
+test('assinatura: espera o texto da tela sair; sem tempo de ler ou com a fala passada, fica de fora com aviso', async () => {
+  const { encaixarAssinaturas } = await import('../lib/plano.js');
+  const as = (id, inicio, fim, ...ts) => ({ id, tipo: 'frase', estilo: 'assinatura', inicio, fim, itens: ts.map((t, k) => ({ texto: `L${k}`, t })) });
+  const painel = (id, inicio, fim) => ({ id, tipo: 'frase', inicio, fim, itens: [{ texto: 'x', t: inicio }] });
+  const e = as('a1', 10, 14, 10, 12), r = encaixarAssinaturas([painel('f1', 6, 11), e], perfil2, 60);
+  assert.deepEqual(r.fora, []); assert.equal(e.inicio, 11.15); assert.deepEqual(e.itens.map(i => i.t), [11.15, 12]);
+  const passou = encaixarAssinaturas([painel('f1', 8, 15), as('a1', 10, 13, 10, 11)], perfil2, 60);
+  assert.equal(passou.fora.length, 1); assert.match(passou.avisos[0], /f1 está na tela/);
+  const aperto = encaixarAssinaturas([as('a1', 10, 13, 10, 12.5), painel('f1', 13, 17)], perfil2, 60);
+  assert.equal(aperto.fora.length, 1); assert.match(aperto.avisos[0], /sem tempo de ler antes de f1/);
+  const x = as('a1', 10, 13, 10, 11), y = as('a2', 12.5, 16, 12.5, 14);
+  assert.deepEqual(encaixarAssinaturas([y, x], perfil2, 60).fora, []); assert.ok(y.inicio > x.fim, 'duas assinaturas nunca juntas');
+  const selo = { id: 'r1', tipo: 'referencia', painel: false, inicio: 9, fim: 20 }, z = as('a1', 10, 14, 10, 12);
+  encaixarAssinaturas([selo, z], perfil2, 60); assert.equal(z.inicio, 10, 'o selo da Bíblia no canto não atrapalha');
+});
+
+test('assinatura no roteiro e aviso de painéis demais na cena', async () => {
+  const { lerSugestoes } = await import('../lib/rascunho.js');
+  const s = lerSugestoes('### Sugestões de edição\n**Destaques:**\n- Cena 1 · assinatura: `a fala` → Linha um / Linha dois\n- Cena 1 · painel: `outra fala` → A / B');
+  assert.deepEqual(s.frases.map(f => f.estilo), ['assinatura', undefined]);
+  const w = Array.from({ length: 80 }, (_, k) => ({ text: `p${k}`, start: k * 0.8, end: k * 0.8 + 0.6 }));
+  const evs = (estilo) => [0, 1, 2, 3].map(k => ({ id: `f${k + 1}`, tipo: 'frase', de: `p${k * 18}`, ate: `p${k * 18 + 4}`, linhas: ['Um'], ...(estilo && k ? { estilo } : {}) }));
+  const av = (x) => montarPlano(folhaV2(evs(x)), w, perfil2, { duracaoVideo: 66 }).avisos.join(' ');
+  assert.match(av(), /4 painéis nesta cena/); assert.doesNotMatch(av('assinatura'), /painéis nesta cena/);
 });

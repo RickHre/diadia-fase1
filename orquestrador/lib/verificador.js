@@ -6,6 +6,7 @@
 import { lerRoteiro } from './roteiro.js';
 import { lerSugestoes, rascunhoDaCena, referencias, aspas, capituloPrincipal } from './rascunho.js';
 import { ocorrencias } from './ancoras.js';
+import { PAINEIS_MAX } from './plano.js';
 import { norm, tokens } from './texto.js';
 import { PALETAS } from './paletas.js';
 import { lerPublicacao, lerCapa, repeticoesDaCapa } from './youtube.js';
@@ -97,6 +98,8 @@ export function verificarRoteiro(texto, { trilhas = null } = {}) {
     avisos.push(`Cena ${f.cena}, painel "${f.linhas.join(' / ')}": o realce "${x}" não está no texto do painel (não vai destacar nada).`);
   const shortsAchados = new Map();
   for (const c of cenas) {
+    const nP = sug.frases.filter(f => f.cena === c.n && f.estilo !== 'assinatura').length + sug.destaques.filter(d => d.cena === c.n && d.tipo === 'texto' && (/^\d+\s*[º°ª]/.test(d.itens[0] ?? '') || d.itens.length === 4)).length;
+    if (nP > PAINEIS_MAX) avisos.push(`Cena ${c.n}: ${nP} painéis (com as Frases de efeito e os "1º detalhe"); o padrão é 2 ou ${PAINEIS_MAX} por cena, só nos momentos-chave. Troque os outros por "assinatura".`);
     const res = rascunhoDaCena(c.words, { cena: c.n, ultima: c === cenas.at(-1), sugestoes: sug, principal });
     // avisos que dependem do vídeo de verdade (conflito de tela, lugar do lembrete) ficam para o rascunho
     for (const a of res.avisos) if (!/ficou de fora|Inscrição:/.test(a)) avisos.push(`Cena ${c.n}: ${a.replace(/^(Short "[^"]+": )(\d+) s/, '$1~$2 s')}`);
@@ -138,7 +141,7 @@ export function verificarRoteiro(texto, { trilhas = null } = {}) {
   const total = durs.reduce((t, d) => t + d.s, 0);
   info.push(`Duração estimada: ${mmss(total)} (${durs.map(d => `cena ${d.n} ${mmss(d.s)}`).join(' · ')}), pelo ritmo do avatar.`);
   if (cenas.length && (total < 8 * 60 || total > 12 * 60)) avisos.push(`Duração estimada de ${mmss(total)}, fora do padrão de ~10 min (8 a 12).`);
-  info.push(`${r.cenas.reduce((t, c) => t + c.imagens.length, 0)} imagens · ${sug.shorts.length} shorts (${[...shortsAchados].map(([n, x]) => `${n} ~${x.dur ? Math.round(x.dur) : '?'} s`).join(', ') || '—'}) · ${sug.frases.length} painéis · ${sug.destaques.length} destaques.`);
+  info.push(`${r.cenas.reduce((t, c) => t + c.imagens.length, 0)} imagens · ${sug.shorts.length} shorts (${[...shortsAchados].map(([n, x]) => `${n} ~${x.dur ? Math.round(x.dur) : '?'} s`).join(', ') || '—'}) · ${sug.frases.filter(f => f.estilo !== 'assinatura').length} painéis · ${sug.frases.filter(f => f.estilo === 'assinatura').length} assinaturas · ${sug.destaques.length} destaques.`);
   return { erros: [...new Set(erros)], avisos: [...new Set(avisos)], info, ok: !erros.length };
 }
 

@@ -135,11 +135,12 @@ DEPOIS DAS IMAGENS (depois de um "---" e SEM usar o formato **NN —**), EXATAME
   uma cena só; nome-curto em minúsculas, sem acento, com hífens, e diferente para cada short.)
 **Frases de efeito:**
 - Cena N: `trecho falado de até 15 palavras, copiado da fala` → linha 1 / linha 2 / realce: palavra
-  (1 a 2 por cena; cada linha com até 5 palavras; a linha 1 resume o começo do trecho e a linha 2 o fim;
+  (saem como PAINEL e contam no limite de 2 ou 3 painéis por cena; no máximo 1 por cena; cada linha com até 4 palavras; a linha 1 resume o começo do trecho e a linha 2 o fim;
   "realce" = a palavra ou expressão da linha 2 que fica dourada, escrita igual a como está na linha)
 **Destaques:**
 - Cena N · texto: `trecho copiado da fala` → Item 1 / Item 2 / Item 3
 - Cena N · painel: `trecho copiado da fala` → linha 1 / linha 2 / realce: palavra / rótulo: Repare
+- Cena N · assinatura: `trecho copiado da fala` → linha 1 / palavra-chave
 - Cena N · grave: `trecho copiado da fala`
   (regra do canal: no máximo 7 s sem nenhum estímulo na tela. Marque destaques em TODA a fala, um a cada 7–12 s, nos
   trechos sem imagem e sem versículo lido; cerca de 10 a 14 por cena. Tipos:
@@ -148,13 +149,20 @@ DEPOIS DAS IMAGENS (depois de um "---" e SEM usar o formato **NN —**), EXATAME
     numa fonte à beira da estrada" vira → Escrava fugida / Grávida / Na fonte. Use em cada item uma palavra que a
     avatar diz naquele momento (é por ela que o programa acha o tempo); item com mais de 3 palavras dá aviso.
     É o padrão do canal: o espectador aprende que ali do lado vêm 3 destaques;
-    com 1 ou 2 itens (repetições como "Ló demorava. A mulher demorava.", contrastes, perguntas, "1º detalhe")
-    o programa mostra como painel com o texto em destaque; "1º detalhe", "2º detalhe"... também viram painel, com o
-    número como rótulo em cima (ex.: → 1º detalhe / O corpo dela saiu / porque foi puxado);
+    com 1 ou 2 itens (repetições, contrastes, perguntas) o programa mostra como assinatura; "1º detalhe",
+    "2º detalhe"... viram painel, com o número como rótulo em cima (ex.: → 1º detalhe / O corpo dela saiu / porque foi
+    puxado), e contam no limite de painéis;
   painel = frase em painel lateral que desloca o avatar (2 linhas de até 4 palavras cada, um RESUMO da ideia e não a
     fala transcrita: "Quando você não consegue olhar, ele abre os seus olhos" vira → Sem forças para olhar / Ele abre
     seus olhos; linha com mais de 4 palavras dá aviso; "rótulo" opcional, acima);
-    use nas ideias mais fortes e nos pares; o trecho de um painel tem até ~15 palavras (ele fica no máximo 7 s);
+    SÓ NOS MOMENTOS-CHAVE: 2 ou 3 painéis por cena no total, bem afastados (somando as Frases de efeito e os
+    "1º detalhe"), porque cada painel move o avatar. Escolha a virada, a revelação e a ideia que resume a cena; o resto é
+    assinatura. Mais de 3 por cena dá aviso; o trecho de um painel tem até ~15 palavras (ele fica no máximo 7 s);
+  assinatura = o destaque leve, para todas as outras ideias: aparece no canto inferior direito, sem mover o avatar
+    (2 linhas curtas, até 4 palavras cada, resumo da ideia). A linha 1 fica pequena e branca e a linha 2 grande e
+    colorida: ponha na linha 2 a PALAVRA-CHAVE, de preferência com até 17 letras ("Me dê as pessoas / fique com os bens").
+    Não precisa de "realce". Se cair junto com outro texto na tela, ela espera; se a fala dela já passou, fica de fora com
+    aviso. Nos shorts e nas partes do TikTok ela aparece como o painel de sempre;
   grave = som grave com aproximação leve, sem texto; use em revelações curtas e viradas ("o Senhor vai destruir este lugar"),
     no máximo 3 por cena;
   os trechos entre crases são copiados da fala, palavra por palavra, e não podem se sobrepor; deixe ~2 s (umas 5
@@ -263,6 +271,8 @@ QUANDO EU COLAR O RELATÓRIO DO VERIFICADOR ("Verificação do roteiro.md ..."):
   final INTEIRO de novo, pronto para salvar.
 - "não está na fala" / "não achei na fala": o trecho entre crases não está igual na fala; copie de novo, letra por letra.
 - "aparece N vezes": escolha um trecho de começo que só exista uma vez na cena.
+- "N painéis; o padrão é 2 ou 3 por cena": deixe como painel só os momentos-chave e troque os outros por "assinatura"
+  (troque só essa palavra; o trecho e as linhas podem ficar iguais, com a palavra-chave na linha 2).
 - "trecho longo demais para 7 s": encurte o trecho do painel (até ~15 palavras) ou troque por outro.
 - "o prompt tem 'no'/'without'...": reescreva o prompt só com o que deve aparecer.
 - Erro na FALA (aspas que não fecham, leitura longa demais): não mexa; diga que a fala precisa voltar para a criadora.
@@ -279,6 +289,7 @@ Exemplo das Sugestões e do fim do roteiro:
 **Destaques:**
 - Cena 1 · texto: `a conta que não fecha, a porta que não abre, o diagnóstico que não muda.` → A conta que não fecha / A porta que não abre / O diagnóstico
 - Cena 1 · painel: `Abrão creu no Senhor, e isso lhe foi imputado como justiça.` → Abrão creu / e isso bastou / realce: creu
+- Cena 1 · assinatura: `Deus leva Abrão para fora e manda contar as estrelas.` → Deus manda contar / as estrelas
 - Cena 1 · grave: `e Deus não respondeu.`
 
 ### Publicação

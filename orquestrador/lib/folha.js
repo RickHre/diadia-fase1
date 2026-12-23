@@ -24,7 +24,7 @@ const TIPOS = {
   palavra:     { trecho: true,  pontualOk: true,  obrig: ['termo'],  campos: ['termo', 'original', 'significado', 'duracao'] },
   encerramento:{ trecho: false, pontualOk: true,  obrig: [],         campos: ['texto'] },
   inscricao:   { trecho: true,  pontualOk: true,  obrig: [],         campos: ['texto', 'curtir', 'sino', 'duracao'] },
-  frase:       { trecho: true,  pontualOk: true,  obrig: [],         campos: ['texto', 'linhas', 'rotulo', 'realce', 'duracao'] },
+  frase:       { trecho: true,  pontualOk: true,  obrig: [],         campos: ['texto', 'linhas', 'rotulo', 'realce', 'duracao', 'estilo'] },
 };
 export const TIPOS_VALIDOS = Object.keys(TIPOS);
 const COMUNS = ['id', 'tipo', 'em', 'de', 'ate', 'ocorrencia', 't', 'ate_t', 'antes', 'depois', 'nota', 'som'];
@@ -161,6 +161,7 @@ export function validarFolha(f, { existe = () => true } = {}) {
       }
       if (ev.realce != null && !(Array.isArray(ev.realce) && ev.realce.every(x => typeof x === 'string' && x.trim()))) E(`${nome}: "realce" deve ser uma lista de trechos (ex.: ["exclusão social"]).`);
       if (ev.rotulo != null && typeof ev.rotulo !== 'string') E(`${nome}: "rotulo" deve ser texto.`);
+      if (ev.estilo != null && !['painel', 'assinatura'].includes(ev.estilo)) E(`${nome}: "estilo" deve ser "painel" ou "assinatura".`);
     }
     if (ev.tipo === 'numero' && !['number', 'string'].includes(typeof ev.valor)) E(`${nome}: "valor" deve ser número (anima a contagem) ou texto.`);
     if (ev.som != null && ev.som !== false && typeof ev.som !== 'string') E(`${nome}: "som" deve ser o nome de uma pasta de canal/sons ou false.`);

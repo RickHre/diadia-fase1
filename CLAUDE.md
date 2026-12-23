@@ -59,17 +59,20 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
   Se falhar: no PC (se o `instalar-alinhador.cmd` foi rodado), senão Whisper (Groq). `--alinhar-pc`/`--whisper` ou `TRANSCRICAO=` no `.env` escolhem outro.
 - Âncoras (`em`, `de`, `ate`) são trechos LITERAIS da fala; precisam ser únicos (senão use `"ocorrencia"`). O `ate` é procurado depois do `de`.
 - Regra dos 7 s: no máximo ~7 s sem estímulo na tela. Os destaques vêm do roteiro ("**Destaques:**": texto com 3 itens = `palavras`
-  numa lista numerada na lateral direita (só listas de 3, itens de 1 a 3 palavras: resumo, não a frase; mais que isso dá aviso; padrão do canal); texto com 1, 2 ou 4 itens e painel = `frase` (linhas de até 4 palavras, resumo; mais dá aviso); grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que
+  numa lista numerada na lateral direita (só listas de 3, itens de 1 a 3 palavras: resumo, não a frase; mais que isso dá aviso; padrão do canal); texto com 1 ou 2 itens e assinatura = `frase` com `"estilo": "assinatura"`; texto com 4 itens, "1º detalhe" e painel = `frase` (linhas de até 4 palavras, resumo; mais dá aviso); grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que
   ainda sobrar vazio ganha uma aproximação leve do avatar no `gerar` (respiro). Valide pela cena 1 antes das outras.
 - Tempo para fixar: o último item de lista/frase fica ~1,8 s na tela (`segurarDestaques` no plano.js, `duracoes.segurarDestaque`), sem encavalar no próximo texto (colado nele = aviso).
   Imagens em sequência: cada uma fica ~3,5 s (`SEQUENCIA_ALVO` no insercoes.js: a próxima entra um pouco depois, dentro do trecho dela).
+- Painel (`frase` à esquerda, move o avatar) só nos momentos-chave: 2 ou 3 por cena; mais de 3 dá aviso (`PAINEIS_MAX`, `perfil.frase.maxPorCena`).
+  O resto é assinatura (`"estilo": "assinatura"`): canto inferior direito, só no 16:9, sem mover o avatar; nos shorts e partes sai como o painel de sempre.
+  Nunca divide a tela com outro texto: espera sair (`encaixarAssinaturas` no plano.js); se a fala passou ou não dá tempo de ler, fica de fora com aviso.
 - Uma `frase` dura no máximo 7 s; zonas da tela não podem se sobrepor (o `gerar` diz quem conflita, pelo `id`).
 - Prompts de imagem: só descrições positivas (o gerador Z-Image não entende "avoid"/"no X": citar X faz X aparecer).
 - Commit/push só quando o usuário pedir. `canal/paletas-usadas.json` e `projetos/` ficam fora do git.
 - Testes: `cd orquestrador && npm test` (precisa passar antes de qualquer commit).
 
 ## Tipos de evento mais usados (perfil diadia-v2)
-`gancho` (texto, centro) · `palavras` (itens com `em`) · `frase` (`linhas` [{texto, em}], `realce`) · `citacao` (de/ate; mostra a fala) ·
+`gancho` (texto, centro) · `palavras` (itens com `em`) · `frase` (`linhas` [{texto, em}], `realce`, `estilo`: `assinatura`) · `citacao` (de/ate; mostra a fala) ·
 `referencia` (`ref`; `painel: false` = só o selo no canto; ou `em` + `leitura: {de, ate}` = painel com karaokê) ·
 `numero` (`valor`, `rotulo`) · `inscricao` (`texto`, `duracao`) · `encerramento` (`em`) · `broll` (vem do `insercao.json`; ids `br*`; `titulo` = legenda na tela, vem do "NN — Título" do roteiro só no 16:9 (shorts e partes não têm), no trecho da imagem sem outro texto na tela (mín. 2 s); a imagem fica 7 s, menos se esbarrar na próxima imagem, câmera, gancho, encerramento ou borda de short; recorte pelos rostos: sem `foco` escrito, o `gerar` acha os rostos (OpenCV no PC, `.rostos/` criado sozinho; `lib/rostos.js`) e escolhe o recorte de cada formato com as cabeças na tela durante o zoom; no 9:16 nem sempre cabem todos (o relatorio.txt lista em "Rostos:"); `foco` à mão manda; imagens em sequência (a partir de 2,5 s uma da outra) ou a menos de 1,5 s emendam num corte seco, sem o avatar piscar).
 Trilha: a do roteiro (`**Trilha:** leberch|andriig|cinematic|neutral`, gravada na folha como `trilha.canal`), senão a de `canal/trilhas/TRILHA-ATUAL.txt`

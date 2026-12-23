@@ -100,6 +100,21 @@ export function compilarElementos(s, perfil) {
         `tl.to('#${e.id}-cx', { ...${fora}, duration: ${n(saiP)}, ease: 'power2.in' }, ${n(e.fim - saiP)});`);
     }
 
+    if (e.tipo === 'frase' && e.estilo === 'assinatura') {
+      // Assinatura (só 16:9): canto inferior direito, sem mover o avatar nem escurecer a lateral. A 1ª linha é pequena e branca,
+      // a última é a palavra-chave, maior e na cor de destaque; as palavras entram com a fala e a barra da direita cresce.
+      const ult = e.itens.length - 1, saida = n(Math.max(e.inicio + 0.6, e.fim - 0.4));
+      const linhas = e.itens.map((it, k) => `<div class="as-l${k === ult ? ' as-k' : ''}" id="${e.id}-l${k}"${k === ult && it.texto.length > 17 ? ` style="font-size:${it.texto.length > 22 ? 60 : 72}px"` : ''}>${String(it.texto).split(/\s+/).filter(Boolean).map(w => `<span class="as-w">${esc(w)}</span>`).join(' ')}</div>`).join('');
+      const rot = e.rotulo ? `<div class="as-r" id="${e.id}-r">${esc(e.rotulo)}</div>` : '';
+      clip(e, 'as-clip', `<div class="as-som" id="${e.id}-f"></div><div class="as" id="${e.id}-cx"><div class="as-barra" id="${e.id}-b"></div>${rot}${linhas}</div>`, 3);
+      tw.push(`tl.fromTo('#${e.id}-f', { opacity: 0 }, { opacity: 1, duration: 0.6, ease: 'power1.out' }, ${e.inicio});`,
+        `tl.fromTo('#${e.id}-b', { scaleY: 0 }, { scaleY: 1, duration: 0.6, ease: 'power3.out' }, ${n(e.inicio + 0.05)});`);
+      if (rot) tw.push(`tl.fromTo('#${e.id}-r', { opacity: 0, x: 22 }, { opacity: 1, x: 0, duration: 0.45, ease: 'power2.out' }, ${n(e.inicio + 0.1)});`);
+      e.itens.forEach((it, k) => tw.push(`tl.fromTo('#${e.id}-l${k} .as-w', { opacity: 0, x: 23 }, { opacity: 1, x: 0, duration: 0.45, stagger: 0.12, ease: 'power2.out' }, ${n(Math.max(it.t, e.inicio + 0.1))});`));
+      tw.push(`tl.to('#${e.id}-cx, #${e.id}-f', { opacity: 0, duration: 0.38, ease: 'power1.in' }, ${saida});`);
+      continue;
+    }
+
     if (e.tipo === 'frase') {
       // Painel à esquerda (16:9) / embaixo (9:16): fundo desliza, barra dourada cresce, cada palavra sobe de trás de uma máscara
       // quando a linha é falada; o trecho em "realce" fica dourado, pulsa, ganha sublinhado e um brilho que passa.
@@ -209,10 +224,10 @@ export function cssLayout(s, perfil) {
 .barra-c{position:absolute;left:50%;margin-left:-${px(W * 0.06)};width:${px(W * 0.12)};height:${px(v ? 12 : 10)};top:${v ? '62%' : '70%'};background:${C.acento};border-radius:99px}
 .inferior{z-index:25;pointer-events:none}
 .li-sombra{position:absolute;right:0;${v ? `top:${px(H * 0.42)};height:${px(H * 0.3)};width:${px(W * 0.7)};-webkit-mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent)` : `top:0;bottom:0;width:${px(W * 0.36)}`};background:linear-gradient(270deg, ${fundo}B8, ${fundo}73 60%, ${fundo}00);opacity:0}
-.lista{position:absolute;right:${px(W * (v ? 0.06 : 0.07))};top:${px(H * (v ? 0.49 : 0.31))};display:flex;flex-direction:column;gap:${px(v ? 28 : 22)}}
+.lista{position:absolute;right:${px(W * (v ? 0.06 : 0.04))};top:${px(H * (v ? 0.47 : 0.31))};display:flex;flex-direction:column;gap:${px(v ? 40 : 46)}}
 .li{display:flex;align-items:center;opacity:0}
-.li-n{flex:none;display:flex;align-items:center;justify-content:center;width:${px(v ? 56 : 52)};height:${px(v ? 56 : 52)};margin-right:${px(v ? 24 : 22)};border-radius:50%;background:${C.acento};color:${fundo};font-weight:800;font-size:${px(v ? 34 : 30)}}
-.li-t{display:block;white-space:nowrap;font-weight:800;font-size:${px(v ? 56 : 50)};line-height:1.15;${sombra}}
+.li-n{flex:none;display:flex;align-items:center;justify-content:center;width:${px(v ? 62 : 60)};height:${px(v ? 62 : 60)};margin-right:${px(v ? 24 : 22)};border-radius:50%;background:${C.acento};color:${fundo};font-weight:800;font-size:${px(v ? 37 : 34)}}
+.li-t{display:block;white-space:nowrap;font-weight:800;font-size:${px(v ? 62 : 58)};line-height:1.15;${sombra}}
 .li-u{display:block;height:${px(v ? 6 : 5)};margin-top:${px(4)};background:${C.acento};border-radius:99px;transform-origin:0% 50%;transform:scaleX(0)}
 .lateral{z-index:25;pointer-events:none}
 .cartao{position:absolute;box-sizing:border-box;background:${cartao};border-radius:${px(v ? 32 : 28)};border-left:${px(v ? 10 : 8)} solid ${C.acento};box-shadow:0 12px 40px rgba(0,0,0,.5);padding:${v ? '28px 40px' : '26px 40px'}}
@@ -257,6 +272,14 @@ export function cssLayout(s, perfil) {
 .cta-f{fill:${C.acento}}
 .cta-p{position:absolute;left:31px;top:31px;width:10px;height:10px;border-radius:50%;background:${C.acento};opacity:0}
 .cta-cur{position:absolute;left:0;top:0;width:54px;height:54px;fill:#fff;stroke:#111;stroke-width:1.3;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5));opacity:0;transform-origin:20% 10%}
+.as-clip{z-index:26;pointer-events:none}
+.as-som{position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(0deg, ${fundo}D1 0%, ${fundo}6B 55%, ${fundo}00 100%)}
+.as{position:absolute;right:4%;bottom:10%;max-width:${px(W * 0.42)};padding-right:${px(W * 0.017)};text-align:right;font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;line-height:1.16;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.9)}
+.as-barra{position:absolute;right:0;top:6px;bottom:2px;width:6px;background:${C.acento};border-radius:9px;transform-origin:50% 100%}
+.as-r{font-family:${perfil.fonte?.familia ? `'${perfil.fonte.familia}',` : ''}sans-serif;font-size:26px;letter-spacing:.2em;text-transform:uppercase;color:${C.acento};margin-bottom:8px}
+.as-l{font-size:48px}
+.as-k{font-size:86px;color:${C.acento}}
+.as-w{display:inline-block}
 .fr-clip{z-index:30;pointer-events:none}
 .fr-fundo{position:absolute;${v ? `left:0;right:0;bottom:0;height:${px(H * 0.46)};background:linear-gradient(0deg, ${fundo} 0%, ${fundo}F2 62%, ${fundo}00 100%)` : `left:0;top:0;bottom:0;width:${px(W * (F.painel?.tamanho ?? 0.42) + 120)};background:linear-gradient(90deg, ${fundo}FA 0%, ${fundo}EB 70%, ${fundo}00 100%)`}}
 .fr{position:absolute;box-sizing:border-box;${v ? `left:7%;right:7%;bottom:${px(H * 0.1)};text-align:center;padding-top:30px` : `left:${px(W * 0.05)};top:0;bottom:0;width:${px(W * ((F.painel?.tamanho ?? 0.42) - 0.06))};display:flex;flex-direction:column;justify-content:center;padding-left:46px`};transform-origin:${v ? '50% 100%' : '0% 50%'}}

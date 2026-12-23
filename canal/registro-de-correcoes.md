@@ -7,6 +7,10 @@ Situação: `manual` (corrigido à mão) · `PRECISA DO ENGENHEIRO` (o programa 
 
 | Data | Vídeo / cena | O que estava errado | O que foi feito | Situação |
 |---|---|---|---|---|
+| 23/12/2026 | melquisedeque / imagens 02, 08, 15, 16, 17, 20 | homens idênticos (02); mãos juntas em vez de bênção (08); harpa disforme (15); cruz no tabernáculo (16); Jerusalém moderna (17); túmulo sem a pedra rolada (20) | prompts reescritos no insercao.json (cada pessoa descrita, época dita em positivo) e as 6 geradas de novo | manual |
+| 23/12/2026 | melquisedeque / cena 2 | selos errados: "versículo 22" e "versículo 23" (de Gênesis 14) saíram como Hb 7:22 e Hb 7:23, porque a citação anterior era de Hebreus | `ref` de r4 e r5 trocado para Gn 14:22 e Gn 14:23 na folha | manual; PRECISA DO ENGENHEIRO (o rascunho herda o livro da última citação quando a fala só diz "versículo N") |
+| 23/12/2026 | melquisedeque / cenas 1 e 2 | 2 frases do roteiro ficaram fora do rascunho por choque de painéis ("Mil anos depois / Deus faz um juramento" e "No hebraico / a mesma expressão") | escritas à mão (f9 nas duas cenas), ajustando o trecho para não encavalar | manual (já tinha acontecido em hagar-e-ismael, 20/12: PRECISA DO ENGENHEIRO) |
+| 23/12/2026 | melquisedeque / cena 3 | item de lista com 4 palavras ("Sem lista de família") | encurtado para "Sem lista" | manual (AUTOMÁTICO desde 21/12/2026: o gerar avisa) |
 | 21/12/2026 | hagar-e-ismael / shorts e partes | avisos de frase cortada na borda / sobre a chamada do vídeo completo e do "Continua na Parte…" | aceitos pelo usuário: as chamadas são necessárias; shorts e partes aprovados pelo usuário em 21/12/2026 | manual (aceito; sem ação) |
 | 21/12/2026 | hagar-e-ismael / cenas 2 e 3 | listas da lateral (palavras) com itens longos (até 6 palavras) | itens encurtados para 1–3 palavras (ex.: "Na fonte", "Sarai: serva", "Conta não fecha"); `em` mantido | manual (AUTOMÁTICO desde 21/12/2026: o gerar avisa itens com mais de 3 palavras) |
 | 21/12/2026 | hagar-e-ismael / cena 1 e 2 | último item da lista ficava ~1 s na tela (f6 e f2 entravam colados) | `de` de f6 (cena 1) e f2 (cena 2) levados algumas palavras adiante | manual |

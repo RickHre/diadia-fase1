@@ -72,8 +72,14 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     if (fim - ini < 0.2) { erros.push(`Evento ${ev.id}: trecho curto demais (${fmt(fim - ini)}).`); continue; }
     eventos.push({ ...ev, inicio: seg(ini), fim: seg(fim), leitura, itens, ancora: r.absoluto ? 'segundos' : 'texto' });
   }
-  const ok = eventos.filter(e => !e.erro);
-  avisos.push(...segurarDestaques(ok, perfil, total));
+  const validos = eventos.filter(e => !e.erro);
+  avisos.push(...segurarDestaques(validos, perfil, total));
+  const assinaturas = encaixarAssinaturas(validos, perfil, total);
+  avisos.push(...assinaturas.avisos);
+  for (const e of assinaturas.fora) eventos.splice(eventos.indexOf(e), 1);
+  const ok = validos.filter(e => !assinaturas.fora.includes(e));
+  const nPaineis = ok.filter(e => e.tipo === 'frase' && e.estilo !== 'assinatura').length, maxPaineis = perfil.frase?.maxPorCena ?? PAINEIS_MAX;
+  if (nPaineis > maxPaineis) avisos.push(`${nPaineis} painéis nesta cena (o padrão é 2 ou ${maxPaineis}, só nos momentos-chave): o avatar fica se movendo a toda hora. Troque os outros por assinatura ("estilo": "assinatura" na frase; no roteiro, "assinatura" no lugar de "painel").`);
 
   // 2. Regras do perfil (sobre o tempo absoluto).
   const sobrepoe = (a, b) => a.inicio < b.fim && b.inicio < a.fim;
@@ -82,7 +88,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
   pares(brolls, (a, b) => `Eventos ${a.id} e ${b.id}: dois b-rolls ao mesmo tempo (${fmt(Math.max(a.inicio, b.inicio))}).`);
   // Zonas de tela: duas coisas na mesma zona ao mesmo tempo é erro; o centro (gancho, citação, encerramento) cobre todas as outras.
   const zonas = ok.flatMap(zonasDoEvento);
-  const NOME = { painel: 'dois painéis', canto: 'duas Bíblias no canto', centro: 'duas telas centrais', inferior: 'dois textos no terço inferior', lateral: 'duas coisas na lateral direita (listas, números, contadores)' };
+  const NOME = { painel: 'dois painéis', canto: 'duas Bíblias no canto', centro: 'duas telas centrais', inferior: 'dois textos no terço inferior', lateral: 'duas coisas na lateral direita (listas, números, contadores)', assinatura: 'duas assinaturas' };
   for (let x = 0; x < zonas.length; x++) for (let y = x + 1; y < zonas.length; y++) {
     const a = zonas[x], b = zonas[y];
     if (a.id === b.id || !sobrepoe(a, b)) continue;
@@ -110,7 +116,8 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     const legenda = s.legenda ?? folha.legenda?.ativa ?? F.legenda;
     // padrão do canal: a parte do TikTok não tem o lembrete de inscrição do YouTube; no short, só se ele couber inteiro
     const semInscricao = (e) => e.tipo === 'inscricao' && (s.parte || e.inicio < ini || e.fim > fim);
-    const dentro = ok.filter(e => e.inicio < fim && e.fim > ini && !semInscricao(e));
+    // a assinatura é só do vídeo deitado; nos shorts e partes ela aparece como o painel de sempre
+    const dentro = ok.filter(e => e.inicio < fim && e.fim > ini && !semInscricao(e)).map(e => s.formato === '9:16' && e.estilo ? { ...e, estilo: undefined } : e);
     for (const e of dentro) if (e.inicio < ini || e.fim > fim) avisos.push(`Evento ${e.id}: cortado pela borda da saída ${s.id}.`);
     const rb = (t) => seg(Math.min(fim, Math.max(ini, t)) - ini);       // rebase + recorte
     const ev = dentro.map(e => ({ ...e, inicio: rb(e.inicio), fim: rb(e.fim), leitura: e.leitura && { inicio: rb(e.leitura.inicio), fim: rb(e.leitura.fim) },
@@ -119,7 +126,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     const pal = words.filter(w => w.start >= ini && w.start < fim).map(w => ({ text: w.text, inicio: seg(w.start - ini), fim: seg(Math.min(w.end, fim) - ini) }));
     // A legenda some enquanto um painel está na tela; na referência com leitura, o painel só existe durante a leitura (antes disso, só o selo no canto).
     const zs = ev.flatMap(zonasDoEvento);
-    const painelTrechos = zs.filter(z => z.zona === 'painel' || z.zona === 'centro').map(z => [z.inicio, z.fim]).filter(([a, b]) => b - a > 0);
+    const painelTrechos = zs.filter(z => ['painel', 'centro', 'assinatura'].includes(z.zona)).map(z => [z.inicio, z.fim]).filter(([a, b]) => b - a > 0);
     const T = perfil.transicao ?? {}, corte = s.de != null;
     // a parte do TikTok é um vídeo sozinho: sempre abre e fecha com o fade, mesmo que no vídeo completo as cenas emendem
     const transicao = s.parte ? { entrada: true, saida: true }
@@ -133,7 +140,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     });
     const elementos = ev.filter(e => ELEMENTOS.includes(e.tipo)).map(e => {
       const x = { id: e.id, tipo: e.tipo, inicio: e.inicio, fim: e.fim, som: e.som };
-      for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado', 'realce', 'curtir', 'sino']) if (e[k] != null) x[k] = e[k];
+      for (const k of ['texto', 'valor', 'unidade', 'rotulo', 'numero', 'termo', 'original', 'significado', 'realce', 'curtir', 'sino', 'estilo']) if (e[k] != null) x[k] = e[k];
       if (e.itens) x.itens = e.itens;
       if (e.tipo === 'citacao' && e.texto == null) {
         x.palavras = pal.filter(w => w.inicio >= e.inicio - 1e-9 && w.inicio < e.fim);
@@ -146,6 +153,11 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     const deslocar = !vertical && perfil.painel16x9 === 'deslocar' ? zs.filter(z => z.zona === 'painel').map(z => ({ inicio: z.inicio, fim: z.fim })) : [];
     const brollSaida = ev.filter(e => e.tipo === 'broll');
     const cameraAuto = perfil.cameraAuto ? camerasAutomaticas(zs, camera, deslocar, brollSaida, perfil.cameraAuto) : [];
+    // assinatura: aproximação bem leve do avatar enquanto o texto entra (sem brigar com outro movimento por perto)
+    if (perfil.cameraAuto) for (const z of zs.filter(z => z.zona === 'assinatura')) {
+      const perto = [...camera, ...deslocar, ...brollSaida, ...cameraAuto].some(x => x.inicio < z.fim + 0.7 && z.inicio < x.fim + 0.7);
+      if (!perto) cameraAuto.push({ inicio: z.inicio, fim: z.fim, leve: true });
+    }
     const titulo = tituloDoCanal(folha, perfil, elementos, primeiraCena && s.de == null);
     // respiro: nenhum trecho com mais de ~7 s sem estímulo visual (a Bíblia só no canto conta só enquanto aparece)
     const R = perfil.respiro === false || !perfil.cameraAuto ? null : { max: 7, ...(perfil.respiro ?? {}) };
@@ -324,6 +336,32 @@ export function segurarDestaques(evs, perfil, total) {
   return avisos;
 }
 
+// Assinatura (frase com "estilo": "assinatura"): o destaque leve no canto inferior direito do 16:9. Nunca divide a tela com
+// outro texto: espera o que está na tela sair e sai antes do próximo. Se a fala dela já passou, ou não sobra tempo de ler,
+// fica de fora com aviso. Muda os tempos dos eventos; devolve { fora: [eventos], avisos }.
+export function encaixarAssinaturas(evs, perfil, total) {
+  const folga = 0.15, saida = 0.4, segura = perfil.duracoes?.segurarDestaque ?? 1.8, minimo = 1.6, max = perfil.frase?.max ?? 7;
+  const texto = (x) => TEXTOS.has(x.tipo) && !(x.tipo === 'referencia' && x.painel === false && !x.leitura);
+  const assina = evs.filter(e => e.tipo === 'frase' && e.estilo === 'assinatura').sort((a, b) => a.inicio - b.inicio);
+  const naTela = evs.filter(e => texto(e) && !assina.includes(e)), fora = [], avisos = [];
+  for (const e of assina) {
+    const falaAte = Math.max(e.itens.at(-1).t + 1, Math.min(e.fim, e.inicio + max));
+    let ini = e.inicio, quem = null;
+    for (let x; (x = naTela.find(x => x.fim > ini + 1e-9 && x.inicio < ini + minimo)); ) { ini = x.fim + folga; quem = x; }
+    const itens = []; for (const it of e.itens) itens.push({ ...it, t: seg(Math.max(it.t, ini, itens.length ? itens.at(-1).t + 0.4 : 0)) });
+    const depois = naTela.filter(x => x.inicio >= ini).sort((a, b) => a.inicio - b.inicio)[0];
+    const teto = Math.min(total, ini + max, depois ? depois.inicio - folga : Infinity), ultimo = itens.at(-1).t;
+    const fim = Math.min(Math.max(e.fim, e.duracao == null ? ultimo + segura + saida : 0), teto);
+    const nome = `"${e.itens.map(it => it.texto).join(' / ')}"`;
+    if (ini > falaAte) { fora.push(e); avisos.push(`Evento ${e.id}: a assinatura ${nome} ficou de fora, porque ${quem.id} está na tela até a fala dela passar; escolha outro trecho.`); continue; }
+    if (fim - ultimo < 1.2) { fora.push(e); avisos.push(`Evento ${e.id}: a assinatura ${nome} ficou de fora, sem tempo de ler antes de ${depois?.id ?? 'o fim da cena'}; afaste os dois destaques (~2 s) ou escolha outro trecho.`); continue; }
+    e.inicio = seg(ini); e.fim = seg(fim); e.itens = itens; naTela.push(e);
+  }
+  return { fora, avisos };
+}
+
+// Painel da esquerda (move o avatar): só nos momentos-chave, no máximo 3 por cena (padrão do canal desde 23/12/2026).
+export const PAINEIS_MAX = 3;
 // Lista da lateral (palavras): cada item com no máximo 3 palavras (padrão do canal desde 21/12/2026).
 export const ITEM_MAX = 3;
 // Painel da esquerda (frase): cada linha com no máximo 4 palavras, um resumo da ideia (padrão do canal desde 21/12/2026).
@@ -349,6 +387,7 @@ export function zonasDoEvento(e) {
     if (e.painel === false) return [z('canto', e.inicio, e.fim)];
     return [z('painel', e.inicio, e.fim)];
   }
+  if (e.tipo === 'frase' && e.estilo === 'assinatura') return [z('assinatura', e.inicio, e.fim)];
   return ZONA[e.tipo] ? [z(ZONA[e.tipo], e.inicio, e.fim)] : [];
 }
 
@@ -458,6 +497,7 @@ export function sinaisSonoros(paineis, elementos, transicao, duracao, D, titulo 
       for (const t of temposInscricao(e).cliques) add('clique', t, e.id);
       continue;
     }
+    if (e.tipo === 'frase' && e.estilo === 'assinatura') { add('pop', e.itens.at(-1).t, e.id); continue; }   // destaque leve: só o "pop" na palavra-chave
     if (e.tipo === 'frase') {
       if (e.som == null) add('impacto', e.inicio, e.id);                      // frase de efeito = momento-chave: o grave do gancho
       add(e.som ?? 'painel-sobe', e.inicio, e.id);

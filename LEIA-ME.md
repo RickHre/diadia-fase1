@@ -120,7 +120,7 @@ a fala de cada vídeo em `canal/falas-anteriores/`. Só o texto da Criadora: `no
    As imagens entram pelo começo do trecho de "Onde inserir" e ficam no máximo 6 s (`"duracao"` na inserção muda).
 5. `17` rascunho → monta os eventos e os shorts de cada folha sozinho (sem IA): gancho, selos de referência, citações (aspas e
    leituras), listas de 3 (palavras), números, inscrição, encerramento; e, das **Sugestões de edição** do roteiro, o texto do gancho,
-   as frases de efeito e os shorts. Cada evento só entra se a folha continuar válida; o resto vira aviso em `cenaN/relatorio-rascunho.txt`.
+   as frases de efeito, os painéis (2 ou 3 por cena, só nos momentos-chave), as assinaturas (destaque leve no canto inferior direito do 16:9) e os shorts. Cada evento só entra se a folha continuar válida; o resto vira aviso em `cenaN/relatorio-rascunho.txt`.
    Não mexe numa folha que já tem eventos (use `--refazer`). Depois: `1` gerar em cada cena (ou `0`).
 6. `14` revisão → rascunhos no GitHub, sem aprovação, juntados em `renders/<video>-revisao.mp4`: assista no player (não pesa como o preview).
    Primeiro só as 4 cenas (responda N).
