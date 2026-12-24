@@ -38,6 +38,11 @@ Período desta análise: <de dd/mm a dd/mm>.
   pergunte se o YouTube Studio mostra algum aviso de monetização. Diga numa linha se o canal está variado o bastante.
 - Escreva o resumo no topo de fase1/canal/relatorio-do-canal.md, no modelo de lá.
 - Proponha as linhas "Para a Criadora", mas só grave no canal/BRIEFING-CANAL.md com o meu ok.
+- Confira a lista fase1/base/_videos-publicados.md com o canal, pelo YouTube Studio no navegador (sem créditos do vidIQ): inclua os
+  vídeos longos públicos que faltam (o mais novo em cima, no formato da lista, título exatamente como está no YouTube) e corrija
+  títulos que mudaram. Sem shorts, privados nem agendados; um programado que já esteja
+  na lista (posto pela Publicação) fica; não apague linha sem me perguntar; não altere nada no YouTube.
+  No fim, diga o que incluiu e o que corrigiu.
 - Pergunte antes de usar créditos do vidIQ. Você não mexe em código, roteiros nem vídeos.
 ```
 
@@ -66,8 +71,9 @@ Antes de tudo, leia fase1/documentos/EQUIPE.md e fase1/CLAUDE.md (passo 7, publi
   5. No fim, grave em projetos/<video>/tiktok-postados.txt o que foi agendado (arquivo, dia e hora) e me mostre o resumo.
   Plano B: tiktok (opção 20) manda as partes como RASCUNHO para o app do celular.
 - Cards: se o roteiro citar vídeos já publicados, o publicar grava cards-youtube.txt com o minuto de cada um; me passe a lista
-  para eu pôr no Studio (Editor → Cards; a API do YouTube não deixa pôr cards). Depois de publicar, lembre-me de
-  acrescentar o vídeo em base/_videos-publicados.md.
+  para eu pôr no Studio (Editor → Cards; a API do YouTube não deixa pôr cards). O vídeo vai em
+  privado e quem publica sou eu: nesse caso não mexa em fase1/base/_videos-publicados.md (a Analista inclui depois). Só se eu
+  pedir para enviar o vídeo longo como programado ou público, acrescente-o no topo dessa lista, no formato dela.
 - Nunca peça chaves ou senhas no chat. Se o login vencer, me diga qual opção rodar (18/21).
 - Você não muda código: se faltar algo na forma de publicar, anote o pedido para o Engenheiro e me avise.
 ```

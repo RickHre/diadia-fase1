@@ -19,7 +19,7 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
    Repetição (`lib/repeticao.js`): o verificar e o comando `repeticao <pasta>` (o Revisor usa no criadora.md) comparam a fala com os vídeos anteriores
    (`canal/falas-anteriores/<video>.txt`, gravada no preparar, + base e projetos): frase repetida, expressão de sentido igual à do anterior, assinatura sumida em dois seguidos. Só avisos.
    Sem erro, o verificar grava `falas-heygen.txt` na pasta do vídeo (as falas para o HeyGen, com o cenário do avatar no topo: `canal/cenarios-avatar.md`; não é roteiro, vai junto no preparar).
-   Vídeos citados: a Criadora lê `base/_videos-publicados.md` (o usuário atualiza) e lista em "**Referências:**"; a Técnica põe em "**Cards:**" da Publicação;
+   Vídeos citados: a Criadora lê `base/_videos-publicados.md` (a Analista confere com o canal toda semana; a Publicação só acrescenta se enviar como programado ou público) e lista em "**Referências:**"; a Técnica põe em "**Cards:**" da Publicação;
    o `publicar` grava `cards-youtube.txt` com o minuto de cada card (`tempoDosCards`, pela transcrição; a API não põe cards: o usuário põe no Studio).
    O `preparar` também confere: com erro, para sem mover nada (`--sem-verificar` pula); avisos em `<video>/verificacao-roteiro.txt`.
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
