@@ -24,7 +24,11 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
    o `publicar` grava `cards-youtube.txt` com o minuto de cada card (`tempoDosCards`, pela transcrição; a API não põe cards: o usuário põe no Studio).
    O `preparar` também confere: com erro, para sem mover nada (`--sem-verificar` pula); avisos em `<video>/verificacao-roteiro.txt`.
 2. Rodar: `node orquestrador/cli.js produzir <nome-do-video>` (ou ele usa a opção `0` do `projeto.cmd`).
-   Faz preparar → transcrever → rascunho das folhas → imagens por IA → b-roll → gerar → revisão no GitHub.
+   Faz preparar → transcrever → rascunho das folhas → imagens por IA → **para, para o usuário ver as imagens** → b-roll → gerar → revisão no GitHub.
+   Ordem do canal (o usuário vê as imagens ANTES de montar): `produzir <video> --sem-imagens --sem-revisao` (textos) → ajustar folhas e prompts →
+   perguntar o gasto e gerar (`imagens projetos/<video>/cenaN --sim`) → conferir uma a uma e refazer as ruins → `imagens-ver projetos/<video>` e mostrar ao
+   usuário a página `imagens-para-ver.html` → só com o ok dele, `produzir <video> --imagens-ok` (nunca use essa opção por conta própria; ela não gera nem gasta).
+   O ok fica em `imagens/_ok.json`, por imagem (`lib/verimagens.js`): imagem nova ou refeita pede o ok de novo. Vídeo montado antes de 24/12/2026 não para.
    Retoma de onde parou: rodar de novo é seguro. `--sem-imagens` não gera imagens (pergunte antes de gastar, se não foi pedido).
 3. Ler os avisos: `projetos/<video>/cenaN/relatorio-rascunho.txt`, `relatorio.txt`, `relatorio-transcricao.txt`.
    O `gerar` tem uma revisão automática do plano (`lib/conferencia.js`, seção "REVISÃO AUTOMÁTICA" do relatorio.txt):

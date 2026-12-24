@@ -1672,3 +1672,36 @@ test('rascunho: frase de trecho curto não some; a 2ª linha entra a tempo de se
   assert.ok(f, r.avisos.join(' '));
   assert.ok(w[ocorrencias(w, f.ate)[0].j].end - w[ocorrencias(w, f.linhas[1].em)[0].i].start >= 0.65);
 });
+
+test('produzir: para antes de montar para o usuário ver as imagens; só continua com o ok, e imagem trocada pede ok de novo', async () => {
+  const { produzir, verImagens } = await import('../cli.js');
+  const raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'imagens-ok-')), v = path.join(raiz, 'video-x'), c = path.join(v, 'cena1'), img = path.join(v, 'imagens', 'cena1');
+  fs.mkdirSync(c, { recursive: true });
+  fs.writeFileSync(path.join(v, 'roteiro.md'), '# x');
+  fs.writeFileSync(path.join(c, 'insercao.json'), JSON.stringify({ cena: 1, insercoes: [{ nome_arquivo: '01-torre.jpg', nome_sugestivo: 'A <torre>', onde: 'Uma torre', descricao: 'Torre.' }, { nome_arquivo: '02-vale.jpg', nome_sugestivo: 'O vale', onde: 'Um vale', descricao: 'Vale.' }] }));
+  fs.writeFileSync(path.join(c, 'folha-mestre.json'), JSON.stringify({ folhaMestre: '0.1', perfil: 'diadia-v2', fonte: { video: 'avatar.mp4', transcricao: 'transcricao.json' }, assets: {}, saidas: [{ id: 'completo', formato: '16:9' }], eventos: [{ id: 'f1', tipo: 'gancho', em: 'Uma torre', texto: 'x' }] }));
+  fs.writeFileSync(path.join(c, 'transcricao.json'), JSON.stringify([{ text: 'Uma', start: 0, end: 1 }, { text: 'torre', start: 1, end: 2 }]));
+  const pediu = [];
+  const etapas = { transcrever: async () => {}, revisao: async () => pediu.push('revisao'), imagens: async (cena, { sim }) => {
+    const gerados = []; pediu.push(`sim=${sim}`);
+    if (sim) for (const n of ['01-torre.jpg', '02-vale.jpg']) if (!fs.existsSync(path.join(img, n))) { fs.mkdirSync(img, { recursive: true }); fs.writeFileSync(path.join(img, n), n + Math.random()); gerados.push(n); }
+    return { gerados };
+  } };
+  const rodar = async (o = {}) => { const linhas = []; const antes = process.exitCode; try { return { r: await produzir('video-x', { raiz, etapas, log: (m) => linhas.push(m), ...o }), linhas: linhas.join('\n') }; } catch (e) { return { erro: e, linhas: linhas.join('\n') }; } finally { process.exitCode = antes; } };
+  let x = await rodar();
+  assert.equal(x.r.pausa, 'imagens'); assert.doesNotMatch(x.linhas, /5\/7/);
+  const html = fs.readFileSync(x.r.pagina, 'utf8');
+  assert.match(html, /imagens\/cena1\/01-torre\.jpg/); assert.match(html, /A &lt;torre&gt;/); assert.match(html, /2 para ver/);
+  x = await rodar();                                                   // rodar de novo sem o ok: continua parado
+  assert.equal(x.r.pausa, 'imagens');
+  pediu.length = 0; x = await rodar({ imagensOk: true });              // com o ok: segue para a montagem, sem gerar (nem gastar) nada
+  assert.match(x.linhas, /5\/7 b-roll/); assert.deepEqual(pediu.filter(p => p.startsWith('sim')), ['sim=false']);
+  x = await rodar(); assert.match(x.linhas, /5\/7 b-roll/);             // o ok fica guardado
+  fs.rmSync(path.join(img, '02-vale.jpg')); x = await rodar();         // uma refeita: pede o ok só dela
+  assert.equal(x.r.pausa, 'imagens'); assert.match(x.linhas, /PAUSA: 1 imagem/);
+  assert.equal(verImagens(v, { log: () => {} }).paraVer[0].numero, '02');
+  // vídeo montado antes desta regra (tem render e não tem _ok.json): não para
+  fs.rmSync(path.join(v, 'imagens', '_ok.json')); fs.mkdirSync(path.join(c, 'renders')); fs.writeFileSync(path.join(c, 'renders', 'completo-rascunho.mp4'), '');
+  x = await rodar(); assert.match(x.linhas, /5\/7 b-roll/);
+  fs.rmSync(raiz, { recursive: true, force: true });
+});

@@ -13,7 +13,7 @@
 //   node orquestrador/cli.js preparar [<pasta-base>] [nome] [--sem-verificar]      (base/script.txt + cenaN.mp4 -> projetos/<nome>; base/<nome>/ = um projeto por subpasta; sem nome, todos)
 //   node orquestrador/cli.js transcrever <video|cena> [--refazer|--corrigir] [--alinhar-pc|--whisper]  (padrão: alinhamento do roteiro no GitHub; reserva: PC, depois Whisper)
 //   node orquestrador/cli.js rascunho <video|cena> [--refazer]                     (eventos e shorts da folha pela fala + sugestões do roteiro)
-//   node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]        (tudo: preparar ... revisão; retoma de onde parou; sem nome, todos os projetos da base)
+//   node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao] [--imagens-ok]   (tudo: preparar ... revisão; retoma de onde parou; sem nome, todos os projetos da base)
 //   node orquestrador/cli.js revisao <video> [--shorts]                            (rascunhos no GitHub, sem aprovação, juntados)
 //   node orquestrador/cli.js aprovar-tudo <video> [--shorts]                       (VOCÊ aprova tudo depois de revisar)
 //   node orquestrador/cli.js finalizar <video> [--shorts]                          (render final das aprovadas + juntar + apaga rascunhos)
@@ -30,7 +30,7 @@ import { palavrasDaTranscricao } from './lib/transcricao.js';
 import { montarPlano } from './lib/plano.js';
 import { compilarSaida, nomeAsset } from './lib/compilar.js';
 import { clipsDaTrilha } from './lib/layout.js';
-import { importarInsercoes } from './lib/insercoes.js';
+import { importarInsercoes, acharArquivo } from './lib/insercoes.js';
 import { fmt } from './lib/texto.js';
 import { listarParaAcervo, listarTiktok, tagDoVideo } from './lib/acervo.js';
 import { lerRoteiro } from './lib/roteiro.js';
@@ -44,6 +44,7 @@ import { subirNoFal, transcreverNoFal, apagarDoFal, nomesDoScript, lerChaveGroq,
 import { corrigirComScript } from './lib/corretor.js';
 import { PALETAS, aplicarPaleta, tomDaCor, escolherPaleta } from './lib/paletas.js';
 import { CENARIOS, conferirCenario } from './lib/cenarios.js';
+import { situacaoDasImagens, paginaDasImagens, guardarOk } from './lib/verimagens.js';
 import { lerSugestoes, rascunhoDaCena, capituloPrincipal } from './lib/rascunho.js';
 import { cortesDasCenas, trechoDasPalavras } from './lib/divisao.js';
 import { planoDeImagens, custoEstimado, gerarNoFal, lerChave, megapixels, traduzirPrompts } from './lib/imagens.js';
@@ -1070,11 +1071,12 @@ async function dividirVideoUnico(video, { chave, fetch, log }) {
 
 // produzir: o dia a dia num comando só, retomando de onde parou.
 //   base (script + cenaN.mp4) -> preparar -> transcrever -> rascunho das folhas -> imagens por IA (custa; --sem-imagens pula)
+//   -> PARA: você vê as imagens (imagens-para-ver.html); com o seu ok, --imagens-ok continua
 //   -> b-roll -> gerar -> revisão no GitHub (completo e shorts; --sem-revisao pula). Para antes de aprovar: isso é com você.
-export async function produzir(nome, { imagens = true, revisar = true, log = console.log, base = path.join(AQUI, '..', 'base'), raiz = path.join(AQUI, '..', 'projetos'), etapas } = {}) {
+export async function produzir(nome, { imagens = true, revisar = true, imagensOk = false, log = console.log, base = path.join(AQUI, '..', 'base'), raiz = path.join(AQUI, '..', 'projetos'), etapas } = {}) {
   const etapa = (t) => log(`\n=== ${t} ===`);
   const existente = nome ? path.join(raiz, tagDoVideo(nome)) : null;
-  if (existente && fs.existsSync(existente)) { log(`Continuando projetos/${path.basename(existente)}.`); return produzirVideo(existente, { imagens, revisar, log, etapas }); }
+  if (existente && fs.existsSync(existente)) { log(`Continuando projetos/${path.basename(existente)}.`); return produzirVideo(existente, { imagens, revisar, imagensOk, log, etapas }); }
   const lista = escolherDaBase(base, nome);
   if (!lista.length) throw new Error(nome ? `projetos/${tagDoVideo(nome)} não existe e a pasta base não tem esse roteiro.` : 'A pasta base não tem roteiro: indique o vídeo (produzir <nome>) para continuar um que já existe.');
   etapa('1/7 preparar');
@@ -1082,28 +1084,57 @@ export async function produzir(nome, { imagens = true, revisar = true, log = con
   const res = [];
   for (const f of feitos) {
     if (feitos.length > 1) log(`\n################ ${f.nome} ################`);
-    try { res.push({ nome: f.nome, ...(await produzirVideo(f.dest, { imagens, revisar, log, etapas })) }); }
+    try { res.push({ nome: f.nome, ...(await produzirVideo(f.dest, { imagens, revisar, imagensOk, log, etapas })) }); }
     catch (e) { log(`✗ ${f.nome}: ${e.message}`); res.push({ nome: f.nome, ok: false, erro: e.message }); }
   }
   if (feitos.length > 1 || falhas.length) {
     log('\n=== RESUMO DA PASTA BASE ===');
-    for (const r of res) log(`  ${r.ok ? '✓' : '✗'} ${r.nome}${r.ok ? '' : ` — ${r.erro ?? 'veja os relatórios acima'}`}`);
+    for (const r of res) log(`  ${r.ok ? '✓' : '✗'} ${r.nome}${r.pausa ? ' — esperando você ver as imagens' : r.ok ? '' : ` — ${r.erro ?? 'veja os relatórios acima'}`}`);
     for (const f of falhas) log(`  ✗ ${f.nome} — não foi preparado: ${f.erro}`);
   }
   if (res.some(r => !r.ok) || falhas.length) process.exitCode = 1;
   return res.length === 1 && !falhas.length ? res[0] : { ok: res.every(r => r.ok) && !falhas.length, videos: res, falhas };
 }
 
+function situacaoDoVideo(video) {
+  return situacaoDasImagens(video, cenasDe(video).filter(c => fs.existsSync(path.join(c, 'insercao.json'))).map(c => {
+    const cand = candidatosDeImagem(c);
+    return { nome: path.basename(c), insercoes: lerJson(path.join(c, 'insercao.json'), 'o insercao.json').insercoes ?? [], achar: (nome) => { const r = acharArquivo(nome, cand); return r ? path.resolve(c, r.rel) : null; } };
+  }));
+}
+const jaMontado = (video) => listar(path.join(video, 'renders'), /\.mp4$/i).length > 0 || cenasDe(video).some(c => listar(path.join(c, 'renders'), /^completo.*\.mp4$/i).length > 0);
+// imagens-ver: (re)faz a página das imagens (depois de gerar ou refazer uma por uma com o comando imagens)
+export function verImagens(video, { log = console.log } = {}) {
+  const v = path.resolve(video), sit = situacaoDoVideo(v);
+  if (!sit.lista.length) throw new Error(`${path.basename(v)}: nenhuma imagem no insercao.json das cenas (indique a pasta do vídeo).`);
+  const pagina = paginaDasImagens(v, sit);
+  log(`${sit.lista.length - sit.falta.length} imagem(ns), ${sit.paraVer.length} para ver${sit.falta.length ? `, ${sit.falta.length} por gerar` : ''}.\nAbra: ${pagina}`);
+  return { pagina, ...sit };
+}
+
 // As etapas 2 a 7 do produzir para um vídeo já preparado. "etapas" (testes) troca as que vão para fora (transcrever, revisão).
-async function produzirVideo(video, { imagens = true, revisar = true, log = console.log, etapas = {} } = {}) {
+async function produzirVideo(video, { imagens = true, revisar = true, imagensOk = false, log = console.log, etapas = {} } = {}) {
   const etapa = (t) => log(`\n=== ${t} ===`);
-  const { transcrever: fTranscrever = transcrever, revisao: fRevisao = revisao } = etapas;
+  const { transcrever: fTranscrever = transcrever, revisao: fRevisao = revisao, imagens: fImagens = gerarImagens } = etapas;
   etapa('2/7 transcrever'); await fTranscrever(video, { log });
   etapa('3/7 rascunho das folhas'); rascunho(video, { log });
   const cenas = cenasDe(video);
   etapa('4/7 imagens');
-  for (const c of cenas) await gerarImagens(c, { sim: imagens, log });
-  if (!imagens) log('(--sem-imagens: nada foi gerado; ponha as imagens em imagens/cenaN e rode produzir de novo)');
+  let novas = 0;                                                  // com --imagens-ok nada é gerado: o ok vale para as que o usuário viu
+  for (const c of cenas) novas += (await fImagens(c, { sim: imagens && !imagensOk, log })).gerados.length;
+  if (!imagens && !imagensOk) log('(--sem-imagens: nada foi gerado; ponha as imagens em imagens/cenaN e rode produzir de novo)');
+  // o usuário vê as imagens antes de o vídeo ser montado; vídeo montado antes desta regra (sem _ok.json) segue direto
+  const sit = situacaoDoVideo(video);
+  if (imagensOk) { guardarOk(video, sit); paginaDasImagens(video, situacaoDoVideo(video)); }
+  else if (revisar && sit.paraVer.length && (sit.temOk || novas || !jaMontado(video))) {
+    const pagina = paginaDasImagens(video, sit);
+    log(`\nPAUSA: ${sit.paraVer.length} imagem(ns) para você ver antes de montar o vídeo${sit.falta.length ? ` (${sit.falta.length} por gerar)` : ''}.`);
+    log(`Abra: ${pagina}`);
+    log('Para refazer uma: ajuste o prompt no insercao.json da cena, apague a imagem e rode produzir de novo.');
+    log('Tudo certo (só com o ok do usuário): rode produzir de novo com --imagens-ok.');
+    process.exitCode = 4;                                         // o projeto.cmd abre a página e pergunta
+    return { ok: true, video, pausa: 'imagens', pagina };
+  }
   etapa('5/7 b-roll'); for (const c of cenas) importarBroll(c, { log });
   etapa('6/7 gerar');
   const falhas = cenas.filter(c => !gerar(c, { log: () => {} }).ok);
@@ -1396,7 +1427,7 @@ async function comando([cmd, projeto, saida, ...resto]) {
   }
   if (cmd === 'verificar') { const v = verificar(projeto); process.exitCode = v.ok ? 0 : 1; return; }
   if (cmd === 'repeticao' && projeto) { conferirRepeticao(projeto); return; }
-  if (cmd === 'produzir') { const a = [projeto, saida, ...resto].filter(x => x != null); return produzir(a.find(x => !x.startsWith('--')), { imagens: !a.includes('--sem-imagens'), revisar: !a.includes('--sem-revisao') }); }
+  if (cmd === 'produzir') { const a = [projeto, saida, ...resto].filter(x => x != null); return produzir(a.find(x => !x.startsWith('--')), { imagens: !a.includes('--sem-imagens'), revisar: !a.includes('--sem-revisao'), imagensOk: a.includes('--imagens-ok') }); }
   if (cmd === 'rascunho' && projeto) { rascunho(projeto, { refazer: [saida, ...resto].includes('--refazer') }); return; }
   if (cmd === 'transcrever' && projeto) return transcrever(projeto, { refazer: [saida, ...resto].includes('--refazer'), corrigir: [saida, ...resto].includes('--corrigir'), modo: modoDeTranscricao(lerEnv(), [saida, ...resto]) });
   if (cmd === 'revisao' && projeto) return revisao(projeto, [saida, ...resto].includes('--shorts'));
@@ -1407,6 +1438,7 @@ async function comando([cmd, projeto, saida, ...resto]) {
   if (cmd === 'tiktok' && projeto) return tiktok(projeto, [saida, ...resto].filter(x => x != null));
   if (cmd === 'tiktok-login') return tiktokLogin();
   if (cmd === 'arquivar' && projeto) return arquivar(projeto, [saida, ...resto].includes('--apagar'));
+  if (cmd === 'imagens-ver' && projeto) { verImagens(projeto); return; }
   if (cmd === 'imagens' && projeto) {
     const a = [saida, ...resto].filter(x => x != null), val = (f) => { const i = a.indexOf(f); return i >= 0 ? a[i + 1] : undefined; };
     const r = await gerarImagens(projeto, { sim: a.includes('--sim'), opcoes: val('--opcoes'), modelo: val('--modelo') });
@@ -1437,7 +1469,7 @@ async function comando([cmd, projeto, saida, ...resto]) {
     await npx(['render', '--output', out, '--fps', '30', '--quality', resto.includes('--rascunho') ? 'draft' : 'looks'], dir);
     return console.log(`MP4: ${out} · render em ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
-  console.log('Uso:\n  node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao]\n  node orquestrador/cli.js rascunho <video|cena> [--refazer]\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]\n  node orquestrador/cli.js broll <cena>');
+  console.log('Uso:\n  node orquestrador/cli.js produzir [nome] [--sem-imagens] [--sem-revisao] [--imagens-ok]\n  node orquestrador/cli.js imagens-ver <video>\n  node orquestrador/cli.js rascunho <video|cena> [--refazer]\n  node orquestrador/cli.js gerar <projeto>\n  node orquestrador/cli.js preview <projeto> <saida>\n  node orquestrador/cli.js aprovar <projeto> <saida>\n  node orquestrador/cli.js render <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js render-remoto <projeto> <saida> [--rascunho]\n  node orquestrador/cli.js juntar <pasta-do-video> [saida] [--rascunho]\n  node orquestrador/cli.js broll <cena>');
   process.exitCode = 2;
 }
 

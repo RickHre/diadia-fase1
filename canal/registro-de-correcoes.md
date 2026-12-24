@@ -7,6 +7,8 @@ Situação: `manual` (corrigido à mão) · `PRECISA DO ENGENHEIRO` (o programa 
 
 | Data | Vídeo / cena | O que estava errado | O que foi feito | Situação |
 |---|---|---|---|---|
+| 24/12/2026 | torre-de-babel / imagem 16 (pedido do usuário) | chamas saíram como lâmpadas penduradas; discípulos sentados à mesa olhando para cima | nova imagem: em pé, orando de olhos fechados, sem chama, vento nas cortinas (opção 2 escolhida pelo usuário) | manual (dica: chama sobre a cabeça costuma sair errada; preferir o efeito do vento) |
+| 24/12/2026 | torre-de-babel / imagens 06, 16, 17 | mulheres gêmeas (06); fogo saindo da cabeça como tocha (16); Jerusalém moderna, com calça jeans e poste (17, já visto em melquisedeque) | prompts reescritos no insercao.json e as 3 geradas de novo; na 16, fios acima das chamas apagados na imagem | manual |
 | 24/12/2026 | torre-de-babel / cena 1 | o gancho ficou 21 s na tela (até "Por quê?") e 2 frases do roteiro ficaram de fora ("Deus derrubou a torre / com um raio?" e "Deus confundiu / as línguas") | `ate` de g1 encurtado para "para vê-la."; as 2 frases voltaram | AUTOMÁTICO desde 24/12/2026 (pergunta depois de 10 s: o gancho sai no fim de uma frase, antes do 1º destaque) |
 | 24/12/2026 | torre-de-babel / cena 2 | frase do roteiro "O segundo Eia / projeto inteiro" ficou de fora (trecho longo demais) | escrita à mão na folha (f10) | AUTOMÁTICO desde 24/12/2026 (trecho curto: a 2ª linha entra um pouco antes; já tinha acontecido em hagar-e-ismael) |
 | 24/12/2026 | torre-de-babel / cena 2 | leitura do versículo 5 sem o selo (Gn 11:5) | selo criado à mão na folha (r4) | AUTOMÁTICO desde 24/12/2026 (vale até 15 palavras entre a referência e a leitura, na mesma frase) |

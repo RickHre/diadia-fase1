@@ -80,8 +80,12 @@ Cada paleta tem só acento, fundo e texto; painéis, cartões, véu, karaokê e 
 ## 8. Fluxo pela pasta base (vídeo novo)
 
 **Atalho: opção `0` (produzir)** faz os passos 2 a 6 de uma vez e retoma de onde parou (pula o que já foi feito):
-preparar → transcrever → rascunho das folhas → imagens (pergunta se gera; custa centavos) → b-roll → gerar → revisão (completo e shorts).
+preparar → transcrever → rascunho das folhas → imagens (pergunta se gera; custa centavos) → **você vê as imagens** → b-roll → gerar → revisão (completo e shorts).
 Se alguma folha der erro, ele para e aponta o `relatorio.txt`; corrija e rode `0` de novo. Aprovar e finalizar continuam com você.
+
+**Ver as imagens antes de montar:** com as imagens prontas, o programa para e abre a página `imagens-para-ver.html` (na pasta do vídeo), com
+todas elas por cena e com o número. Responda `S` para montar o vídeo ou `N` para parar e refazer alguma (peça à Produção: "refazer a 04").
+A opção `23` abre essa página quando quiser. Imagem refeita pede o ok de novo; as já aprovadas não.
 
 **Vários vídeos de uma vez:** dentro de `base/`, crie uma subpasta por vídeo, com o nome que o projeto vai ter
 (ex.: `base/abraao-e-as-estrelas/` com o `roteiro.md` e os `cena1.mp4`…). Os arquivos soltos direto na `base/` continuam

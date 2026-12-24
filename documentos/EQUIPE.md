@@ -18,6 +18,8 @@ Analista → Roteiristas (Criadora → Revisor → Técnica) → Produção → 
 Em paralelo: o registro de correções → Engenheiro, que transforma erro repetido em correção automática.
 
 ## Regras de passagem
+- **Imagens antes do vídeo:** a Produção gera e confere as imagens, mostra a página `imagens-para-ver.html` e só monta o vídeo com o ok
+  do usuário (o `produzir` para sozinho nesse ponto).
 - **Produção** corrige o vídeo na folha e anota no registro (data, vídeo, cena, o que estava errado, o que fez).
   Não mexe no código: se precisa de mudança no programa, anota "PRECISA DO ENGENHEIRO" no registro.
 - **Engenheiro**: quando um tipo de erro aparece **2 vezes** no registro, vira checagem em

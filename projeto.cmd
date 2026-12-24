@@ -18,6 +18,7 @@ echo  7 = render rascunho no GitHub
 echo  8 = juntar as cenas renderizadas num video so (digite so a pasta do video, ex.: arca-de-noe)
 echo  9 = importar as imagens do insercao.json para a folha (b-roll)
 echo 10 = gerar por IA (fal.ai) as imagens do insercao.json que faltam
+echo 23 = ver as imagens do video (abre a pagina com todas; digite so a pasta do video)
 echo 11 = arquivar o video concluido no acervo privado do GitHub e tirar do PC (digite so a pasta do video)
 echo  --- fluxo pela pasta base (digite so a pasta do video) ---
 echo 22 = verificar os roteiros da pasta base (antes de gravar: acha o que daria erro na edicao)
@@ -34,7 +35,7 @@ echo  --- TikTok (digite so a pasta do video) ---
 echo 20 = TikTok: mandar como rascunho para o app as partes e as midias da pasta tiktok (clipe, cartoes, carrossel)
 echo 21 = conectar a conta do TikTok (uma vez so; abre o navegador)
 echo  --- tudo de uma vez ---
-echo  0 = produzir: preparar, transcrever, rascunho, imagens, b-roll, gerar e revisao (retoma de onde parou)
+echo  0 = produzir: preparar, transcrever, rascunho, imagens (para voce ver antes de montar), b-roll, gerar e revisao (retoma de onde parou)
 set /p ACAO=Acao: 
 if "%ACAO%"=="8" (
   node orquestrador\cli.js juntar "projetos\%PROJ%"
@@ -43,6 +44,12 @@ if "%ACAO%"=="8" (
 )
 if "%ACAO%"=="10" goto :imagens
 if "%ACAO%"=="0" goto :produzir
+if "%ACAO%"=="23" (
+  node orquestrador\cli.js imagens-ver "projetos\%PROJ%"
+  if exist "projetos\%PROJ%\imagens-para-ver.html" start "" "projetos\%PROJ%\imagens-para-ver.html"
+  pause
+  goto :eof
+)
 if "%ACAO%"=="17" (
   node orquestrador\cli.js rascunho "projetos\%PROJ%"
   pause
@@ -138,6 +145,21 @@ set /p IMG=Gerar as imagens que faltam por IA (fal.ai, custa centavos por imagem
 set "FLAG="
 if /i not "%IMG%"=="S" set "FLAG=--sem-imagens"
 node orquestrador\cli.js produzir "%PROJ%" %FLAG%
+if not "%errorlevel%"=="4" (
+  pause
+  goto :eof
+)
+echo.
+if "%PROJ%"=="" (
+  echo Veja as imagens de cada video: arquivo imagens-para-ver.html na pasta dele. Depois rode a opcao 0 com o nome do video.
+  pause
+  goto :eof
+)
+if exist "projetos\%PROJ%\imagens-para-ver.html" start "" "projetos\%PROJ%\imagens-para-ver.html"
+set "OK="
+set /p OK=Voce viu as imagens e estao todas boas? S = montar o video; N = parar para refazer alguma: 
+if /i not "%OK%"=="S" goto :eof
+node orquestrador\cli.js produzir "%PROJ%" --imagens-ok
 pause
 goto :eof
 

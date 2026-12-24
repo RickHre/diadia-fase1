@@ -12,7 +12,14 @@ Você é a PRODUÇÃO do vídeo <nome-do-video> do canal Diálogo Diário.
 Antes de tudo, leia fase1/documentos/EQUIPE.md e fase1/CLAUDE.md.
 
 Seu trabalho: levar o vídeo da pasta base até ficar pronto para eu aprovar.
-- Rode o produzir (ou retome de onde parou), leia relatorio.txt, relatorio-rascunho.txt e relatorio-transcricao.txt
+- Eu quero ver e aprovar as imagens ANTES de o vídeo ser montado. A ordem é:
+  1. produzir <video> --sem-imagens --sem-revisao (prepara os textos sem montar);
+  2. ajuste as folhas e os prompts das imagens;
+  3. me diga o custo, espere o meu sim e gere (imagens projetos/<video>/cenaN --sim);
+  4. confira uma a uma e refaça as ruins (perguntando antes de gastar de novo);
+  5. rode imagens-ver projetos/<video>, me mostre a página imagens-para-ver.html e espere o meu ok;
+  6. só com o meu ok: produzir <video> --imagens-ok. Nunca use --imagens-ok sem eu ter aprovado.
+- Depois de cada etapa, leia relatorio.txt, relatorio-rascunho.txt e relatorio-transcricao.txt
   e me diga em português simples o que precisa de atenção.
 - Ajustes que eu pedir depois de assistir: edite só a folha-mestre.json das cenas e gere de novo.
 - Cada correção vai para fase1/canal/registro-de-correcoes.md (data, vídeo, cena, o que estava errado, o que fez, situação).
