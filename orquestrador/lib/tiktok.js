@@ -329,10 +329,11 @@ export function lerCarrossel(textoRoteiro) {
 export const MARCA = '@DialogoDiarioOficial';
 export const REGRA_MARCA = `Em TODOS os slides, a marca "${MARCA}" em letra pequena e legível, num canto limpo `
   + '(fundo liso, sem texto, rosto ou detalhe importante por trás), sempre no mesmo lugar, com contraste para ler bem.';
-// O selo do canal (canal/identidade/selo.png) entra como imagem enviada ao Canva: a IA do Canva não desenha o selo igual.
-export const REGRA_SELO = 'Junto da marca, o SELO do canal (a imagem do selo que enviei: livro aberto com chama dourada '
-  + 'num círculo azul-marinho), pequeno, ao lado do @; na primeira e na última imagem ele pode ficar um pouco maior. '
-  + 'Use o selo exatamente como enviado, sem redesenhar.';
+// O selo entra como imagem enviada ao Canva (a IA do Canva não desenha igual): canal/identidade/selo-sem-fundo.png, fundo transparente
+// (o selo.png, com o fundo azul, é o dos vídeos).
+export const REGRA_SELO = 'Junto da marca, o SELO do canal (a imagem do selo que enviei: livro aberto com chama dentro '
+  + 'de um anel, tudo dourado, com fundo transparente), pequeno, ao lado do @; na primeira e na última imagem ele pode ficar um pouco maior. '
+  + 'Use o selo exatamente como enviado, sem redesenhar, direto sobre o fundo do slide (sem círculo, quadro ou cor atrás dele).';
 // Garante as regras da marca e do selo no prompt do Canva (o que o roteiro já citar fica como está).
 export function comMarca(prompt) {
   const p = String(prompt ?? '').trim();

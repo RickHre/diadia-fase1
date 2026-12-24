@@ -200,8 +200,8 @@ o bastante para ler no celular. Slide 01 com o título em MAIÚSCULAS.
 Modelo leitura: o mesmo, mas só o slide 01 (e o 07, se eu pedir) tem foto; os slides do meio têm o fundo inteiro liso
 #26260F, um número ou fio dourado pequeno no topo, título grande à esquerda e o texto menor logo abaixo, no meio do slide.
 Nos dois modelos, rodapé igual em todos os slides: fio dourado (#C8913A) fino de margem a margem; embaixo dele, à
-esquerda "Estudo Bíblico | Livro N" e à direita o SELO do canal (a imagem enviada, sem o fundo azul, exatamente como
-enviado) + "@DialogoDiarioOficial", em branco e negrito, na mesma linha; o selo um pouco maior na primeira e na última
+esquerda "Estudo Bíblico | Livro N" e à direita o SELO do canal (a imagem enviada, dourada e com fundo transparente, exatamente
+como enviada, direto sobre a faixa, sem círculo nem cor atrás) + "@DialogoDiarioOficial", em branco e negrito, na mesma linha; o selo um pouco maior na primeira e na última
 imagem. Nomeie cada imagem gerada conforme a ordem: 01, 02, 03, 04, 05, 06, 07."
 e depois uma linha por slide: Slide 01 - imagem 01: "texto grande" / "texto menor", imagem de [cena]
 (no modelo leitura, os slides do meio dizem "só texto" no lugar da imagem). A imagem mostra o que o texto diz.
@@ -211,7 +211,7 @@ e frase menor de até 15, com a referência bíblica quando houver);
 slide 07 = fechamento com Jesus + "Diálogo Diário | Livro N" + uma pergunta para comentar.
 As imagens descritas seguem as mesmas cenas e personagens do vídeo.
 REGRA: toda mídia extra (carrossel, cartões, foto) leva a marca "@DialogoDiarioOficial" e o selo do canal num lugar limpo.
-O usuário envia o selo (canal/identidade/selo.png) ao Canva junto com o prompt.)
+O usuário envia o selo (canal/identidade/selo-sem-fundo.png, com fundo transparente) ao Canva junto com o prompt.)
 ```
 **Título:** (até 90 caracteres; ex.: 3 lições da mulher de Ló)
 **Descrição:**

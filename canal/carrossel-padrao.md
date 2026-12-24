@@ -18,7 +18,8 @@ Há dois modelos. A Técnica escolhe um por vídeo e escreve no roteiro, em "###
 - Título: branco `#FFFFFF`
 - Texto menor: creme `#F3E2BD`
 - Fio do rodapé e detalhes: dourado `#C8913A`
-- Selo: o do canal (`canal/identidade/selo.png`), SEM o fundo azul (só o símbolo e o anel dourados)
+- Selo: `canal/identidade/selo-sem-fundo.png` (só o símbolo e o anel dourados, fundo transparente), direto sobre o fundo do slide.
+  O `selo.png`, com o fundo azul, é o dos vídeos: não use no carrossel
 
 **Fonte:** sem serifa, geométrica e forte (tipo Montserrat / Poppins). Título em negrito; texto menor em peso normal.
 

@@ -55,7 +55,7 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
    Padrão visual do carrossel (modelos "foto" e "leitura", medidas, cores, rodapé com selo): `canal/carrossel-padrao.md`.
    Carrossel: o roteiro traz "### Carrossel do TikTok" (prompt do Canva + Título/Descrição/Hashtags); o `preparar` cria
    `tiktok/_prompt-carrossel-canva.txt`, `tiktok/carrossel/` (o usuário baixa as imagens do Canva ali) e `tiktok/carrossel.txt`.
-   Marca: toda mídia extra (carrossel, cartões, foto) leva "@DialogoDiarioOficial" (sempre sem acento) e o selo do canal (`canal/identidade/selo.png`, enviado ao Canva como imagem) num lugar limpo; o `preparar` acrescenta essas
+   Marca: toda mídia extra (carrossel, cartões, foto) leva "@DialogoDiarioOficial" (sempre sem acento) e o selo do canal (`canal/identidade/selo-sem-fundo.png`, fundo transparente, enviado ao Canva como imagem; o `selo.png`, com fundo azul, é só dos vídeos) num lugar limpo; o `preparar` acrescenta essas
    regras ao prompt do Canva se o roteiro não citar a marca ou o selo (`comMarca` em lib/tiktok.js).
    Capa: "### Capa do YouTube" no roteiro → `capa-prompt.txt` na pasta do vídeo; o usuário gera a imagem fora e salva `capa.jpg`
    (o `publicar` envia como miniatura). Regra do canal: o título pergunta (aplicação para a vida; personagem só em passagem conhecida), a capa dá a pista, nunca a resposta completa (1–3 palavras, nunca repete o título; luz, pose e personagens seguem a história).
