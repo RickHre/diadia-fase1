@@ -4,7 +4,7 @@
 // leitura sem texto na tela, aspas que não fecham...) aparece aqui. Mais as regras de formato do canal.
 // erros = o programa não consegue editar direito (corrigir antes de seguir); avisos = conferir.
 import { lerRoteiro } from './roteiro.js';
-import { lerSugestoes, rascunhoDaCena, referencias, aspas, capituloPrincipal } from './rascunho.js';
+import { lerSugestoes, rascunhoDaCena, referencias, aspas, leituraDe, capituloPrincipal } from './rascunho.js';
 import { ocorrencias } from './ancoras.js';
 import { PAINEIS_MAX } from './plano.js';
 import { norm, tokens } from './texto.js';
@@ -60,8 +60,9 @@ export function verificarRoteiro(texto, { trilhas = null } = {}) {
     const nAspas = (c.fala.match(/["“”]/g) ?? []).length;
     if (nAspas % 2) erros.push(`Cena ${c.n}: número ímpar de aspas (${nAspas}); alguma citação abre e não fecha, ou fecha sem abrir.`);
     // leituras: referência + aspas logo depois. Longa demais = o ícone da Bíblia aparece, mas o texto não.
-    for (const ref of referencias(W, principal)) {
-      const q = qs.find(x => x.i > ref.j && x.i - ref.j <= 6);
+    const refs = referencias(W, principal);
+    for (const ref of refs) {
+      const q = leituraDe(W, ref, qs, refs);
       if (!q) continue;
       const n = q.j - q.i + 1;
       if (n > MAX_LEITURA + 1) erros.push(`Cena ${c.n}: a leitura de ${ref.ref} tem ${n} palavras (máximo ${MAX_LEITURA}): o texto não apareceria na tela. Divida em duas partes com aspas ("…" "…"), sem fala entre elas.`);

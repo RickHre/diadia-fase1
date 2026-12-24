@@ -282,6 +282,22 @@ export function anaforas(words) {
 
 const MARCAS_MEIO = ['sabe o que', 'e sabe', 'pense nisso', 'humanamente falando', 'preste atencao', 'perceba'];
 
+// Leitura de uma referência: as aspas logo depois dela. Com fala no meio ("o versículo 5 traz o detalhe que quase ninguém percebe:"),
+// vale até LEITURA_LONGE palavras, desde que a frase não termine antes, não venha outra referência e seja um texto de verdade (5+ palavras).
+// Uma ou duas palavras entre aspas ('usa este mesmo verbo para "confundamos"') são menção, não leitura, a não ser coladas na
+// referência ou depois de "diz".
+const LEITURA_LONGE = 15;
+const DIZ = /^(diz|dizem|disse|declara|afirma|responde|resume|completa|continua)$/;
+export function leituraDe(words, r, qs, refs = []) {
+  const q = qs.find(x => x.i > r.j);
+  if (!q || q.i - r.j > LEITURA_LONGE || refs.some(x => x !== r && x.i > r.j && x.i < q.i)) return null;
+  const n = q.j - q.i + 1, meio = words.slice(r.j + 1, q.i).map(w => w.text);
+  if (q.i - r.j > 6) return n >= 5 && ![words[r.j].text, ...meio].some(fimForte) ? q : null;
+  return n >= 3 || !meio.length || DIZ.test(norm(meio.at(-1))) ? q : null;
+}
+
+const GANCHO_MAX = 10;                                         // s; a pergunta da abertura pode vir tarde: o texto não espera por ela
+
 // ---------------- Rascunho ----------------
 // words: transcrição da cena; cena: número; ultima: é a última cena; sugestoes: lerSugestoes(); validar(eventos, saidas) -> erros[].
 export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}, validar = () => [], base = [], principal = null } = {}) {
@@ -297,8 +313,16 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
   if (cena === 1) {
     const q = words.findIndex(w => /\?["”]?$/.test(semReticencias(w.text)));
     if (q >= 0 && words[q].end < 25) {
+      // pergunta tardia: o gancho sai no fim de uma frase (até ~10 s) e antes do 1º destaque do roteiro, que senão ficaria de fora
+      let fim = q;
+      if (words[q].end - words[0].start > GANCHO_MAX) {
+        const comeco = (t) => ocorrencias(words, tokens(t).slice(0, 4).join(' '))[0]?.i ?? Infinity;
+        const textos = [...(sugestoes.destaques ?? []).filter(d => d.tipo !== 'grave'), ...(sugestoes.frases ?? [])].filter(d => d.cena === cena).map(d => comeco(d.trecho)).filter(i => i > 0);
+        const fins = frases(words).map(f => f.j).filter(j => j < q && j < Math.min(Infinity, ...textos));
+        fim = fins.findLast(j => words[j].end - words[0].start <= GANCHO_MAX) ?? fins[0] ?? q;
+      }
       const tx = sugestoes.gancho ?? (q < 10 ? limpa(texto(words, 0, q)) + '?' : null);
-      if (tx) { cand.push({ prio: 1, ev: { id: 'g1', tipo: 'gancho', ...trecho(0, q), texto: tx } }); marcar(0, q); }
+      if (tx) { cand.push({ prio: 1, ev: { id: 'g1', tipo: 'gancho', ...trecho(0, fim), texto: tx } }); marcar(0, fim); }
       else avisos.push('Gancho: a 1ª pergunta é longa e o roteiro não tem "**Gancho na tela:**"; ficou sem gancho (escreva o texto à mão).');
     }
   }
@@ -306,9 +330,10 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
   // referências: selo no canto; com leitura (aspas ou "Livro 1:2:" seguido do texto) também a citação
   const qs = aspas(words);
   let capituloSo = 0;
-  for (const r of referencias(words, principal)) {
+  const refs = referencias(words, principal);
+  for (const r of refs) {
     if (!r.versiculo && capituloSo++) continue;              // "Gênesis 15" sem versículo: só o 1º selo da cena
-    let leitura = qs.find(q => q.i > r.j && q.i - r.j <= 6);
+    let leitura = leituraDe(words, r, qs, refs);
     if (!leitura && r.leituraDireta) leitura = { i: r.j + 1, j: fimDaFrase(words, r.j + 1) };
     // padrão do canal: a Bíblia (selo) só aparece antes de uma leitura explícita; citar o livro/versículo sem ler não chama a Bíblia
     if (!leitura) { marcar(r.i, r.j); continue; }

@@ -1632,3 +1632,28 @@ test('rascunho: painel que não cabe vira assinatura em vez de sumir', async () 
   assert.deepEqual(fr.map(e => e.estilo), [undefined, 'assinatura']);
   assert.ok(r.avisos.some(a => /Três \/ Quatro" virou assinatura/.test(a)));
 });
+
+test('rascunho: gancho com pergunta tardia sai no fim de uma frase, antes do 1º destaque', async () => {
+  const { lerSugestoes, rascunhoDaCena } = await import('../lib/rascunho.js');
+  const { falaDeMentira } = await import('../lib/verificador.js');
+  const sug = lerSugestoes('### Sugestões de edição\n**Gancho na tela:** Deus derrubou mesmo a torre?\n**Destaques:**\n- Cena 1 · assinatura: `Muita gente aprendeu que Deus derrubou a Torre de Babel com um raio.` → Deus derrubou a torre / com um raio?\n');
+  const comeco = 'Uma torre feita para tocar o céu. E, quando ela está subindo, a Bíblia diz que Deus desceu para vê-la. ';
+  const tarde = rascunhoDaCena(falaDeMentira(comeco + 'Muita gente aprendeu que Deus derrubou a Torre de Babel com um raio. Só que o texto não diz isso. O que ele conta é outra coisa, Deus confundiu as línguas. Por quê? O que havia de errado ali.'), { cena: 1, sugestoes: sug });
+  assert.match(tarde.eventos.find(e => e.tipo === 'gancho').ate, /vê-la\.$/);
+  assert.ok(tarde.eventos.some(e => e.tipo === 'frase'));
+  // pergunta cedo: continua até ela
+  const cedo = rascunhoDaCena(falaDeMentira('Uma torre feita para tocar o céu. Por que Deus desceu para vê-la? Muita gente aprendeu que Deus derrubou a Torre de Babel com um raio.'), { cena: 1, sugestoes: sug });
+  assert.match(cedo.eventos.find(e => e.tipo === 'gancho').ate, /vê-la\?$/);
+});
+
+test('rascunho: selo com fala entre a referência e a leitura; menção de uma palavra não vira selo', async () => {
+  const { rascunhoDaCena } = await import('../lib/rascunho.js');
+  const { falaDeMentira } = await import('../lib/verificador.js');
+  const selos = (t) => rascunhoDaCena(falaDeMentira(t), { cena: 2, principal: { livro: 'Gn', cap: '11' } }).eventos.filter(e => e.tipo === 'referencia').map(e => e.ref);
+  assert.deepEqual(selos('E o versículo 5 traz o detalhe que quase ninguém percebe: "Então, desceu o Senhor para ver a cidade e a torre." Depois disso tudo mudou.'), ['Gn 11:5']);
+  assert.deepEqual(selos('Lá no grego, Gênesis 11:7 usa este mesmo verbo para "confundamos". Lucas usa a mesma palavra de Babel.'), []);
+  // a frase acabou antes das aspas: a leitura não é dessa referência
+  assert.deepEqual(selos('Isso está no versículo 5 da mesma história. Muitos anos depois, um homem velho disse "eu quero ver a cidade e a torre" e foi.'), []);
+  // leitura curta de verdade continua com o selo
+  assert.deepEqual(selos('Agora repare bem: João 11:35: "Jesus chorou." E João 11:43 diz "Lázaro, vem!" E ele saiu.'), ['Jo 11:35', 'Jo 11:43']);
+});
