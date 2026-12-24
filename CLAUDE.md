@@ -30,8 +30,8 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
 5. Ajustes = editar `cenaN/folha-mestre.json` e rodar `node orquestrador/cli.js gerar projetos/<video>/cenaN`
    (depois `revisao projetos/<video>` de novo; `--shorts` só depois das 4 cenas aprovadas).
    O rascunho também cria `parte-N` em cada cena: a cena inteira em 9:16 para o TikTok ("Parte N/T" + chamada da próxima + "Estudo completo no canal @DialogoDiarioOficial" nos últimos 6 s, na altura do peito). Vai junto com os shorts (resposta S).
-   Todo short tem "Assista ao estudo completo / Toque no link do vídeo" no começo (3,5 s, no primeiro trecho livre do centro) e nos últimos 5 s (perfil `short.chamada`; o link é o Vídeo relacionado, escolhido no Studio). No fim, com `capa.jpg` na pasta do vídeo, entram a miniatura do vídeo completo e uma seta para o link (`short.chamada.capa: false` tira); sem capa, aviso.
-   Texto que cairia em cima da chamada final (short ou parte) sai antes dela ou não entra naquela saída, com aviso (`liberarFinal` no plano.js); a cena completa não muda. As partes do TikTok não mudam.
+   Todo short tem "Assista ao estudo completo / Toque no link do vídeo" no começo (3,5 s, no primeiro trecho livre do centro) e nos últimos 5 s (perfil `short.chamada`; o link é o Vídeo relacionado, escolhido no Studio). No fim ela é pequena e fica acima das listas e frases, na altura do pescoço (`alto: true`; o alto da tela é dos botões do YouTube), sem a capa (`capa: false`), e não corta texto nenhum. Uma linha rente à borda de baixo, sob o link, surge e pisca no começo, pulsa a cada 9 s e pisca forte no fim (`linha`).
+   Nas partes, texto que cairia em cima do "Continua na Parte N" sai antes ou não entra naquela parte, com aviso (`liberarFinal` no plano.js); a cena completa não muda.
 6. **Aprovar é do usuário**, em duas etapas (padrão do canal): primeiro as 4 cenas (`aprovar-tudo`, opção 15 com N).
    Só com as 4 aprovadas: revisão dos shorts e partes (opção 14 com S), aprovar (15 com S), `finalizar` (16, N e S) e `arquivar` (11).
    O `produzir` renderiza só as 4 cenas; o programa recusa shorts/partes antes das cenas aprovadas.
@@ -67,6 +67,7 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
 - Painel (`frase` à esquerda, move o avatar) só nos momentos-chave: 2 ou 3 por cena; mais de 3 dá aviso (`PAINEIS_MAX`, `perfil.frase.maxPorCena`).
   O resto é assinatura (`"estilo": "assinatura"`): canto inferior direito, só no 16:9, sem mover o avatar; nos shorts e partes sai como o painel de sempre.
   Nunca divide a tela com outro texto: espera sair (`encaixarAssinaturas` no plano.js); se a fala passou ou não dá tempo de ler, fica de fora com aviso.
+- No 9:16 os textos ficam fora dos botões do YouTube/TikTok: à esquerda de ~83% da largura abaixo de ~55% da altura, acima de ~85% da altura e, no topo, abaixo de ~15,5% nos shorts (nome do canal à direita: ~9%) e de ~6% nas partes (medidas no layout.js).
 - Uma `frase` dura no máximo 7 s; zonas da tela não podem se sobrepor (o `gerar` diz quem conflita, pelo `id`).
 - Prompts de imagem: só descrições positivas (o gerador Z-Image não entende "avoid"/"no X": citar X faz X aparecer).
 - Commit/push só quando o usuário pedir. `canal/paletas-usadas.json` e `projetos/` ficam fora do git.

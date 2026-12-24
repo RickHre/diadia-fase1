@@ -223,15 +223,15 @@ export function cssLayout(s, perfil) {
 .gancho{position:relative;max-width:${v ? '86%' : '72%'};text-align:center;font-weight:800;font-size:${px(v ? 96 : 92)};line-height:1.12;${sombra}}
 .barra-c{position:absolute;left:50%;margin-left:-${px(W * 0.06)};width:${px(W * 0.12)};height:${px(v ? 12 : 10)};top:${v ? '62%' : '70%'};background:${C.acento};border-radius:99px}
 .inferior{z-index:25;pointer-events:none}
-.li-sombra{position:absolute;right:0;${v ? `top:${px(H * 0.42)};height:${px(H * 0.3)};width:${px(W * 0.7)};-webkit-mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent)` : `top:0;bottom:0;width:${px(W * 0.36)}`};background:linear-gradient(270deg, ${fundo}B8, ${fundo}73 60%, ${fundo}00);opacity:0}
-.lista{position:absolute;right:${px(W * (v ? 0.06 : 0.04))};top:${px(H * (v ? 0.47 : 0.31))};display:flex;flex-direction:column;gap:${px(v ? 40 : 46)}}
+.li-sombra{position:absolute;right:0;${v ? `top:${px(H * 0.42)};height:${px(H * 0.3)};width:${px(W * 0.88)};-webkit-mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent);mask-image:linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent)` : `top:0;bottom:0;width:${px(W * 0.36)}`};background:linear-gradient(270deg, ${fundo}B8, ${fundo}73 60%, ${fundo}00);opacity:0}
+.lista{position:absolute;right:${px(W * (v ? 0.18 : 0.04))};top:${px(H * (v ? 0.47 : 0.31))};display:flex;flex-direction:column;gap:${px(v ? 40 : 46)}}
 .li{display:flex;align-items:center;opacity:0}
 .li-n{flex:none;display:flex;align-items:center;justify-content:center;width:${px(v ? 62 : 60)};height:${px(v ? 62 : 60)};margin-right:${px(v ? 24 : 22)};border-radius:50%;background:${C.acento};color:${fundo};font-weight:800;font-size:${px(v ? 37 : 34)}}
 .li-t{display:block;white-space:nowrap;font-weight:800;font-size:${px(v ? 62 : 58)};line-height:1.15;${sombra}}
 .li-u{display:block;height:${px(v ? 6 : 5)};margin-top:${px(4)};background:${C.acento};border-radius:99px;transform-origin:0% 50%;transform:scaleX(0)}
 .lateral{z-index:25;pointer-events:none}
 .cartao{position:absolute;box-sizing:border-box;background:${cartao};border-radius:${px(v ? 32 : 28)};border-left:${px(v ? 10 : 8)} solid ${C.acento};box-shadow:0 12px 40px rgba(0,0,0,.5);padding:${v ? '28px 40px' : '26px 40px'}}
-.num,.cont{${v ? `left:50%;transform:translateX(-50%);top:${px(H * 0.47)}` : `right:${px(W * 0.06)};top:${px(H * 0.24)}`};min-width:${px(v ? 520 : 420)};text-align:center}
+.num,.cont{${v ? `left:44.5%;transform:translateX(-50%);top:${px(H * 0.47)}` : `right:${px(W * 0.06)};top:${px(H * 0.24)}`};min-width:${px(v ? 520 : 420)};text-align:center}
 .num-v{display:flex;align-items:baseline;justify-content:center;gap:12px;font-weight:800;font-size:${px(v ? 170 : 150)};line-height:1;color:${C.acento}}
 .num-u{font-size:.45em;color:${C.texto}}
 .num-r{margin-top:10px;font-weight:500;font-size:${px(v ? 42 : 38)};line-height:1.2;max-width:${px(v ? 760 : 520)}}
@@ -254,7 +254,7 @@ export function cssLayout(s, perfil) {
 .enc .barra-c{position:static;margin:0}
 .enc-logo{width:${px(W * (v ? 0.32 : 0.16))};height:auto;border-radius:50%}
 .enc-t{font-weight:800;font-size:${px(v ? 60 : 64)};text-align:center;${sombra}}
-.cta-pos{position:absolute;${v ? `left:50%;top:${px(H * 0.6)};transform:translateX(-50%) scale(1.45);transform-origin:50% 0` : `left:${px(W * 0.05)};bottom:${px(H * 0.08)};transform:scale(1.25);transform-origin:0 100%`}}
+.cta-pos{position:absolute;${v ? `left:44.5%;top:${px(H * 0.6)};transform:translateX(-50%) scale(1.3);transform-origin:50% 0` : `left:${px(W * 0.05)};bottom:${px(H * 0.08)};transform:scale(1.25);transform-origin:0 100%`}}
 .cta{position:relative;height:132px;border-radius:66px 28px 28px 66px;background:${cartao};box-shadow:0 12px 40px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.08)}
 .cta-logo{position:absolute;left:24px;top:24px;width:84px;height:84px;border-radius:50%;object-fit:cover;background:${fundo};border:3px solid ${C.acento}}
 .cta-logo-v{display:flex;align-items:center;justify-content:center;box-sizing:border-box}
@@ -281,25 +281,25 @@ export function cssLayout(s, perfil) {
 .as-k{font-size:86px;color:${C.acento}}
 .as-w{display:inline-block}
 .fr-clip{z-index:30;pointer-events:none}
-.fr-fundo{position:absolute;${v ? `left:0;right:0;bottom:0;height:${px(H * 0.46)};background:linear-gradient(0deg, ${fundo} 0%, ${fundo}F2 62%, ${fundo}00 100%)` : `left:0;top:0;bottom:0;width:${px(W * (F.painel?.tamanho ?? 0.42) + 120)};background:linear-gradient(90deg, ${fundo}FA 0%, ${fundo}EB 70%, ${fundo}00 100%)`}}
-.fr{position:absolute;box-sizing:border-box;${v ? `left:7%;right:7%;bottom:${px(H * 0.1)};text-align:center;padding-top:30px` : `left:${px(W * 0.05)};top:0;bottom:0;width:${px(W * ((F.painel?.tamanho ?? 0.42) - 0.06))};display:flex;flex-direction:column;justify-content:center;padding-left:46px`};transform-origin:${v ? '50% 100%' : '0% 50%'}}
+.fr-fundo{position:absolute;${v ? `left:0;right:0;bottom:0;height:${px(H * 0.5)};background:linear-gradient(0deg, ${fundo} 0%, ${fundo}F2 68%, ${fundo}00 100%)` : `left:0;top:0;bottom:0;width:${px(W * (F.painel?.tamanho ?? 0.42) + 120)};background:linear-gradient(90deg, ${fundo}FA 0%, ${fundo}EB 70%, ${fundo}00 100%)`}}
+.fr{position:absolute;box-sizing:border-box;${v ? `left:6%;right:17%;bottom:${px(H * 0.155)};text-align:center;padding-top:30px` : `left:${px(W * 0.05)};top:0;bottom:0;width:${px(W * ((F.painel?.tamanho ?? 0.42) - 0.06))};display:flex;flex-direction:column;justify-content:center;padding-left:46px`};transform-origin:${v ? '50% 100%' : '0% 50%'}}
 .fr-barra{position:absolute;background:${C.acento};border-radius:99px;${v ? 'left:50%;top:0;width:120px;height:8px;margin-left:-60px' : `left:0;top:${px(H * 0.3)};bottom:${px(H * 0.3)};width:9px`};transform-origin:50% ${v ? '50%' : '0%'};box-shadow:0 0 24px ${C.acento}88}
 .fr-r{font-weight:800;font-size:${px(v ? 38 : 32)};letter-spacing:.22em;text-transform:uppercase;color:${C.acento};margin-bottom:${px(18)};transform-origin:${v ? '50%' : '0%'} 50%}
-.fr-l{position:relative;font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 104 : 92)};line-height:1.1;margin-bottom:${px(10)};filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))}
+.fr-l{position:relative;font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 88 : 92)};line-height:1.1;margin-bottom:${px(10)};filter:drop-shadow(0 4px 14px rgba(0,0,0,.6))}
 .fr-m{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 .04em .12em;margin:0 -.04em -.12em}
 .fr-w{display:inline-block;transform-origin:0% 100%}
 .fr-w.ouro{color:transparent;background:linear-gradient(100deg, ${C.acento} 0%, ${C.acento} 38%, ${C.brilhoRealce ?? '#FFF7DA'} 50%, ${C.acento} 62%, ${C.acento} 100%);background-size:260% 100%;background-position:120% 0%;-webkit-background-clip:text;background-clip:text}
 .fr-u{height:${px(v ? 8 : 7)};width:${v ? '40%' : '46%'};margin:${px(6)} ${v ? 'auto' : '0'} 0;background:linear-gradient(90deg, ${C.acento}, ${C.acento}00);border-radius:99px;transform-origin:${v ? '50%' : '0%'} 50%}
-.ctit{position:absolute;z-index:46;top:${px(H * (v ? 0.03 : 0.04))};right:${px(W * (v ? 0.05 : 0.035))};display:flex;align-items:center;gap:${px(14)};opacity:${perfil.titulo?.opacidade ?? 0.55};pointer-events:none}
+.ctit{position:absolute;z-index:46;top:${px(H * (v ? (s.parte ? 0.07 : 0.09) : 0.04))};right:${px(W * (v ? 0.05 : 0.035))};display:flex;align-items:center;gap:${px(14)};opacity:${perfil.titulo?.opacidade ?? 0.55};pointer-events:none}
 .ctit-logo{height:${px(v ? 64 : 54)};width:auto;border-radius:50%}
 .ctit-t{position:relative;white-space:nowrap;font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 50 : 44)};letter-spacing:.01em;color:#FFFFFF}
 .ctit-l{display:inline-block;transform-origin:50% 80%;color:#FFFFFF;text-shadow:0 2px 10px rgba(0,0,0,.55)}
 .ctit-cur{display:inline-block;width:4px;height:.9em;margin-left:4px;vertical-align:-.08em;background:${C.acento};border-radius:2px}
 .marca{position:absolute;z-index:45;top:${px(H * (perfil.identidade?.margem ?? 0.035))};right:${px(W * (perfil.identidade?.margem ?? 0.035))};width:${px(W * (perfil.identidade?.largura ?? 0.07) * (v ? 1.6 : 1))};height:auto;border-radius:50%;opacity:${perfil.identidade?.opacidade ?? 0.6}}
-.pt{position:absolute;z-index:46;top:${px(H * (v ? 0.03 : 0.04))};left:${px(W * (v ? 0.05 : 0.035))};max-width:${px(W * (v ? 0.46 : 0.3))};display:flex;flex-direction:column;align-items:flex-start;text-align:left;pointer-events:none}
+.pt{position:absolute;z-index:46;top:${px(H * (v ? 0.07 : 0.04))};left:${px(W * (v ? 0.05 : 0.035))};max-width:${px(W * (v ? 0.46 : 0.3))};display:flex;flex-direction:column;align-items:flex-start;text-align:left;pointer-events:none}
 .pt-n{font-weight:800;font-size:${px(v ? 30 : 26)};letter-spacing:.24em;text-transform:uppercase;color:${C.acento};${sombra}}
 .pt-b{width:${px(56)};height:${px(4)};margin:${px(10)} 0 ${px(8)};background:${C.acento};border-radius:99px;transform-origin:0% 50%}
-.pt-h{font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(v ? 44 : 38)};line-height:1.15;letter-spacing:.01em;color:#FFFFFF;opacity:${perfil.titulo?.opacidade ?? 0.55};text-shadow:0 2px 10px rgba(0,0,0,.55)}
+.pt-h{font-family:'${perfil.fonteDestaque?.familia ?? 'Playfair Display'}',Georgia,serif;font-weight:800;font-size:${px(38)};line-height:1.15;letter-spacing:.01em;color:#FFFFFF;opacity:${perfil.titulo?.opacidade ?? 0.55};text-shadow:0 2px 10px rgba(0,0,0,.55)}
 .cn{z-index:43;pointer-events:none}
 .cn-cx{position:absolute;left:50%;transform:translateX(-50%);top:${px(H * (v ? 0.575 : 0.2))};display:flex;flex-direction:column;align-items:center;text-align:center;white-space:nowrap;padding:${px(12)} ${px(30)};border-radius:${px(18)};background:rgba(0,0,0,.38);opacity:.92}
 .cn-r{font-weight:600;font-size:${px(v ? 28 : 24)};text-transform:uppercase;letter-spacing:.18em;color:${C.acento};${sombra}}
@@ -308,7 +308,10 @@ export function cssLayout(s, perfil) {
 .cn-capa{position:absolute;left:50%;top:${px(H * 0.25)};width:${px(W * 0.74)};margin-left:${px(-W * 0.37)};aspect-ratio:16/9;object-fit:cover;border-radius:${px(18)};border:${px(5)} solid ${C.acento};box-shadow:0 ${px(14)} ${px(40)} rgba(0,0,0,.6)}
 .cn-com-capa .cn-cx{top:${px(H * 0.25 + W * 0.74 * 9 / 16 + 40)};background:rgba(0,0,0,.5)}
 .cn-seta{position:absolute;${v ? `left:${px(W * 0.42 - 55)};top:${px(H * 0.772)};width:110px;height:150px` : `left:${px(W * 0.1)};top:${px(H * 0.66)};width:${px(W * 0.2)};height:${px(W * 0.2)}`};color:${C.acento};filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
-.ch{z-index:42;pointer-events:none}
+${v ? `.cn-alto .cn-cx{top:${px(H * 0.405)};background:rgba(0,0,0,.5)}
+.cn-alto.cn-topo .cn-cx{top:${px(H * 0.165)}}
+.cn-linha{position:absolute;z-index:48;left:7%;width:62%;bottom:${px(H * 0.011)};height:9px;border-radius:99px;background:${C.acento};box-shadow:0 0 18px ${C.acento};transform-origin:0% 50%;pointer-events:none;opacity:0}
+` : ''}.ch{z-index:42;pointer-events:none}
 .ch-veu{position:absolute;left:0;right:0;top:${px(H * (v ? 0.36 : 0.3))};height:${px(H * (v ? 0.34 : 0.42))};background:radial-gradient(ellipse 70% 50% at 50% 50%, ${fundo}C8 0%, ${fundo}80 45%, ${fundo}00 100%)}
 .ch-cx{position:absolute;left:0;right:0;top:${px(H * (v ? 0.43 : 0.38))};display:flex;flex-direction:column;align-items:center;text-align:center}
 .ch-t{font-weight:500;font-size:${px(v ? 34 : 30)};text-transform:uppercase;letter-spacing:.32em;color:${C.acento};margin-bottom:${px(10)};${sombra}}
@@ -330,19 +333,39 @@ export function compilarChamadaShort(s) {
   // "Vídeo relacionado", que o YouTube mostra bem embaixo (~95% da altura, centro em ~42% da largura): seta reta para baixo,
   // entre a legenda (acaba em ~76%) e o nome do canal (começa em ~86%)
   const capa = K.capa ? `<div class="cn-veu" id="cn-veu"></div><img class="cn-capa" id="cn-capa" src="${esc(K.capa)}" alt="">` : '';
-  const seta = K.capa ? `<svg class="cn-seta" id="cn-seta" viewBox="0 0 110 150"><path d="M55 10 L55 132" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round"/><path d="M14 96 L55 138 L96 96" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
+  const seta = K.capa && !K.linha ? `<svg class="cn-seta" id="cn-seta" viewBox="0 0 110 150"><path d="M55 10 L55 132" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round"/><path d="M14 96 L55 138 L96 96" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
   const dFim = K.fim - K.inicio, pulos = Math.max(1, Math.floor((dFim - 1) / 0.7));
   return {
     html: [...(A ? [`<div id="cn0" class="clip cn" data-start="${A.inicio}" data-duration="${n2(A.fim - A.inicio)}" data-track-index="9"><div class="cn-cx" id="cn0-cx">${caixa}</div></div>`] : []),
-      `<div id="cn" class="clip cn${K.capa ? ' cn-com-capa' : ''}" data-start="${K.inicio}" data-duration="${n2(dFim)}" data-track-index="8">${capa}<div class="cn-cx" id="cn-cx"><div class="cn-r">${esc(K.rotulo)}</div><div class="cn-a">${esc(K.texto)}</div></div>${seta}</div>`],
+      ...(K.linha ? [`<div id="cn-linha" class="cn-linha"></div>`] : []),
+      `<div id="cn" class="clip cn${K.capa ? ' cn-com-capa' : K.alto ? ` cn-alto${K.topo ? ' cn-topo' : ''}` : ''}" data-start="${K.inicio}" data-duration="${n2(dFim)}" data-track-index="8">${capa}<div class="cn-cx" id="cn-cx"><div class="cn-r">${esc(K.rotulo)}</div><div class="cn-a">${esc(K.texto)}</div></div>${seta}</div>`],
     tw: [...(A ? [`tl.fromTo('#cn0-cx', { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, ${n2(A.inicio)});`,
       `tl.to('#cn0-cx', { opacity: 0, y: -8, duration: 0.45, ease: 'power2.in' }, ${n2(A.fim - 0.45)});`] : []),
       ...(K.capa ? [`tl.fromTo('#cn-veu', { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'sine.out' }, ${n2(K.inicio)});`,
         `tl.fromTo('#cn-capa', { opacity: 0, scale: 0.86, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 0.7, ease: 'back.out(1.6)' }, ${n2(K.inicio + 0.1)});`] : []),
       `tl.fromTo('#cn-cx', { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, ${n2(K.inicio + (K.capa ? 0.35 : 0))});`,
-      ...(K.capa ? [`tl.fromTo('#cn-seta', { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' }, ${n2(K.inicio + 0.7)});`,
+      ...(K.linha ? temposDaLinha(K, s.duracao) : []),
+      ...(seta ? [`tl.fromTo('#cn-seta', { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' }, ${n2(K.inicio + 0.7)});`,
         `tl.to('#cn-seta', { y: 14, duration: 0.35, ease: 'sine.inOut', yoyo: true, repeat: ${pulos * 2 - 1} }, ${n2(K.inicio + 1.15)});`] : [])],
   };
+}
+
+// Medidas de um print do celular (23/12/2026): o vídeo preenche a altura e perde ~4% de cada lado; botões do YouTube até ~15,5% da
+// altura (no meio e à esquerda; à direita, só até ~8,3%), ícones da direita a partir de ~82% da largura e ~55% da altura, nome do canal em ~86%, link até ~97,8%, barra em ~99,8%.
+// TikTok (partes): o vídeo aparece inteiro; busca até ~5,8% da altura, ícones a partir de ~87% da largura e ~53% da altura, nome em ~90%.
+// Linha rente à borda de baixo, sob o link do vídeo relacionado: cresce da esquerda e pisca com a chamada do começo; depois fica
+// fraca, com um pulso leve de tempos em tempos; na chamada final pisca forte até o fim.
+function temposDaLinha(K, duracao) {
+  const n2 = (x) => Number(Number(x).toFixed(3)), t0 = K.linha.inicio, tw = [];
+  const pisca = (t, d, min) => { const vezes = Math.max(1, Math.round(d / 0.8)); tw.push(`tl.fromTo('#cn-linha', { opacity: 1 }, { opacity: ${min}, duration: 0.4, repeat: ${vezes * 2 - 1}, yoyo: true, ease: 'sine.inOut', immediateRender: false }, ${n2(t)});`); return t + vezes * 0.8; };
+  tw.push(`tl.fromTo('#cn-linha', { opacity: 1, scaleX: 0 }, { opacity: 1, scaleX: 1, duration: 0.7, ease: 'power3.out', immediateRender: false }, ${n2(t0)});`);
+  let t = pisca(t0 + 0.8, Math.min(2.4, Math.max(0.8, K.inicio - t0 - 1.5)), 0.25);
+  if (t + 0.6 < K.inicio) {
+    tw.push(`tl.to('#cn-linha', { opacity: 0.4, duration: 0.5, ease: 'sine.inOut' }, ${n2(t)});`);
+    for (t += K.linha.pulso; t + 1.5 < K.inicio; t += K.linha.pulso) tw.push(`tl.to('#cn-linha', { opacity: 1, duration: 0.45, repeat: 1, yoyo: true, ease: 'sine.inOut' }, ${n2(t)});`);
+  }
+  pisca(K.inicio, Math.max(0.8, duracao - K.inicio - 0.4), 0.15);
+  return tw;
 }
 
 export function compilarParte(s, perfil) {

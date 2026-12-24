@@ -147,8 +147,10 @@ A do começo entra no primeiro trecho livre do centro até ~8 s (se um painel da
 O "link do vídeo" é o Vídeo relacionado acima: escolha-o no Studio.
 Para mudar: `"short": { "chamada": { "rotulo": "...", "texto": "...", "duracao": 5, "abertura": { "entra": 0.6, "duracao": 3.5 } } }` no perfil;
 `"abertura": false` tira só a do começo; `"chamada": false` tira as duas.
-Frase, lista ou citação que cairia nesses segundos sai antes ou não entra no short (a legenda mostra a fala) e o `gerar` avisa; a cena completa não muda.
-A seta do fim aponta reto para baixo, para o link do Vídeo relacionado.
+A do fim é pequena, na altura do pescoço (acima das listas e frases; os botões do YouTube cobrem o alto da tela), sem a capa: não corta nenhum texto e, se a capa do vídeo mudar, o short continua valendo.
+**Linha do link:** uma linha na cor de destaque, rente à borda de baixo (sob o link do Vídeo relacionado), surge e pisca com a chamada do começo, fica fraca com um pulso a cada 9 s e pisca forte na do fim.
+No perfil: `"linha": { "pulso": 9 }`, `"alto": true`, `"capa": false`. Para voltar à capa com seta: tire `linha` e `alto` e ponha `"capa": true`; aí o texto que cairia em cima da chamada sai antes ou não entra no short, com aviso.
+Nas partes do TikTok, o texto que cairia em cima do "Continua na Parte N" sai antes ou não entra, com aviso. A cena completa nunca muda.
 **Miniatura:** ponha `thumbnail.jpg` (ou `.png`, até 2 MB, 1280×720) na pasta do vídeo. Só vale para o vídeo completo (nos shorts o YouTube
 ignora) e exige o canal verificado por telefone (YouTube Studio → Configurações → Canal → Qualificação de recursos).
 **Capa pelo roteiro:** o roteirista escreve a seção "### Capa do YouTube" (texto da capa de 1 a 3 palavras, cor dominante e o prompt).

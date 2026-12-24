@@ -93,6 +93,7 @@ export function compilarSaida(s, perfil) {
   });
   const fora = vertical ? '{ yPercent: 100 }' : '{ xPercent: -100 }';
   const S = perfil.seloCanto;
+  const seloY = !vertical ? S.margemY : s.parte ? 0.07 : 0.16;      // 9:16: abaixo da busca do TikTok (partes) e dos botões do YouTube (shorts)
   for (const p of s.paineis.filter(p => p.leitura || p.soSelo)) {
     const L = p.leitura, sai = D.painelSaida;
     html.push(`<div id="${p.id}" class="clip selo-cl" data-start="${p.inicio}" data-duration="${n(p.fim - p.inicio)}" data-track-index="4"><div class="sg" id="${p.id}-sg"><div class="selo" id="${p.id}-selo">${seloBiblia(p.id, C)}</div><div class="ref" id="${p.id}-ref">${esc(p.ref)}</div></div></div>`);
@@ -100,7 +101,7 @@ export function compilarSaida(s, perfil) {
     tw.push(...introSelo(p.id, t0));
     const move = Math.min(D.seloMove, Math.max(0.3, (p.fim - p.inicio) / 4));
     const tMove = p.tMove ?? n(Math.min(p.fim - sai - move, Math.max(t0 + 0.9, Math.min(p.inicio + D.seloCentro, L.inicio - move))));
-    tw.push(`tl.fromTo('#${p.id}-sg', { x: ${W / 2}, y: ${Math.round(S.alturaCentro * H)}, xPercent: -50, yPercent: -50, scale: 1 }, { x: ${Math.round(S.margemX * W)}, y: ${Math.round(S.margemY * H)}, xPercent: 0, yPercent: 0, scale: ${S.escala}, duration: ${n(move)}, ease: 'power3.inOut' }, ${tMove});`,
+    tw.push(`tl.fromTo('#${p.id}-sg', { x: ${W / 2}, y: ${Math.round(S.alturaCentro * H)}, xPercent: -50, yPercent: -50, scale: 1 }, { x: ${Math.round(S.margemX * W)}, y: ${Math.round(seloY * H)}, xPercent: 0, yPercent: 0, scale: ${S.escala}, duration: ${n(move)}, ease: 'power3.inOut' }, ${tMove});`,
       `tl.to('#${p.id}-sg', { opacity: 0, y: '-=24', duration: ${sai}, ease: 'power2.in' }, ${n(p.fim - sai)});`);
 
     if (!L) continue;
@@ -172,7 +173,7 @@ html,body{margin:0;padding:0;background:#000}
   ? `left:6%;right:6%;top:${Math.round(H * 0.165)}px;justify-content:center;text-align:center;font-size:${Math.round(W * 0.044)}px;padding:${Math.round(H * 0.008)}px ${Math.round(W * 0.04)}px;background:radial-gradient(ellipse at center, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 72%)`
   : `left:${Math.round(W * 0.045)}px;bottom:${Math.round(H * 0.075)}px;max-width:60%;font-size:${Math.round(H * 0.037)}px;padding:${Math.round(H * 0.013)}px ${Math.round(W * 0.03)}px ${Math.round(H * 0.013)}px ${Math.round(W * 0.012)}px;background:linear-gradient(90deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.35) 65%, rgba(0,0,0,0) 100%)`}}
 .br-barra{flex:none;width:${Math.max(4, Math.round(H * (vertical ? 0.003 : 0.005)))}px;height:1.15em;background:${C.acento};border-radius:99px}
-.leg{z-index:20;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;padding:0 7% ${Math.round(F.legendaBase * H)}px}
+.leg{z-index:20;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;padding:0 ${vertical ? '17%' : '7%'} ${Math.round(F.legendaBase * H)}px${vertical ? ' 7%' : ''}}
 .leg .linha{display:flex;flex-wrap:wrap;justify-content:center;column-gap:.4em;row-gap:.12em;font-weight:800;font-size:${F.legendaFonte}px;line-height:1.15;text-align:center;text-shadow:0 3px 10px rgba(0,0,0,.95),0 0 4px #000,0 0 18px rgba(0,0,0,.7)}
 .w{display:inline-block;color:${C.texto};opacity:${K.opacidadeFutura};transform-origin:50% 80%}
 .painel{z-index:30}

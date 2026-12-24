@@ -158,7 +158,7 @@ test('compilação da leitura: selo no canto + painel com páginas de karaokê',
   const html = compilarSaida(plano.saidas[1], perfil);
   assert.match(html, /id="r1" class="clip selo-cl"/);
   assert.match(html, /id="r1-lp" class="clip painel"/);
-  assert.match(html, /tl\.fromTo\('#r1-sg', \{ x: 540, y: 960, xPercent: -50, yPercent: -50, scale: 1 \}, \{ x: 54, y: 96, xPercent: 0, yPercent: 0, scale: 0\.5/);
+  assert.match(html, /tl\.fromTo\('#r1-sg', \{ x: 540, y: 960, xPercent: -50, yPercent: -50, scale: 1 \}, \{ x: 54, y: 307, xPercent: 0, yPercent: 0, scale: 0\.5/);
   assert.match(html, /id="r1-p0w0" class="w">Senhor,/);
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'ids repetidos');
@@ -992,10 +992,12 @@ test('short do YouTube: chamada para o vídeo completo no fim, sem o selo da par
   const { plano, erros } = montarPlano(f, ws, pv2, { duracaoVideo: ws.at(-1).end + 0.5 });
   assert.deepEqual(erros, []);
   const sh = plano.saidas.find(x => x.id === 'short-a');
-  assert.deepEqual({ ...sh.completo, inicio: undefined }, { inicio: undefined, fim: sh.duracao, rotulo: 'Assista ao estudo completo', texto: 'Toque no link do vídeo', abertura: { inicio: 0.6, fim: 4.1 } });
+  assert.deepEqual({ ...sh.completo, inicio: undefined }, { inicio: undefined, fim: sh.duracao, rotulo: 'Assista ao estudo completo', texto: 'Toque no link do vídeo', abertura: { inicio: 0.6, fim: 4.1 }, linha: { inicio: 0.6, pulso: 9 }, alto: true });
   assert.ok(Math.abs(sh.completo.inicio - Math.max(0, sh.duracao - Math.min(5, sh.duracao / 3))) < 0.01);
   const html = String(compilarSaida(sh, pv2).html ?? compilarSaida(sh, pv2));
   assert.match(html, /class="cn-r">Assista ao estudo completo</); assert.match(html, /class="cn-a">Toque no link do vídeo</);
+  assert.match(html, /class="clip cn cn-alto"/); assert.match(html, /id="cn-linha"/); assert.doesNotMatch(html, /id="cn-(seta|capa)"/);
+  assert.doesNotMatch(String(compilarSaida(plano.saidas.find(x => x.id === 'completo'), pv2)), /cn-linha/, 'a linha é só do short');
   assert.match(html, /id="cn0" class="clip cn" data-start="0.6" data-duration="3.5"/, 'a chamada também no começo');
   const semAbertura = montarPlano(f, ws, { ...pv2, short: { chamada: { abertura: false } } }, { duracaoVideo: ws.at(-1).end + 0.5 }).plano;
   assert.equal(semAbertura.saidas.find(x => x.id === 'short-a').completo.abertura, null);
@@ -1594,7 +1596,8 @@ test('assinatura no roteiro e aviso de painéis demais na cena', async () => {
 test('final dos shorts e partes: nenhum texto em cima da chamada; o vídeo completo não muda', async () => {
   const { liberarFinal, parteDaSaida } = await import('../lib/plano.js');
   const lista = (id, inicio, fim, ...ts) => ({ id, tipo: 'palavras', inicio, fim, itens: ts.map(t => ({ texto: 'x', t })) });
-  const roda = (s, evs) => { const ev = [...evs], av = []; liberarFinal(ev, s, 60, perfil2, av); return { ev, av }; };
+  const comCapa = { ...perfil2, short: { chamada: { duracao: 5 } } };                       // chamada no meio da tela (com a capa)
+  const roda = (s, evs) => { const ev = [...evs], av = []; liberarFinal(ev, s, 60, comCapa, av); return { ev, av }; };
   const sh = { id: 'short-a' };                                                           // chamada começa em 55 s
   const corta = roda(sh, [lista('p1', 50, 57, 50, 52)]);
   assert.equal(corta.ev[0].fim, 54.9); assert.deepEqual(corta.av, []);
@@ -1602,6 +1605,9 @@ test('final dos shorts e partes: nenhum texto em cima da chamada; o vídeo compl
   assert.deepEqual(tira.ev.map(e => e.id), ['r1', 'b1']); assert.match(tira.av[0], /p2 não entra/);
   assert.equal(roda({ id: 'completo' }, [lista('p2', 53, 59, 53, 56)]).ev.length, 1);
   assert.equal(roda({ id: 'parte-4', parte: { n: 4, total: 4 } }, [{ id: 'e1', tipo: 'encerramento', inicio: 57, fim: 60 }]).ev.length, 1, 'a última parte fica com o encerramento');
+  // padrão do canal: chamada pequena no alto, sem capa; nenhum texto do final é cortado
+  const evs = [lista('p2', 53, 59, 53, 56)], av = []; liberarFinal(evs, sh, 60, perfil2, av);
+  assert.equal(evs[0].fim, 59); assert.deepEqual(av, []);
   // "Estudo completo no canal": espera o texto sair; com o encerramento, desce
   const pt = (n, textos) => parteDaSaida({ id: `parte-${n}`, parte: { n, total: 4 } }, 60, [], perfil2, [], [], textos).canal;
   assert.equal(pt(1, [lista('f1', 50, 56, 50)]).inicio, 56.1);

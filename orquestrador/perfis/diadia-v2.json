@@ -155,6 +155,16 @@
   "fonteDestaque": {
     "familia": "Playfair Display"
   },
+  "short": {
+    "chamada": {
+      "duracao": 5,
+      "capa": false,
+      "alto": true,
+      "linha": {
+        "pulso": 9
+      }
+    }
+  },
   "frase": {
     "max": 7,
     "segura": 0.6,

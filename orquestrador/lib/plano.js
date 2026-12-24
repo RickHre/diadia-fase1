@@ -221,7 +221,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
 // Começo da chamada final: nos shorts, "Assista ao estudo completo"; nas partes, "Continua na Parte N+1". null = sem chamada.
 export function inicioDaChamadaFinal(s, duracao, perfil) {
   if (s.parte) return s.parte.n < s.parte.total ? seg(Math.max(0, duracao - Math.min(perfil.parte?.chamada ?? 3.4, duracao / 3))) : null;
-  if (!/^short-/.test(s.id) || perfil.short?.chamada === false) return null;
+  if (!/^short-/.test(s.id) || perfil.short?.chamada === false || perfil.short?.chamada?.alto) return null;   // no alto não encosta em nenhum texto
   return seg(Math.max(0, duracao - Math.min(perfil.short?.chamada?.duracao ?? 5, duracao / 3)));
 }
 
@@ -277,7 +277,7 @@ export function chamadaDoShort(s, duracao, zonas, perfil, avisos) {
   if (cfg === false) return null;
   const K = { duracao: 5, rotulo: 'Assista ao estudo completo', texto: 'Toque no link do vídeo', abertura: { entra: 0.6, duracao: 3.5 }, ...(cfg ?? {}) };
   const inicio = seg(Math.max(0, duracao - Math.min(K.duracao, duracao / 3)));
-  for (const z of zonas) if (z.fim > inicio + 0.05 && ['centro', 'painel'].includes(z.zona))      // zonas já no tempo do short
+  if (!K.alto) for (const z of zonas) if (z.fim > inicio + 0.05 && ['centro', 'painel'].includes(z.zona))      // zonas já no tempo do short
     avisos.push(`Saída ${s.id}: ${z.id} está na tela durante a chamada para o vídeo completo (últimos ${fmt(duracao - inicio)}).`);
   // também no começo (perfil.short.chamada.abertura: { entra, duracao } ou false), se couber antes da do fim
   // A do começo entra no primeiro trecho livre do centro (sem painel nem texto do centro) até ~8 s; se não houver, fica só a do fim.
@@ -293,7 +293,11 @@ export function chamadaDoShort(s, duracao, zonas, perfil, avisos) {
     }
     if (!abertura) avisos.push(`Saída ${s.id}: sem espaço livre no começo para a chamada do estudo completo (fica só a do fim).`);
   }
-  return { inicio, fim: seg(duracao), rotulo: K.rotulo, texto: K.texto, abertura };
+  // linha para o link (em vez da seta): surge no começo, fica fraca com um pulso leve e pisca forte na chamada final
+  const linha = K.linha ? { inicio: abertura?.inicio ?? seg(Math.min(0.6, duracao / 4)), pulso: K.linha.pulso ?? 9 } : null;
+  return { inicio, fim: seg(duracao), rotulo: K.rotulo, texto: K.texto, abertura, ...(linha ? { linha } : {}), ...(K.alto ? { alto: true } : {}),
+    // na altura do pescoço, acima das listas e frases; com um texto do centro no final (citação, encerramento), sobe para a testa
+    ...(K.alto && ocupa.some(z => z.zona === 'centro' && z.fim > inicio + 0.05) ? { topo: true } : {}) };
 }
 
 // Páginas de legenda karaokê: grupos curtos de palavras. A legenda some enquanto um painel está na tela.
