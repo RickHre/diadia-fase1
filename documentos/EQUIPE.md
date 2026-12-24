@@ -7,9 +7,9 @@ para a próxima conversa saber sem precisar perguntar. Aprovar vídeo e decidir 
 |---|---|---|---|
 | 1. Engenheiro | Claude Code (modelo mais forte), seção "Engenharia" | `orquestrador/`, `.github/`, prompts, `projeto.cmd`, documentação | código testado; **único que faz commit/push** (quando o usuário pede) |
 | 2. Produção do vídeo | Claude Code, **uma conversa por vídeo**, seção "Produção" | só `projetos/<video>/` (folhas, insercao.json) | vídeo pronto para aprovar; cada correção em `canal/registro-de-correcoes.md` |
-| 3. Roteiristas | Criadora: projeto do app (com a pasta `base`); Revisor e Técnica: Claude Code, seção "Roteiro" | Criadora: só `base/<video>/criadora.md`; Revisor: só `base/<video>/revisao.md`; Técnica: só `base/<video>/roteiro.md` | o Revisor confere a fala e o ângulo ("Status: OK" no revisao.md); a Técnica roda o verificador até "Status: OK" |
-| 4. Analista do canal | Claude com o conector vidIQ, **uma vez por semana**, seção "Canal" | só `canal/relatorio-do-canal.md` e a lista `base/_videos-publicados.md` | o que funcionou, temas, checagem de título e capa, risco de conteúdo repetitivo |
-| 5. Publicação (YouTube + TikTok) | Claude Code, conversa curta, seção "Publicação" | só publicar/agendar (`publicar`, `tiktok`, TikTok Studio no navegador do app) e, só se o vídeo for programado ou público, a lista `base/_videos-publicados.md` | vídeos no ar, rascunhos no TikTok |
+| 3. Roteiristas | Criadora: projeto do app (com a pasta `base`); Revisor e Técnica: Claude Code, seção "Roteiro" | Criadora: só `base/<video>/criadora.md` e a seção 1 da lista `base/_videos-do-canal.md`; Revisor: só `base/<video>/revisao.md`; Técnica: só `base/<video>/roteiro.md` | o Revisor confere a fala e o ângulo ("Status: OK" no revisao.md); a Técnica roda o verificador até "Status: OK" |
+| 4. Analista do canal | Claude com o conector vidIQ, **uma vez por semana**, seção "Canal" | só `canal/relatorio-do-canal.md` e as seções 2 a 5 da lista `base/_videos-do-canal.md` | o que funcionou, temas, checagem de título e capa, risco de conteúdo repetitivo |
+| 5. Publicação (YouTube + TikTok) | Claude Code, conversa curta, seção "Publicação" | só publicar/agendar (`publicar`, `tiktok`, TikTok Studio no navegador do app) e, só se o vídeo for programado ou público, a linha dele em `base/_videos-do-canal.md` | vídeos no ar, rascunhos no TikTok |
 
 Para começar uma conversa de cada frente, use o prompt de `documentos/PROMPTS-INICIAIS.md`.
 
@@ -27,9 +27,11 @@ Em paralelo: o registro de correções → Engenheiro, que transforma erro repet
   quem reescreve é a Criadora. A Técnica só começa com o `revisao.md` em "Status: OK".
 - **Analista**: o resumo da semana (temas e ângulos que funcionaram, o que evitar) vai para o `canal/BRIEFING-CANAL.md`
   na parte de aprendizados, que a Criadora recebe junto com o prompt.
-- **Lista de vídeos publicados** (`base/_videos-publicados.md`, que a Criadora lê): o normal é o vídeo ir em privado e o usuário publicar,
-  então quem põe na lista é a Analista, na conferência semanal com o canal (inclui os longos públicos que faltam, corrige título que mudou).
-  A Publicação só acrescenta se ela mesma enviar o vídeo como programado ou público; em privado, não mexe na lista.
+- **Lista de vídeos do canal** (`base/_videos-do-canal.md`, a única; todos leem): do que vem até o que já está público, em 5 seções
+  (próximos; gravados; em produção; prontos ainda não públicos; públicos). Quando a situação muda, a linha passa para a outra seção.
+  A Criadora cuida da seção 1, com o ok do usuário. A Analista cuida das seções 2 a 5 na conferência semanal com o canal (o normal é o
+  vídeo ir em privado e o usuário publicar) e sugere temas ao usuário. A Publicação só mexe se ela mesma enviar o vídeo como programado
+  ou público. Na fala, a Criadora só cita os públicos. O briefing traz ideias e números de busca, não a fila.
 - **Publicação**: mudança na forma de publicar (novo campo, novo formato) é pedido ao Engenheiro, não código próprio.
 - Nunca duas conversas mexendo nos mesmos arquivos ao mesmo tempo.
 

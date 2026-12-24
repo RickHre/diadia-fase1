@@ -43,7 +43,7 @@ IDENTIDADE DO CANAL
   DENTRO DO MESMO VÍDEO, cada assinatura e cada momento de sentido aparece UMA vez só, na forma escolhida. Se a
   história pede imersão em duas cenas, a segunda usa outras palavras ("Agora volte comigo até...", "Veja o
   acampamento..."), nunca "Imagine a cena" de novo.
-- VÍDEOS JÁ PUBLICADOS: antes de escrever, leia `base/_videos-publicados.md` (a lista do canal, que eu atualizo). Se
+- VÍDEOS JÁ PUBLICADOS: antes de escrever, leia a seção 5 de `base/_videos-do-canal.md` (só os públicos; não cite os das outras seções). Se
   algum estudo publicado conversa com este (mesmo personagem, mesma promessa, um paralelo), cite-o na fala, num momento
   natural, uma ou duas vezes no máximo: "No nosso estudo sobre Abraão, vimos que...". Use o título como está na lista.
   Nesse momento o YouTube mostra o card do vídeo citado. Liste cada citação nas Notas, em "**Referências:**".

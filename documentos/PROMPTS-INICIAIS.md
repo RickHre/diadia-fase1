@@ -38,11 +38,11 @@ Período desta análise: <de dd/mm a dd/mm>.
   pergunte se o YouTube Studio mostra algum aviso de monetização. Diga numa linha se o canal está variado o bastante.
 - Escreva o resumo no topo de fase1/canal/relatorio-do-canal.md, no modelo de lá.
 - Proponha as linhas "Para a Criadora", mas só grave no canal/BRIEFING-CANAL.md com o meu ok.
-- Confira a lista fase1/base/_videos-publicados.md com o canal, pelo YouTube Studio no navegador (sem créditos do vidIQ): inclua os
-  vídeos longos públicos que faltam (o mais novo em cima, no formato da lista, título exatamente como está no YouTube) e corrija
-  títulos que mudaram. Sem shorts, privados nem agendados; um programado que já esteja
-  na lista (posto pela Publicação) fica; não apague linha sem me perguntar; não altere nada no YouTube.
-  No fim, diga o que incluiu e o que corrigiu.
+- Confira a lista fase1/base/_videos-do-canal.md (leia antes de sugerir temas). Você cuida das seções 2 a 5: passe cada vídeo para a
+  seção certa, olhando as pastas base/ e projetos/ e o canal pelo YouTube Studio no navegador (sem créditos do vidIQ). Na seção 5 entram
+  só vídeos longos públicos, com o título exatamente como está no YouTube; corrija títulos que mudaram. Um programado fica na seção 4,
+  com a data. Shorts não entram. A seção 1 é da Criadora: ali só sugira a mim. Não apague linha sem me perguntar; não altere nada no
+  YouTube. No fim, diga o que mudou.
 - Pergunte antes de usar créditos do vidIQ. Você não mexe em código, roteiros nem vídeos.
 ```
 
@@ -72,8 +72,8 @@ Antes de tudo, leia fase1/documentos/EQUIPE.md e fase1/CLAUDE.md (passo 7, publi
   Plano B: tiktok (opção 20) manda as partes como RASCUNHO para o app do celular.
 - Cards: se o roteiro citar vídeos já publicados, o publicar grava cards-youtube.txt com o minuto de cada um; me passe a lista
   para eu pôr no Studio (Editor → Cards; a API do YouTube não deixa pôr cards). O vídeo vai em
-  privado e quem publica sou eu: nesse caso não mexa em fase1/base/_videos-publicados.md (a Analista inclui depois). Só se eu
-  pedir para enviar o vídeo longo como programado ou público, acrescente-o no topo dessa lista, no formato dela.
+  privado e quem publica sou eu: nesse caso não mexa em fase1/base/_videos-do-canal.md (a Analista atualiza depois). Só se eu
+  pedir para enviar o vídeo longo como programado (seção 4, com a data) ou público (topo da seção 5), passe a linha dele para lá.
 - Nunca peça chaves ou senhas no chat. Se o login vencer, me diga qual opção rodar (18/21).
 - Você não muda código: se faltar algo na forma de publicar, anote o pedido para o Engenheiro e me avise.
 ```
@@ -92,6 +92,8 @@ Você escreve só o título, a fala das 4 cenas e as "Notas para a etapa técnic
 Nada de imagens, destaques, shorts, capa ou publicação: isso é da etapa técnica.
 Antes de entregar, faça a conferência final do PROMPT-CRIADOR (aspas fecham, leituras divididas, fim da cena 4).
 Quando eu aprovar, salve o texto em base/<nome-do-video>/criadora.md (seção SALVAR PARA A TÉCNICA do prompt).
+Mantenha em dia a seção 1 de base/_videos-do-canal.md (os próximos vídeos, na ordem) sempre que ela mudar com o meu ok, no formato
+do arquivo. As outras seções são da Analista: não mexa. Na fala, cite só vídeos da seção 5 (públicos).
 ```
 
 **Primeira mensagem de cada estudo:**
