@@ -423,6 +423,11 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
       const virg = words.slice(i, j).findIndex((w, k) => k >= 1 && /[,;]$/.test(w.text) && k + i + 1 <= j - 1);
       if (virg >= 0) s = i + virg + 1;
       if (s < 0 || s > j) s = Math.max(i + 1, j - 1);
+      // trecho curto ('Esse é o segundo "Eia".'): a 2ª linha precisa de tempo na tela, senão o plano recusa a frase. Entra uma ou duas
+      // palavras antes; se nem assim der, a frase segura um pouco da fala seguinte (sem tomar a de outro evento)
+      const tarde = () => words[j].end - words[s].start < 0.65;
+      while (s > i + 1 && tarde()) s--;
+      if (tarde()) { const j0 = j; while (j + 1 < words.length && !usado.has(j + 1) && tarde()) j++; if (j !== j0) Object.assign(ev, trecho(i, j)); }
       ev.linhas.push({ texto: f.linhas[0], em: texto(words, i, Math.min(s - 1, i + 2)) }, { texto: f.linhas[1], em: texto(words, s, Math.min(j, s + 2)) });
     }
     if (!ev.realce.length) ev.realce = [f.linhas.at(-1).split(/\s+/).sort((a, b) => b.length - a.length)[0]];

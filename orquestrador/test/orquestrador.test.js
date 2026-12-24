@@ -1657,3 +1657,18 @@ test('rascunho: selo com fala entre a referência e a leitura; menção de uma p
   // leitura curta de verdade continua com o selo
   assert.deepEqual(selos('Agora repare bem: João 11:35: "Jesus chorou." E João 11:43 diz "Lázaro, vem!" E ele saiu.'), ['Jo 11:35', 'Jo 11:43']);
 });
+
+test('rascunho: frase de trecho curto não some; a 2ª linha entra a tempo de ser lida', async () => {
+  const { lerSugestoes, rascunhoDaCena } = await import('../lib/rascunho.js');
+  const { ocorrencias } = await import('../lib/ancoras.js');
+  // tempos reais do Torre de Babel, cena 2: a frase inteira dura 1,3 s e "Eia" é a última palavra
+  const antes = 'A torre subia todos os dias e ninguém parava para pensar naquilo.'.split(' ').map((text, k) => ({ text, start: k, end: k + 0.8 }));
+  const curto = [['Esse', 14.23, 14.49], ['é', 14.53, 14.55], ['o', 14.59, 14.61], ['segundo', 14.69, 15.13], ['"Eia".', 15.25, 15.51]].map(([text, start, end]) => ({ text, start, end }));
+  const depois = 'E agora o projeto aparece inteiro, em três partes, uma cidade, uma torre que toca o céu e um nome.'.split(' ').map((text, k) => ({ text, start: 16 + k * 0.4, end: 16.3 + k * 0.4 }));
+  const w = [...antes, ...curto, ...depois];
+  const sug = lerSugestoes('### Sugestões de edição\n**Destaques:**\n- Cena 2 · assinatura: `Esse é o segundo "Eia".` → O segundo Eia / projeto inteiro');
+  const r = rascunhoDaCena(w, { cena: 2, sugestoes: sug, validar: (eventos, saidas) => montarPlano({ ...folhaV2(eventos), saidas }, w, perfil2, { duracaoVideo: 25 }).erros });
+  const f = r.eventos.find(e => e.tipo === 'frase');
+  assert.ok(f, r.avisos.join(' '));
+  assert.ok(w[ocorrencias(w, f.ate)[0].j].end - w[ocorrencias(w, f.linhas[1].em)[0].i].start >= 0.65);
+});
