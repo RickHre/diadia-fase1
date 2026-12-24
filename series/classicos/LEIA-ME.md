@@ -121,11 +121,11 @@ repartido, num grande púlpito de madeira, igreja lotada, luz de lampião a gás
 "Escreva o vídeo de teste da série Pregações Clássicas com esta ficha. Dor: quem não consegue parar de se preocupar.
 Pasta: `spurgeon-preocupacao`."
 
-Depois: Revisor (`PROMPT-REVISOR.md`, pedindo também para conferir as falas do Spurgeon com esta ficha e os fatos da
-biografia) → Técnica (`PROMPT-TECNICO.md`) → Produção, tudo como num vídeo normal. As falas do Spurgeon entre aspas
+Depois: Revisor (`prompts/PROMPT-REVISOR.md`, pedindo também para conferir as falas do Spurgeon com esta ficha e os fatos da
+biografia) → Técnica (`prompts/PROMPT-TECNICO.md`) → Produção, tudo como num vídeo normal. As falas do Spurgeon entre aspas
 aparecem na tela como citação (o programa já faz isso com qualquer fala entre aspas sem versículo antes).
 
-### Recado para a Técnica (cole depois do `PROMPT-TECNICO.md` e do texto verificado)
+### Recado para a Técnica (cole depois do `prompts/PROMPT-TECNICO.md` e do texto verificado)
 ```
 Este vídeo é da série "Pregações Clássicas": o avatar comenta um sermão de Charles Spurgeon (Londres, 1862).
 O prompt técnico é o de sempre; só acrescente isto:

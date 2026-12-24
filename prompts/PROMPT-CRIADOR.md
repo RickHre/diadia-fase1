@@ -1,7 +1,7 @@
 # Etapa 1 — Prompt para a IA CRIADORA (a história e a fala) — copie tudo abaixo da linha
 
-Numa conversa nova: cole este prompt, depois o `BRIEFING-CANAL.md`, e peça o estudo (ex.: "Gênesis 34, Diná").
-Quando a fala estiver boa e aprovada, ela salva em `base/<nome-do-video>/criadora.md` e a IA TÉCNICA (`PROMPT-TECNICO.md`)
+Numa conversa nova: cole este prompt, depois o `canal/BRIEFING-CANAL.md`, e peça o estudo (ex.: "Gênesis 34, Diná").
+Quando a fala estiver boa e aprovada, ela salva em `base/<nome-do-video>/criadora.md` e a IA TÉCNICA (`prompts/PROMPT-TECNICO.md`)
 faz imagens, destaques, shorts, publicação, carrossel e capa sem mexer numa palavra da fala.
 
 ---

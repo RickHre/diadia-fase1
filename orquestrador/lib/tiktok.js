@@ -187,7 +187,7 @@ export async function trocarCodigoTiktok({ clientKey, clientSecret, codigo, redi
 // Devolve uma função que entrega um access token válido (vale ~2 h; renova sozinho).
 // O TikTok devolve um refresh token NOVO a cada renovação e o antigo para de valer: aoRenovar(novo) grava no .env.
 export function sessaoTiktok({ clientKey, clientSecret, refreshToken }, { fetch: f = globalThis.fetch, agora = () => Date.now(), aoRenovar = () => {} } = {}) {
-  if (!clientKey || !clientSecret) throw new Error('Falta TT_CLIENT_KEY / TT_CLIENT_SECRET no .env. Veja o LEIA-ME (seção TikTok).');
+  if (!clientKey || !clientSecret) throw new Error('Falta TT_CLIENT_KEY / TT_CLIENT_SECRET no .env. Veja o documentos/LEIA-ME.md (seção TikTok).');
   if (!refreshToken) throw new Error('Falta TT_REFRESH_TOKEN no .env: rode uma vez a opção 21 (tiktok-login) para autorizar a conta.');
   let atual = null, vence = 0, rt = refreshToken;
   return async (forcar = false) => {

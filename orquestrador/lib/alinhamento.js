@@ -1,7 +1,7 @@
 // Alinhamento forçado: em vez de transcrever (Whisper), encaixa o texto do roteiro (fala.txt) no áudio da cena e diz
 // quando cada palavra é falada. Não inventa nem pula palavras e a grafia é sempre a do roteiro. Sem custo.
 // Padrão: no GitHub Actions (alinharNoGithub; workflow alinhar.yml, uma máquina por cena, o PC fica livre).
-// Reserva: no PC (alinharCena), com Python + torch em fase1\.alinhador (instalar-alinhador.cmd).
+// Reserva: no PC (alinharCena), com Python + torch em fase1\.alinhador (instalar/instalar-alinhador.cmd).
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -33,7 +33,7 @@ export function modoDeTranscricao(env = '', args = []) {
 
 // Alinha uma cena: devolve { words: [{text, start, end, conf}], duracao }.
 export function alinharCena(arqVideo, arqFala, { python = pythonDoAlinhador(), log = () => {} } = {}) {
-  if (!python) throw new Error('O alinhador não está instalado: rode instalar-alinhador.cmd (uma vez só).');
+  if (!python) throw new Error('O alinhador não está instalado: rode instalar\\instalar-alinhador.cmd (uma vez só).');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'alinhar-')), wav = path.join(tmp, 'a.wav'), saida = path.join(tmp, 'a.json');
   try {
     const x = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', arqVideo, '-vn', '-ac', '1', '-ar', '16000', wav], { encoding: 'utf8' });
@@ -60,7 +60,7 @@ export function conferirAlinhamento(words, { limite = 0.3 } = {}) {
 // Devolve { cena1: words, ... } só com as cenas que deram certo (as outras ficam para a reserva).
 function ghPadrao(args) {
   const r = spawnSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  if (r.error) throw new Error('GitHub CLI (gh) não encontrado. Rode instalar-requisitos.cmd e depois "gh auth login".');
+  if (r.error) throw new Error('GitHub CLI (gh) não encontrado. Rode instalar\\instalar-requisitos.cmd e depois "gh auth login".');
   if (r.status !== 0) throw new Error(`gh ${args[0]} ${args[1] ?? ''} falhou: ${(r.stderr || '').trim().split('\n').slice(-2).join(' ')}`);
   return (r.stdout || '').trim();
 }

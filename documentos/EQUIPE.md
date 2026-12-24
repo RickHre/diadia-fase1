@@ -11,7 +11,7 @@ para a próxima conversa saber sem precisar perguntar. Aprovar vídeo e decidir 
 | 4. Analista do canal | Claude com o conector vidIQ, **uma vez por semana**, seção "Canal" | só `canal/relatorio-do-canal.md` | o que funcionou, temas, checagem de título e capa, risco de conteúdo repetitivo |
 | 5. Publicação (YouTube + TikTok) | Claude Code, conversa curta, seção "Publicação" | só publicar/agendar (`publicar`, `tiktok`, TikTok Studio no navegador do app) | vídeos no ar, rascunhos no TikTok |
 
-Para começar uma conversa de cada frente, use o prompt de `PROMPTS-INICIAIS.md`.
+Para começar uma conversa de cada frente, use o prompt de `documentos/PROMPTS-INICIAIS.md`.
 
 ## O ciclo
 Analista → Roteiristas (Criadora → Revisor → Técnica) → Produção → **usuário aprova** → Publicação.
@@ -25,7 +25,7 @@ Em paralelo: o registro de correções → Engenheiro, que transforma erro repet
   e marca no registro "AUTOMÁTICO desde <data>".
 - **Revisor**: só aponta (versículos, se o achado vale no original, o que a Bíblia não diz, o que vai gerar comentário);
   quem reescreve é a Criadora. A Técnica só começa com o `revisao.md` em "Status: OK".
-- **Analista**: o resumo da semana (temas e ângulos que funcionaram, o que evitar) vai para o `BRIEFING-CANAL.md`
+- **Analista**: o resumo da semana (temas e ângulos que funcionaram, o que evitar) vai para o `canal/BRIEFING-CANAL.md`
   na parte de aprendizados, que a Criadora recebe junto com o prompt.
 - **Publicação**: mudança na forma de publicar (novo campo, novo formato) é pedido ao Engenheiro, não código próprio.
 - Nunca duas conversas mexendo nos mesmos arquivos ao mesmo tempo.

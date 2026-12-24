@@ -71,7 +71,7 @@ export function prepararRostos({ ambiente = AMBIENTE, log = () => {} } = {}) {
   try { fs.mkdirSync(trava); } catch { return null; }                   // outra cena está instalando: esta segue sem
   try {
     const sis = pythonDoSistema();
-    if (!sis) { log('! Rostos: Python não encontrado; o recorte das imagens fica o padrão (rode instalar-alinhador.cmd para instalar o Python).'); return null; }
+    if (!sis) { log('! Rostos: Python não encontrado; o recorte das imagens fica o padrão (rode instalar\\instalar-alinhador.cmd para instalar o Python).'); return null; }
     log('Rostos: preparando o detector na primeira vez (OpenCV, ~60 MB, um minuto)...');
     if (!py) spawnSync(sis.cmd, [...sis.args, '-m', 'venv', ambiente], { encoding: 'utf8' });
     py = pythonDosRostos(ambiente);

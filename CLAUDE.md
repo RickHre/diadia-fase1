@@ -2,12 +2,15 @@
 
 Canal de estudos bíblicos com avatar: 1 vídeo de ~10 min (4 cenas) + 4–7 shorts por dia. Este repositório monta tudo
 a partir do script e dos vídeos do avatar. Fale com o usuário em português, de forma simples (não é programador).
-Detalhes: `LEIA-ME.md` (uso) e `CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e decisões).
-**Equipe:** leia `EQUIPE.md` primeiro: cada conversa é uma frente (Engenheiro, Produção do vídeo, Roteiristas, Analista do canal,
+Detalhes: `documentos/LEIA-ME.md` (uso) e `documentos/CONTEXTO-PARA-CLAUDE-CODE.md` (histórico e decisões).
+**Equipe:** leia `documentos/EQUIPE.md` primeiro: cada conversa é uma frente (Engenheiro, Produção do vídeo, Roteiristas, Analista do canal,
 Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/registro-de-correcoes.md`; o relatório semanal para `canal/relatorio-do-canal.md`.
 
+**Pastas:** `prompts/` (Criadora, Revisor, Técnica), `documentos/` (LEIA-ME, EQUIPE, prompts iniciais), `canal/` (briefing, relatório, sons, identidade),
+`instalar/` (instaladores e `.env.exemplo`). Soltos ficam só `projeto.cmd` e este arquivo. `docs/` é o site público (privacidade e termos do TikTok): não ponha documento nosso lá.
+
 ## O dia a dia (o normal é só isto)
-1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito em duas etapas: `PROMPT-CRIADOR.md` = história e fala; `PROMPT-REVISOR.md` = confere a fala e o ângulo, escreve `revisao.md` (não é roteiro; vai junto para o projeto); `PROMPT-TECNICO.md` = imagens, destaques, shorts, publicação, capa, sem mexer na fala; índice em `PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
+1. O usuário põe em `base/` o `script.txt` ou `roteiro.md` (feito em duas etapas: `prompts/PROMPT-CRIADOR.md` = história e fala; `prompts/PROMPT-REVISOR.md` = confere a fala e o ângulo, escreve `revisao.md` (não é roteiro; vai junto para o projeto); `prompts/PROMPT-TECNICO.md` = imagens, destaques, shorts, publicação, capa, sem mexer na fala; índice em `prompts/PROMPT-ROTEIRISTA.md`), `cena1.mp4` … `cena4.mp4`
    e, se já tiver, a capa (`capa.png/.jpg`: o `preparar` converte para `capa.jpg` 1280×720 ≤ 2 MB).
    Ou um vídeo só, de qualquer nome: o `transcrever` divide nas cenas sozinho (corta nas pausas entre as cenas).
    Vários vídeos de uma vez: uma subpasta por vídeo em `base/` (o nome dela vira o nome do projeto); `verificar`, `preparar` e `produzir`
@@ -57,7 +60,7 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
 - Nunca edite `transcricao.json` à mão; para refazer a correção sem custo: `transcrever <video> --corrigir`.
 - Transcrição = alinhamento do roteiro no áudio (padrão desde 16/12/2026; na Dina acertou todas as diferenças com a Groq conferidas pelas pausas):
   roda no GitHub (workflow `alinhar.yml`, uma máquina por cena, sem custo; precisa do `gh` logado), o PC fica livre.
-  Se falhar: no PC (se o `instalar-alinhador.cmd` foi rodado), senão Whisper (Groq). `--alinhar-pc`/`--whisper` ou `TRANSCRICAO=` no `.env` escolhem outro.
+  Se falhar: no PC (se o `instalar/instalar-alinhador.cmd` foi rodado), senão Whisper (Groq). `--alinhar-pc`/`--whisper` ou `TRANSCRICAO=` no `.env` escolhem outro.
 - Âncoras (`em`, `de`, `ate`) são trechos LITERAIS da fala; precisam ser únicos (senão use `"ocorrencia"`). O `ate` é procurado depois do `de`.
 - Regra dos 7 s: no máximo ~7 s sem estímulo na tela. Os destaques vêm do roteiro ("**Destaques:**": texto com 3 itens = `palavras`
   numa lista numerada na lateral direita (só listas de 3, itens de 1 a 3 palavras: resumo, não a frase; mais que isso dá aviso; padrão do canal); texto com 1 ou 2 itens e assinatura = `frase` com `"estilo": "assinatura"`; texto com 4 itens, "1º detalhe" e painel = `frase` (linhas de até 4 palavras, resumo; mais dá aviso); grave = `camera` + som `impacto`); a rede de segurança acha listas anunciadas e repetições; o que

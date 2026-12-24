@@ -1524,7 +1524,7 @@ test('cenário do avatar: lido do roteiro, conferido com a paleta, no topo das f
   assert.match(falasParaHeygen(r, 'noite-sueter-azul'), /^GRAVAR COM O CENÁRIO: noite-sueter-azul.*\n\nCENA 1/);
   assert.match(falasParaHeygen(r), /^CENA 1/);
   const raizF = path.join(import.meta.dirname, '..', '..');
-  for (const f of ['PROMPT-TECNICO.md', 'canal/cenarios-avatar.md']) for (const n of Object.keys(CENARIOS))
+  for (const f of ['prompts/PROMPT-TECNICO.md', 'canal/cenarios-avatar.md']) for (const n of Object.keys(CENARIOS))
     assert.ok(fs.readFileSync(path.join(raizF, f), 'utf8').includes(n), `${n} falta em ${f}`);
   // já gravado (vídeo na pasta): a falta do cenário não vira aviso
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cenario-'));

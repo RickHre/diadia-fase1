@@ -32,7 +32,7 @@ BRIEFING-CANAL.md
 # Licenças das músicas (Pixabay): têm o seu usuário; só no PC.
 canal/licencas-trilhas/
 
-# Alinhador (Python + torch, instalado no PC pelo instalar-alinhador.cmd)
+# Alinhador (Python + torch, instalado no PC pelo instalar/instalar-alinhador.cmd)
 .alinhador/
 # Detector de rostos (OpenCV, criado sozinho pelo gerar na primeira vez) e o resultado guardado ao lado das imagens
 .rostos/

@@ -1,6 +1,6 @@
 # Contexto para continuar no Claude Code (sessão local)
 
-Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "BlueprintOrquestrador" no claude.ai
+Leia também: `fase1/documentos/LEIA-ME.md` (como usar) e os documentos do projeto "BlueprintOrquestrador" no claude.ai
 (`parecer-arquitetural-hyperframes.md` e o documento "Fase 1 — DiaDia V1: Folha Mestre → HyperFrames").
 
 ## Regras do projeto
@@ -71,7 +71,7 @@ Leia também: `fase1/LEIA-ME.md` (como usar) e os documentos do projeto "Bluepri
 9. **Paletas e shorts leves (02/12)**: biblioteca em `lib/paletas.js` (6 paletas; folha `"paleta"`), escolha automática no `preparar`
    pelo tom do cenário evitando as 2 últimas (`canal/paletas-usadas.json`, fora do git), comando `paleta <video> [nome]`.
    Render remoto de short leva avatar "leve" (preto antes do trecho, mesmos tempos; hash do index.html intacto): 113 → 17 MB.
-   Prompt para a IA roteirista: `PROMPT-ROTEIRISTA.md`. `npm test` = 42 testes.
+   Prompt para a IA roteirista: `prompts/PROMPT-ROTEIRISTA.md`. `npm test` = 42 testes.
 10. **Rascunho automático + produzir + CLAUDE.md (02/12)**: `lib/rascunho.js` (sem IA) monta eventos e shorts pela fala e pelas
    "Sugestões de edição" do roteiro (formato fixo no PROMPT-ROTEIRISTA); cada evento só entra se `montarPlano` continuar sem erro.
    Testado nas falas de Abrão: sai quase igual às folhas feitas à mão. `produzir` (opção 0) encadeia preparar → revisão e retoma.

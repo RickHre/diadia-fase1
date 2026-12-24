@@ -4,8 +4,8 @@ Caminho novo, **paralelo** ao Blueprint. Nada em `blueprint/` foi alterado: esta
 Para desfazer a Fase 1, basta apagar a pasta `fase1/`.
 
 ## 1. Preparar o PC (uma vez)
-1. Dê dois cliques em `verificar-ambiente.cmd` → cria `ambiente.txt` com as versões de Node, FFmpeg, Chrome etc.
-2. Dê dois cliques em `instalar-requisitos.cmd` → instala pelo winget o que faltar (Node LTS, FFmpeg) e roda `hyperframes doctor`.
+1. Dê dois cliques em `instalar/verificar-ambiente.cmd` → cria `ambiente.txt` com as versões de Node, FFmpeg, Chrome etc.
+2. Dê dois cliques em `instalar/instalar-requisitos.cmd` → instala pelo winget o que faltar (Node LTS, FFmpeg) e roda `hyperframes doctor`.
    Se ele instalar algo, feche a janela e rode de novo.
 
 ## 2. Conferir se está tudo certo (sem material seu)
@@ -17,7 +17,7 @@ O caminho de hoje é o `produzir` (seção 8): o roteiro e os vídeos das cenas 
 (O jeito antigo, com folha montada à mão a partir do Blueprint e o modelo `projetos/exemplo-oracao`, foi removido em 17/12/2026.)
 
 ## 4. Render no GitHub (opcional, deixa o PC livre)
-Uma vez: `instalar-requisitos.cmd` (instala o GitHub CLI) → `gh auth login` → o repositório desta pasta no GitHub.
+Uma vez: `instalar/instalar-requisitos.cmd` (instala o GitHub CLI) → `gh auth login` → o repositório desta pasta no GitHub.
 Depois: `projeto.cmd` → `6` (final) ou `7` (rascunho) numa saída **aprovada**. O comando:
 1. empacota só a saída aprovada (`index.html`, `aprovado.sha256`, `assets/`) e sobe como **release rascunho** (invisível ao público);
 2. dispara o workflow `render` (Linux) e acompanha;
@@ -36,7 +36,7 @@ Nada de `projetos/` vai para o repositório (`.gitignore`).
 
 Gera as imagens do `insercao.json` que ainda não existem, a partir da `descricao` de cada inserção.
 
-1. Crie uma chave em fal.ai (Dashboard → Keys), copie `.env.exemplo` para `.env` (aqui na `fase1`) e cole a chave depois de `FAL_KEY=`. O `.env` nunca vai para o GitHub.
+1. Crie uma chave em fal.ai (Dashboard → Keys), copie `instalar/.env.exemplo` para `.env` (aqui na `fase1`) e cole a chave depois de `FAL_KEY=`. O `.env` nunca vai para o GitHub.
 2. `projeto.cmd` → cena (ex.: `arca-de-noe\cena1`) → `10`. Ele lista o que falta e o custo estimado, pergunta quantas opções por imagem e só gera se você responder `S`.
 3. As imagens vão para `imagens\cenaN` com o nome do `insercao.json` (com opções: `imagens\cenaN\_opcoes`, escolha uma e copie com o nome original). Prompt e seed de cada uma ficam em `_ia.json`.
 4. Para refazer uma imagem, apague o arquivo e rode de novo: só o que falta é gerado.
@@ -103,7 +103,7 @@ a fala de cada vídeo em `canal/falas-anteriores/`. Só o texto da Criadora: `no
    (o ícone da Bíblia apareceria sem o texto), short ou destaque cujo trecho não está igual na fala, imagem com número repetido
    ou prompt com negação, títulos longos, seções faltando, e a duração estimada do vídeo e de cada short.
    O `preparar` repete essa conferência: com ERRO ele para sem mover nada da base (corrija e rode de novo; `--sem-verificar` pula);
-   os avisos ficam em `projetos/<nome>/verificacao-roteiro.txt`. O roteiro é feito em duas etapas (`PROMPT-ROTEIRISTA.md` explica):
+   os avisos ficam em `projetos/<nome>/verificacao-roteiro.txt`. O roteiro é feito em duas etapas (`prompts/PROMPT-ROTEIRISTA.md` explica):
    com erro ou aviso, cole o relatório na conversa da IA técnica, que corrige só os campos dela.
 2. `12` preparar → cria `projetos/<nome>/cenaN` (avatar.mp4, `fala.txt`, `insercao.json`, folha com a paleta escolhida) e `roteiro.md`; a base fica vazia.
 3. `13` transcrever → Whisper da Groq (grátis; precisa de `GROQ_API_KEY` no `.env`) ou, sem essa chave, do fal.ai (cobrado, ~US$ 0,02 por cena),
@@ -113,7 +113,7 @@ a fala de cada vídeo em `canal/falas-anteriores/`. Só o texto da Criadora: `no
    **Alinhamento (o padrão):** em vez de transcrever, encaixa o texto do roteiro no áudio e diz quando cada palavra é falada
    (não inventa, não pula, grafia sempre a do roteiro). Roda no GitHub, como o render remoto: os áudios sobem num rascunho privado,
    cada cena alinha numa máquina própria ao mesmo tempo, o resultado volta e tudo é apagado. Não custa nada e o PC fica livre
-   (precisa do `gh` logado). Se o GitHub falhar, alinha no PC (só se o `instalar-alinhador.cmd` foi rodado; ~2,5 min por cena),
+   (precisa do `gh` logado). Se o GitHub falhar, alinha no PC (só se o `instalar/instalar-alinhador.cmd` foi rodado; ~2,5 min por cena),
    senão vai de Whisper. Para escolher: `transcrever <video> --refazer --alinhar-pc` ou `--whisper` (ou `TRANSCRICAO=alinhar-pc`/`whisper` no `.env`).
    Palavras que não bateram com o áudio aparecem no relatório; se forem muitas, o vídeo pode não seguir o roteiro e é melhor o Whisper.
 4. `10` imagens (por cena) → o prompt do script vai como está (o `Negative` entra como "Avoid: ..."). Confira; para refazer, apague e rode de novo.
@@ -136,7 +136,7 @@ Sobe `renders/<video>-completo.mp4` e cada `cenaN/renders/short-*.mp4` (rascunho
 fica em `publicado.json` (com o link de cada um) e não sobe de novo; se a internet cair, ele continua o envio de onde parou.
 
 **Textos.** Título = `**Título Sugerido:**` do `roteiro.md`. Descrição, tags e títulos dos shorts vêm da seção `### Publicação` do roteiro
-(o `PROMPT-TECNICO.md` já pede). Sem ela, a descrição vira só o título e o short ganha "Nome | Título do vídeo" (a tela do `18` avisa).
+(o `prompts/PROMPT-TECNICO.md` já pede). Sem ela, a descrição vira só o título e o short ganha "Nome | Título do vídeo" (a tela do `18` avisa).
 Dá para editar o `roteiro.md` da pasta do vídeo antes de publicar. A descrição do vídeo ganha capítulos sozinha (título de cada cena
 com o minuto em que começa); a dos shorts leva o 1º parágrafo, "Vídeo completo: título" com o LINK do vídeo longo (o completo sobe primeiro; se ele já
 foi enviado antes, o link vem do `publicado.json`) e `#Shorts`. O "Vídeo relacionado" do short a API não preenche: escolha o vídeo
@@ -179,7 +179,7 @@ Para desligar: `YT_GERADO_POR_IA=nao`.
 5. `projeto.cmd` → qualquer nome → `19`. O navegador abre: escolha a conta **do canal** (se o canal é uma conta de marca, escolha o canal);
    no aviso "O Google não verificou este app" clique em **Avançado → Acessar (não seguro)** e depois em **Continuar/Permitir**.
    O programa mostra o nome do canal autorizado e guarda a permissão no `.env` (`YT_REFRESH_TOKEN`). Depois pode apagar o JSON baixado.
-6. Opcional, no `.env` (modelo em `.env.exemplo`): `YT_HORA_VIDEO` (18:00), `YT_HORAS_SHORTS` (08:00,10:00,12:00,14:00,16:00,20:00,21:00),
+6. Opcional, no `.env` (modelo em `instalar/.env.exemplo`): `YT_HORA_VIDEO` (18:00), `YT_HORAS_SHORTS` (08:00,10:00,12:00,14:00,16:00,20:00,21:00),
    `YT_PRIVACIDADE` (privado / nao-listado / publico), `YT_CATEGORIA` (22 Pessoas e blogs; 27 Educação), `YT_RODAPE` (texto no fim de toda descrição).
 
 **Agendamento:** o vídeo entra no dia escolhido às `YT_HORA_VIDEO`; os shorts, um por horário de `YT_HORAS_SHORTS`, sempre DEPOIS do vídeo
@@ -270,7 +270,7 @@ Ordem: pelo nome. O que começa com `antes-` (ex.: `antes-teaser.mp4`) vai ANTES
 4. **Scopes**: `user.info.basic` e `video.upload` entram sozinhos com os produtos. Não adicione outros.
 5. **Sandbox settings → Target Users → Add account**: a conta do TikTok do canal (**dialogodiario**). Depois, **Apply changes**.
 6. Em **App details** do sandbox, copie a **Client key** e o **Client secret** (os do Sandbox, não os de Production) para o `.env`:
-   `TT_CLIENT_KEY=` e `TT_CLIENT_SECRET=` (modelo no `.env.exemplo`). Nunca mande essas chaves no chat.
+   `TT_CLIENT_KEY=` e `TT_CLIENT_SECRET=` (modelo no `instalar/.env.exemplo`). Nunca mande essas chaves no chat.
 7. `projeto.cmd` → qualquer nome → `21`. O navegador abre: entre na conta do canal e clique em **Autorizar**. O programa mostra o nome
    da conta e guarda a permissão no `.env` (`TT_REFRESH_TOKEN`). O TikTok troca esse token a cada uso, e o programa regrava a linha sozinho.
    A permissão dura meses. Se aparecer "a permissão venceu", rode o `21` de novo.
@@ -329,7 +329,7 @@ Trilha: a do roteiro (`**Trilha:** leberch` nas Sugestões de edição; o `prepa
 `canal/trilhas/TRILHA-ATUAL.txt`. Toda música toca no mesmo volume por baixo da voz: o programa mede a loudness de cada uma
 (fica em `canal/trilhas/.loudness.json`) e ajusta para a referência do perfil (`trilha.referenciaLufs`); `"volume"` na folha manda.
 Para pôr uma música nova à disposição do roteirista: coloque o .mp3 em `canal/trilhas` e acrescente uma linha com o clima dela em
-`PROMPT-TECNICO.md` (seção **Trilha:**).
+`prompts/PROMPT-TECNICO.md` (seção **Trilha:**).
 Zonas da tela não podem ter duas coisas ao mesmo tempo (o relatório aponta).
 Vídeo em cenas: uma pasta por bloco (`projetos/<video>/cena1`, `cena2`...) e `projeto.cmd` → `8` junta os renders.
 

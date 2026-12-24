@@ -1,7 +1,7 @@
 # Série "Pregações Clássicas" — Prompt para a IA CRIADORA (a história e a fala) — copie tudo abaixo da linha
 
-Variação do `PROMPT-CRIADOR.md` só para esta série. Numa conversa nova da Criadora: cole este prompt, depois o
-`BRIEFING-CANAL.md`, e por último a **FICHA DO SERMÃO** (o sermão escolhido, os trechos já adaptados e a fonte; a do
+Variação do `prompts/PROMPT-CRIADOR.md` só para esta série. Numa conversa nova da Criadora: cole este prompt, depois o
+`canal/BRIEFING-CANAL.md`, e por último a **FICHA DO SERMÃO** (o sermão escolhido, os trechos já adaptados e a fonte; a do
 vídeo de teste está no `LEIA-ME.md` desta pasta). Depois segue o caminho de sempre: Criadora → Revisor → Técnica → Produção.
 
 ---

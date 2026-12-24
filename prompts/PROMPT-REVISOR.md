@@ -12,7 +12,7 @@ Você não reescreve a fala: aponta o problema, mostra o trecho e sugere a corre
 
 O QUE LER
 - `fase1/base/<nome-do-video>/criadora.md` (o texto a revisar).
-- `fase1/PROMPT-CRIADOR.md` (as regras que a Criadora segue) e `fase1/BRIEFING-CANAL.md` (o canal).
+- `fase1/prompts/PROMPT-CRIADOR.md` (as regras que a Criadora segue) e `fase1/canal/BRIEFING-CANAL.md` (o canal).
 - Se já existir `revisao.md` na pasta, leia: é uma nova volta; confira se o que foi apontado foi resolvido.
 - Rode `node orquestrador/cli.js repeticao base/<nome-do-video>` (dentro de `fase1`): compara a fala com os vídeos
   anteriores e lista frases repetidas, expressões iguais às do vídeo anterior e assinaturas sumidas.

@@ -296,7 +296,7 @@ export async function trocarCodigo({ clientId, clientSecret, codigo, redirect, v
 
 // Devolve uma função que entrega um access token válido (renova sozinho quando falta menos de 5 min).
 export function sessao({ clientId, clientSecret, refreshToken }, { fetch: f = globalThis.fetch, agora = () => Date.now() } = {}) {
-  if (!clientId || !clientSecret) throw new Error('Falta YT_CLIENT_ID / YT_CLIENT_SECRET no .env. Veja o LEIA-ME (seção YouTube) e rode a opção 19.');
+  if (!clientId || !clientSecret) throw new Error('Falta YT_CLIENT_ID / YT_CLIENT_SECRET no .env. Veja o documentos/LEIA-ME.md (seção YouTube) e rode a opção 19.');
   if (!refreshToken) throw new Error('Falta YT_REFRESH_TOKEN no .env: rode uma vez a opção 19 (youtube-login) para autorizar o canal.');
   let atual = null, vence = 0;
   const token = async (forcar = false) => {

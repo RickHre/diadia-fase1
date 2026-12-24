@@ -111,7 +111,7 @@ export async function gerarImagens(cena, { sim = false, opcoes = 1, modelo, log 
   for (const f of plano.faltam) log(`  - ${f.arquivo}`);
   if (!sim) { log('\nNada foi gerado. Para gerar, rode de novo com --sim.'); return { gerados: [], plano }; }
   const chave = lerChave(fs.existsSync(path.join(AQUI, '..', '.env')) ? fs.readFileSync(path.join(AQUI, '..', '.env'), 'utf8') : '');
-  if (!chave) throw new Error('Falta a chave do fal.ai: crie o arquivo fase1\\.env com a linha FAL_KEY=sua-chave (veja .env.exemplo).');
+  if (!chave) throw new Error('Falta a chave do fal.ai: crie o arquivo fase1\\.env com a linha FAL_KEY=sua-chave (veja instalar\\.env.exemplo).');
   const pasta = opcoes > 1 ? path.join(destino, '_opcoes') : destino;
   fs.mkdirSync(pasta, { recursive: true });
   const arqLog = path.join(destino, '_ia.json'), registro = fs.existsSync(arqLog) ? lerJson(arqLog, 'o _ia.json') : {};
@@ -497,7 +497,7 @@ export function montarPacote(dir, pasta, log = console.log, { corteNoGithub = pr
 // Render no GitHub Actions: release RASCUNHO com o pacote -> workflow "render" -> baixa o MP4 -> apaga release e execução.
 function gh(args, { saida = 'pipe' } = {}) {
   const r = spawnSync('gh', args, { encoding: 'utf8', stdio: saida === 'pipe' ? ['ignore', 'pipe', 'pipe'] : 'inherit' });
-  if (r.error) throw new Error('GitHub CLI (gh) não encontrado. Rode instalar-requisitos.cmd e depois "gh auth login".');
+  if (r.error) throw new Error('GitHub CLI (gh) não encontrado. Rode instalar\\instalar-requisitos.cmd e depois "gh auth login".');
   if (r.status !== 0) throw new Error(`gh ${args[0]} ${args[1] ?? ''} falhou: ${(r.stderr || '').trim()}`);
   return (r.stdout || '').trim();
 }
@@ -958,7 +958,7 @@ export async function transcrever(alvo, { refazer = false, corrigir = false, mod
   const m = corrigir ? null : (modo ?? modoDeTranscricao(env));
   const semWhisper = !corrigir && !chave.groq && !chave.fal;
   if (m === 'whisper' && semWhisper) throw new Error('Falta a chave da Groq (GROQ_API_KEY) ou do fal.ai (FAL_KEY) no arquivo .env.');
-  if (m === 'alinhar-pc' && !pythonDoAlinhador()) log('! O alinhador do PC não está instalado (rode instalar-alinhador.cmd uma vez); vou de Whisper.');
+  if (m === 'alinhar-pc' && !pythonDoAlinhador()) log('! O alinhador do PC não está instalado (rode instalar\\instalar-alinhador.cmd uma vez); vou de Whisper.');
   const video = /^cena\d+$/i.test(path.basename(b)) ? path.dirname(b) : b;
   if (fs.existsSync(path.join(video, VIDEO_UNICO)) && cenasDe(video).some(c => !fs.existsSync(path.join(c, 'avatar.mp4'))))
     await dividirVideoUnico(video, { chave, fetch, log });
@@ -1302,7 +1302,7 @@ async function youtubeLogin(arqCredencial) {
     cfg = yt.lerConfigYoutube(env);
     console.log(`Credencial lida de ${path.basename(achado)} e guardada no .env. Pode apagar esse arquivo JSON.`);
   }
-  if (!cfg.clientId || !cfg.clientSecret) throw new Error('Falta a credencial do Google: baixe o JSON do "ID do cliente OAuth" (app para computador) para a pasta fase1 e rode de novo. Passo a passo no LEIA-ME, seção YouTube.');
+  if (!cfg.clientId || !cfg.clientSecret) throw new Error('Falta a credencial do Google: baixe o JSON do "ID do cliente OAuth" (app para computador) para a pasta fase1 e rode de novo. Passo a passo no documentos/LEIA-ME.md, seção YouTube.');
   const { verificador, desafio, estado } = yt.novoPkce();
   const srv = await yt.receberCodigo(estado);
   const url = yt.urlDeAutorizacao({ clientId: cfg.clientId, redirect: srv.redirect, estado, desafio });
@@ -1337,7 +1337,7 @@ async function publicar(video, args) {
 // tiktok-login: autoriza a conta do TikTok uma vez (abre o navegador) e guarda o refresh token no .env.
 async function tiktokLogin() {
   const cfg = tt.lerConfigTiktok(lerEnv());
-  if (!cfg.clientKey || !cfg.clientSecret) throw new Error('Falta TT_CLIENT_KEY e TT_CLIENT_SECRET no .env (copie do portal developers.tiktok.com → seu app). Passo a passo no LEIA-ME, seção TikTok.');
+  if (!cfg.clientKey || !cfg.clientSecret) throw new Error('Falta TT_CLIENT_KEY e TT_CLIENT_SECRET no .env (copie do portal developers.tiktok.com → seu app). Passo a passo no documentos/LEIA-ME.md, seção TikTok.');
   const { verificador, desafio, estado } = tt.novoPkceTiktok();
   const srv = await yt.receberCodigo(estado, { porta: cfg.porta, caminho: tt.CAMINHO_RETORNO, servico: 'TikTok', pronto: 'Pronto! O programa já pode mandar rascunhos ao TikTok. Pode fechar esta aba.' })
     .catch(e => { throw new Error(e.code === 'EADDRINUSE' ? `A porta ${cfg.porta} está ocupada: feche o outro programa ou mude TT_PORTA no .env (e o endereço de retorno no app do TikTok).` : e.message); });

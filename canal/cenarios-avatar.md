@@ -20,4 +20,4 @@ O `verificar` confere e põe a indicação no topo do `falas-heygen.txt`.
   (os vídeos são publicados fora de ordem).
 - Variar é só desempate: se dois servirem igualmente, prefira o menos usado nos outros roteiros de `base/`.
 - O cenário antigo (noite, blusa preta, abajur à esquerda e luzinhas) já está em vários vídeos gravados; não use em novos.
-- Cenário novo: a foto em `canal/identidade/avatar/`, uma linha aqui, outra em `orquestrador/lib/cenarios.js` e no `PROMPT-TECNICO.md`.
+- Cenário novo: a foto em `canal/identidade/avatar/`, uma linha aqui, outra em `orquestrador/lib/cenarios.js` e no `prompts/PROMPT-TECNICO.md`.

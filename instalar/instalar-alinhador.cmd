@@ -2,7 +2,7 @@
 chcp 65001 >nul
 rem Instala o alinhador (uma vez só): Python + torch (versão para o processador) na pasta .alinhador.
 rem Opcional: o alinhamento roda no GitHub. Com isto instalado, o PC vira a reserva (ou use transcrever --alinhar-pc).
-cd /d "%~dp0"
+cd /d "%~dp0.."
 echo === Alinhador: Python + torch (só processador, ~1 GB) ===
 where python >nul 2>nul
 if not %errorlevel%==0 (
