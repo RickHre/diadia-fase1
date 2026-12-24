@@ -109,6 +109,8 @@ const PREFIXO = { 1: '1', 2: '2', 3: '3', primeira: '1', primeiro: '1', segunda:
 // "Salmos 105:17 ... o versículo 19" = Sl 105:19); sem referência antes na cena, o capítulo principal do vídeo (o mais citado).
 export function referencias(words, principal = null) {
   const out = [];
+  const vistos = [];                                         // último versículo de cada capítulo citado na cena
+  const lembra = (r, v) => { const n = parseInt(String(v ?? '').split('-').at(-1)); if (n) vistos.push({ livro: r.livro, cap: r.cap, v: n }); };
   let atual = null;                                          // livro e capítulo da última referência (para "no versículo 6")
   for (let k = 0; k < words.length; k++) {
     const kk = norm(words[k].text);
@@ -122,12 +124,19 @@ export function referencias(words, principal = null) {
       if (b === k + 1 && !m[2] && LIVROS[kk] && ['Jó', 'Dn', 'Jn', 'Rt', 'Et', 'Js', 'Jd'].includes(LIVROS[kk])) continue;   // nome de pessoa + número
       let vers = m[2] ?? null, fimRef = b;
       if (!vers && /^vers[ií]culos?$/i.test(limpa(words[b + 1]?.text ?? '')) && /^\d+/.test(words[b + 2]?.text ?? '')) { vers = /^\d+(?:-\d+)?/.exec(words[b + 2].text)[0]; fimRef = b + 2; }
-      atual = { livro: `${pre}${LIVROS[kk]}`, cap: m[1] };
+      atual = { livro: `${pre}${LIVROS[kk]}`, cap: m[1] }; lembra(atual, vers);
       out.push({ i: a, j: fimRef, ...atual, ref: `${pre}${LIVROS[kk]} ${m[1]}${vers ? ':' + vers : ''}`, versiculo: !!vers, leituraDireta: vers != null && /:$/.test(words[fimRef].text) });
       k = fimRef;
     } else if (/^vers[ií]culos?$/i.test(limpa(words[k].text)) && (principal ?? atual) && /^\d+/.test(words[k + 1]?.text ?? '')) {
-      const v = /^\d+(?:-\d+)?/.exec(words[k + 1].text)[0], c = atual ?? principal;
-      out.push({ i: k, j: k + 1, livro: c.livro, cap: c.cap, ref: `${c.livro} ${c.cap}:${v}`, versiculo: true, leituraDireta: /:$/.test(words[k + 1].text) });
+      const v = /^\d+(?:-\d+)?/.exec(words[k + 1].text)[0], n = parseInt(v), ultimo = vistos.at(-1);
+      // "versículo 22" depois de Gn 14:20 ... Hb 7:2 é Gn 14:22: se não continua a última citação, vale a que ele continua (até 5 versículos)
+      const segue = (x) => n > x.v && n - x.v <= 5;
+      const volta = atual && ultimo && !segue(ultimo) ? vistos.findLast((x, q) => segue(x) && !vistos.slice(q + 1).some(y => y.livro === x.livro && y.cap === x.cap)) : null;
+      const c = volta ? { livro: volta.livro, cap: volta.cap } : atual ?? principal;
+      const mudou = !!volta && (c.livro !== atual.livro || c.cap !== atual.cap);
+      if (volta) atual = c;
+      lembra(c, v);
+      out.push({ i: k, j: k + 1, livro: c.livro, cap: c.cap, ref: `${c.livro} ${c.cap}:${v}`, versiculo: true, leituraDireta: /:$/.test(words[k + 1].text), ...(mudou ? { mudou } : {}) });
       k++;
     }
   }
@@ -313,6 +322,7 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
       cand.push({ prio: 2, ev: { id: id('c'), tipo: 'citacao', ...trecho(q.i, q.j) } });
       q.usada = true; marcar(q.i, q.j);
     }
+    if (r.mudou) avisos.push(`Selo ${r.ref}: a fala só diz "${texto(words, r.i, r.j)}"; usei o livro que a numeração continua. Confira.`);
     marcar(r.i, r.j);
   }
   // falas entre aspas sem referência: citação
@@ -472,8 +482,12 @@ export function rascunhoDaCena(words, { cena = 1, ultima = false, sugestoes = {}
   for (const c of [...cand].filter(c => !c.fora).sort((a, b) => a.prio - b.prio)) {
     const ev = Object.fromEntries(Object.entries(c.ev).filter(([, v]) => v != null));
     const erros = validar([...base, ...aceitos, ev], saidas);
-    if (erros.length > base0) avisos.push(`${ev.id} (${ev.tipo}) ficou de fora: ${erros.at(-1)}`);
-    else aceitos.push(ev);
+    if (erros.length <= base0) { aceitos.push(ev); continue; }
+    // painel que não cabe (outro texto na tela): vira assinatura, que espera a vez, em vez de perder o texto
+    const leve = ev.tipo === 'frase' && ev.estilo !== 'assinatura' ? { ...ev, estilo: 'assinatura' } : null;
+    if (leve && validar([...base, ...aceitos, leve], saidas).length <= base0) {
+      aceitos.push(leve); avisos.push(`Painel "${ev.linhas.map(l => l.texto).join(' / ')}" virou assinatura, porque não cabia: ${erros.at(-1)}`);
+    } else avisos.push(`${ev.id} (${ev.tipo}) ficou de fora: ${erros.at(-1)}`);
   }
   const ordem = (e) => { const r = ocorrencias(words, e.de ?? e.em)[0]; return r ? words[r.i].start : 0; };
   aceitos.sort((a, b) => ordem(a) - ordem(b));

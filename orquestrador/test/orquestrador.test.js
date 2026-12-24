@@ -1590,3 +1590,39 @@ test('assinatura no roteiro e aviso de painéis demais na cena', async () => {
   const av = (x) => montarPlano(folhaV2(evs(x)), w, perfil2, { duracaoVideo: 66 }).avisos.join(' ');
   assert.match(av(), /4 painéis nesta cena/); assert.doesNotMatch(av('assinatura'), /painéis nesta cena/);
 });
+
+test('final dos shorts e partes: nenhum texto em cima da chamada; o vídeo completo não muda', async () => {
+  const { liberarFinal, parteDaSaida } = await import('../lib/plano.js');
+  const lista = (id, inicio, fim, ...ts) => ({ id, tipo: 'palavras', inicio, fim, itens: ts.map(t => ({ texto: 'x', t })) });
+  const roda = (s, evs) => { const ev = [...evs], av = []; liberarFinal(ev, s, 60, perfil2, av); return { ev, av }; };
+  const sh = { id: 'short-a' };                                                           // chamada começa em 55 s
+  const corta = roda(sh, [lista('p1', 50, 57, 50, 52)]);
+  assert.equal(corta.ev[0].fim, 54.9); assert.deepEqual(corta.av, []);
+  const tira = roda(sh, [lista('p2', 53, 59, 53, 56), { id: 'e1', tipo: 'encerramento', inicio: 57, fim: 60 }, { id: 'r1', tipo: 'referencia', painel: false, inicio: 50, fim: 60 }, { id: 'b1', tipo: 'broll', inicio: 50, fim: 60 }]);
+  assert.deepEqual(tira.ev.map(e => e.id), ['r1', 'b1']); assert.match(tira.av[0], /p2 não entra/);
+  assert.equal(roda({ id: 'completo' }, [lista('p2', 53, 59, 53, 56)]).ev.length, 1);
+  assert.equal(roda({ id: 'parte-4', parte: { n: 4, total: 4 } }, [{ id: 'e1', tipo: 'encerramento', inicio: 57, fim: 60 }]).ev.length, 1, 'a última parte fica com o encerramento');
+  // "Estudo completo no canal": espera o texto sair; com o encerramento, desce
+  const pt = (n, textos) => parteDaSaida({ id: `parte-${n}`, parte: { n, total: 4 } }, 60, [], perfil2, [], [], textos).canal;
+  assert.equal(pt(1, [lista('f1', 50, 56, 50)]).inicio, 56.1);
+  assert.equal(pt(1, []).inicio, 54);
+  assert.equal(pt(4, [{ id: 'e1', tipo: 'encerramento', inicio: 57, fim: 60 }]).desce, 57);
+});
+
+test('referências: "versículo 22" volta ao livro que a numeração continua (Gn 14:20 ... Hb 7:2 ... versículo 22)', async () => {
+  const { referencias } = await import('../lib/rascunho.js');
+  const w = 'Gênesis 14:19: diz algo. O versículo 20 continua. Hebreus 7:2 explica. No versículo 22: fala. E no versículo 23: fala. Hebreus 7:3 diz e o versículo 4 também'.split(' ').map((text, k) => ({ text, start: k, end: k + 0.5 }));
+  const r = referencias(w);
+  assert.deepEqual(r.map(x => x.ref), ['Gn 14:19', 'Gn 14:20', 'Hb 7:2', 'Gn 14:22', 'Gn 14:23', 'Hb 7:3', 'Hb 7:4']);
+  assert.deepEqual(r.filter(x => x.mudou).map(x => x.ref), ['Gn 14:22']);
+});
+
+test('rascunho: painel que não cabe vira assinatura em vez de sumir', async () => {
+  const { lerSugestoes, rascunhoDaCena } = await import('../lib/rascunho.js');
+  const w = Array.from({ length: 60 }, (_, k) => ({ text: `p${k}`, start: k * 0.5, end: k * 0.5 + 0.4 }));
+  const sug = lerSugestoes('### Sugestões de edição\n**Destaques:**\n- Cena 2 · painel: `p10 p11 p12 p13 p14 p15 p16` → Um / Dois\n- Cena 2 · painel: `p17 p18 p19 p20 p21 p22 p23` → Três / Quatro');
+  const validar = (evs) => evs.filter(e => e.tipo === 'frase' && e.estilo !== 'assinatura').length > 1 ? ['dois painéis ao mesmo tempo'] : [];
+  const r = rascunhoDaCena(w, { cena: 2, sugestoes: sug, validar }), fr = r.eventos.filter(e => e.tipo === 'frase');
+  assert.deepEqual(fr.map(e => e.estilo), [undefined, 'assinatura']);
+  assert.ok(r.avisos.some(a => /Três \/ Quatro" virou assinatura/.test(a)));
+});

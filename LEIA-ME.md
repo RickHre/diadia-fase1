@@ -147,7 +147,8 @@ A do começo entra no primeiro trecho livre do centro até ~8 s (se um painel da
 O "link do vídeo" é o Vídeo relacionado acima: escolha-o no Studio.
 Para mudar: `"short": { "chamada": { "rotulo": "...", "texto": "...", "duracao": 5, "abertura": { "entra": 0.6, "duracao": 3.5 } } }` no perfil;
 `"abertura": false` tira só a do começo; `"chamada": false` tira as duas.
-Se uma frase ou painel estiver na tela nesses segundos, o `gerar` avisa.
+Frase, lista ou citação que cairia nesses segundos sai antes ou não entra no short (a legenda mostra a fala) e o `gerar` avisa; a cena completa não muda.
+A seta do fim aponta reto para baixo, para o link do Vídeo relacionado.
 **Miniatura:** ponha `thumbnail.jpg` (ou `.png`, até 2 MB, 1280×720) na pasta do vídeo. Só vale para o vídeo completo (nos shorts o YouTube
 ignora) e exige o canal verificado por telefone (YouTube Studio → Configurações → Canal → Qualificação de recursos).
 **Capa pelo roteiro:** o roteirista escreve a seção "### Capa do YouTube" (texto da capa de 1 a 3 palavras, cor dominante e o prompt).

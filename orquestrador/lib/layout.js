@@ -307,7 +307,7 @@ export function cssLayout(s, perfil) {
 .cn-veu{position:absolute;inset:0;background:linear-gradient(180deg, rgba(0,0,0,.25) 0%, rgba(0,0,0,.55) 40%, rgba(0,0,0,.6) 100%)}
 .cn-capa{position:absolute;left:50%;top:${px(H * 0.25)};width:${px(W * 0.74)};margin-left:${px(-W * 0.37)};aspect-ratio:16/9;object-fit:cover;border-radius:${px(18)};border:${px(5)} solid ${C.acento};box-shadow:0 ${px(14)} ${px(40)} rgba(0,0,0,.6)}
 .cn-com-capa .cn-cx{top:${px(H * 0.25 + W * 0.74 * 9 / 16 + 40)};background:rgba(0,0,0,.5)}
-.cn-seta{position:absolute;left:${px(W * 0.1)};top:${px(H * 0.66)};width:${px(W * 0.2)};height:${px(W * 0.2)};color:${C.acento};filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.cn-seta{position:absolute;${v ? `left:${px(W * 0.42 - 55)};top:${px(H * 0.772)};width:110px;height:150px` : `left:${px(W * 0.1)};top:${px(H * 0.66)};width:${px(W * 0.2)};height:${px(W * 0.2)}`};color:${C.acento};filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
 .ch{z-index:42;pointer-events:none}
 .ch-veu{position:absolute;left:0;right:0;top:${px(H * (v ? 0.36 : 0.3))};height:${px(H * (v ? 0.34 : 0.42))};background:radial-gradient(ellipse 70% 50% at 50% 50%, ${fundo}C8 0%, ${fundo}80 45%, ${fundo}00 100%)}
 .ch-cx{position:absolute;left:0;right:0;top:${px(H * (v ? 0.43 : 0.38))};display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -327,9 +327,10 @@ export function compilarChamadaShort(s) {
   if (!K) return { html: [], tw: [] };
   const A = K.abertura, caixa = `<div class="cn-r">${esc(K.rotulo)}</div><div class="cn-a">${esc(K.texto)}</div>`;
   // no fim, com a capa: a miniatura do vídeo completo em cima, a chamada embaixo dela e uma seta pulando para o link
-  // "Vídeo relacionado", que o app do YouTube mostra embaixo, à esquerda (quem reconhece a capa toca no link)
+  // "Vídeo relacionado", que o YouTube mostra bem embaixo (~95% da altura, centro em ~42% da largura): seta reta para baixo,
+  // entre a legenda (acaba em ~76%) e o nome do canal (começa em ~86%)
   const capa = K.capa ? `<div class="cn-veu" id="cn-veu"></div><img class="cn-capa" id="cn-capa" src="${esc(K.capa)}" alt="">` : '';
-  const seta = K.capa ? `<svg class="cn-seta" id="cn-seta" viewBox="0 0 100 100"><path d="M78 12 C70 46 52 66 22 80" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M14 58 L20 84 L46 82" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
+  const seta = K.capa ? `<svg class="cn-seta" id="cn-seta" viewBox="0 0 110 150"><path d="M55 10 L55 132" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round"/><path d="M14 96 L55 138 L96 96" fill="none" stroke="currentColor" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '';
   const dFim = K.fim - K.inicio, pulos = Math.max(1, Math.floor((dFim - 1) / 0.7));
   return {
     html: [...(A ? [`<div id="cn0" class="clip cn" data-start="${A.inicio}" data-duration="${n2(A.fim - A.inicio)}" data-track-index="9"><div class="cn-cx" id="cn0-cx">${caixa}</div></div>`] : []),
@@ -339,8 +340,8 @@ export function compilarChamadaShort(s) {
       ...(K.capa ? [`tl.fromTo('#cn-veu', { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'sine.out' }, ${n2(K.inicio)});`,
         `tl.fromTo('#cn-capa', { opacity: 0, scale: 0.86, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 0.7, ease: 'back.out(1.6)' }, ${n2(K.inicio + 0.1)});`] : []),
       `tl.fromTo('#cn-cx', { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, ${n2(K.inicio + (K.capa ? 0.35 : 0))});`,
-      ...(K.capa ? [`tl.fromTo('#cn-seta', { opacity: 0, x: 20, y: -20 }, { opacity: 1, x: 0, y: 0, duration: 0.45, ease: 'power2.out' }, ${n2(K.inicio + 0.7)});`,
-        `tl.to('#cn-seta', { x: -14, y: 16, duration: 0.35, ease: 'sine.inOut', yoyo: true, repeat: ${pulos * 2 - 1} }, ${n2(K.inicio + 1.15)});`] : [])],
+      ...(K.capa ? [`tl.fromTo('#cn-seta', { opacity: 0, y: -20 }, { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' }, ${n2(K.inicio + 0.7)});`,
+        `tl.to('#cn-seta', { y: 14, duration: 0.35, ease: 'sine.inOut', yoyo: true, repeat: ${pulos * 2 - 1} }, ${n2(K.inicio + 1.15)});`] : [])],
   };
 }
 
@@ -358,6 +359,7 @@ export function compilarParte(s, perfil) {
   if (K) {
     html.push(`<div id="cn" class="clip cn" data-start="${K.inicio}" data-duration="${n2(K.fim - K.inicio)}" data-track-index="8"><div class="cn-cx" id="cn-cx"><div class="cn-r">${esc(K.rotulo)}</div><div class="cn-a">${esc(K.arroba)}</div></div></div>`);
     tw.push(`tl.fromTo('#cn-cx', { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, ${n2(K.inicio)});`);
+    if (K.desce != null) tw.push(`tl.to('#cn', { y: ${Math.round(s.h * 0.15)}, duration: 0.5, ease: 'power2.inOut' }, ${K.desce});`);
   }
   const C = P.chamada;
   if (C) {

@@ -123,6 +123,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
     const ev = dentro.map(e => ({ ...e, inicio: rb(e.inicio), fim: rb(e.fim), leitura: e.leitura && { inicio: rb(e.leitura.inicio), fim: rb(e.leitura.fim) },
         itens: e.itens && e.itens.filter(it => it.t >= ini && it.t < fim).map(it => ({ ...it, t: rb(it.t) })) }))
       .filter(e => e.fim - e.inicio >= 0.2);
+    liberarFinal(ev, s, seg(fim - ini), perfil, avisos);
     const pal = words.filter(w => w.start >= ini && w.start < fim).map(w => ({ text: w.text, inicio: seg(w.start - ini), fim: seg(Math.min(w.end, fim) - ini) }));
     // A legenda some enquanto um painel está na tela; na referência com leitura, o painel só existe durante a leitura (antes disso, só o selo no canto).
     const zs = ev.flatMap(zonasDoEvento);
@@ -206,7 +207,7 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
       titulo,
       sons,
       trilha: trilhaDaSaida(folha, perfil, pal, elementos, seg(fim - ini), ini),
-      ...(s.parte ? { parte: parteDaSaida(s, seg(fim - ini), zs, perfil, avisos, paineis) } : {}),
+      ...(s.parte ? { parte: parteDaSaida(s, seg(fim - ini), zs, perfil, avisos, paineis, elementos) } : {}),
       ...((c => c ? { completo: c } : {})(!s.parte && /^short-/.test(s.id) ? chamadaDoShort(s, seg(fim - ini), zs, perfil, avisos) : null)),
     });
   }
@@ -217,9 +218,30 @@ export function montarPlano(folha, words, perfil, { duracaoVideo, primeiraCena =
   return { plano: { folhaMestre: folha.folhaMestre, projeto: folha.projeto ?? null, perfil: perfil.id, saidas }, erros, avisos, eventos, rostosParciais };
 }
 
+// Começo da chamada final: nos shorts, "Assista ao estudo completo"; nas partes, "Continua na Parte N+1". null = sem chamada.
+export function inicioDaChamadaFinal(s, duracao, perfil) {
+  if (s.parte) return s.parte.n < s.parte.total ? seg(Math.max(0, duracao - Math.min(perfil.parte?.chamada ?? 3.4, duracao / 3))) : null;
+  if (!/^short-/.test(s.id) || perfil.short?.chamada === false) return null;
+  return seg(Math.max(0, duracao - Math.min(perfil.short?.chamada?.duracao ?? 5, duracao / 3)));
+}
+
+// Final dos shorts e das partes sem textos encavalados: o texto que invade a chamada final sai antes dela; se não sobra tempo
+// de ler, ele não entra nesta saída (a legenda mostra a fala) e o gerar avisa. Muda só esta saída, nunca a cena completa.
+export function liberarFinal(ev, s, duracao, perfil, avisos) {
+  const limite = inicioDaChamadaFinal(s, duracao, perfil);
+  if (limite == null) return;
+  for (const e of [...ev]) {
+    if (!TEXTOS.has(e.tipo) || e.tipo === 'referencia' || e.fim <= limite) continue;     // a leitura da Bíblia não é cortada (só avisa)
+    const novo = seg(limite - 0.1), lido = e.itens?.length ? novo - e.itens.at(-1).t >= 0.9 : novo - e.inicio >= 1.5;
+    if (lido && e.tipo !== 'inscricao' && e.tipo !== 'encerramento') { e.fim = novo; continue; }
+    ev.splice(ev.indexOf(e), 1);
+    avisos.push(`Saída ${s.id}: ${e.id} não entra (cairia em cima da chamada final); a legenda mostra a fala.`);
+  }
+}
+
 // Parte do TikTok: selo "Parte N/T" + história (topo, o vídeo todo) e, menos na última, a chamada "Continua na Parte N+1"
 // nos últimos segundos (só texto, sem gravar). Avisa se algo do centro ou um painel estiver na tela nessa hora.
-export function parteDaSaida(s, duracao, zonas, perfil, avisos, paineis = []) {
+export function parteDaSaida(s, duracao, zonas, perfil, avisos, paineis = [], textos = []) {
   const P = perfil.parte ?? {}, { n, total } = s.parte;
   const historia = String(s.parte.historia ?? '').trim();
   const parte = { n, total, historia, selo: { inicio: seg(Math.min(P.seloEntra ?? 0.8, duracao / 4)) }, chamada: null, cedeAoSelo: [] };
@@ -229,7 +251,15 @@ export function parteDaSaida(s, duracao, zonas, perfil, avisos, paineis = []) {
   parte.cedeAoSelo = parte.cedeAoSelo.map(([a, b]) => [seg(a), seg(Math.min(duracao, b))]);
   // chamada para o canal do YouTube nos últimos segundos de toda parte ("Estudo completo no canal" / "@arroba"), discreta, no alto
   const K = P.canal === false ? null : { duracao: 6, rotulo: 'Estudo completo no canal', arroba: '@DialogoDiarioOficial', ...(P.canal ?? {}) };
-  if (K?.arroba) parte.canal = { inicio: seg(Math.max(0, duracao - Math.min(K.duracao, duracao / 3))), fim: seg(duracao), rotulo: K.rotulo, arroba: K.arroba };
+  if (K?.arroba) {
+    // espera o último texto sair da tela, desde que ainda sobrem 3 s; no encerramento, desce para não cobrir a despedida
+    let inicio = Math.max(0, duracao - Math.min(K.duracao, duracao / 3));
+    const enc = textos.find(e => e.tipo === 'encerramento');
+    for (const e of textos.filter(e => e !== enc && TEXTOS.has(e.tipo) && e.tipo !== 'referencia').sort((a, b) => a.inicio - b.inicio))
+      if (e.fim > inicio && e.fim + 0.1 <= duracao - 3) inicio = e.fim + 0.1;
+      else if (e.fim > inicio) avisos.push(`Saída ${s.id}: ${e.id} está na tela junto com "${K.rotulo}" (últimos segundos).`);
+    parte.canal = { inicio: seg(inicio), fim: seg(duracao), rotulo: K.rotulo, arroba: K.arroba, ...(enc ? { desce: seg(Math.max(inicio, enc.inicio)) } : {}) };
+  }
   if (n < total) {
     const fade = perfil.transicao?.fadeSaida ?? 0.45, d = Math.min(P.chamada ?? 3.4, duracao / 3);
     const inicio = seg(Math.max(0, duracao - d)), fim = seg(duracao);

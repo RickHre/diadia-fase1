@@ -30,7 +30,8 @@ Publicação) e só mexe na sua área. Correções de vídeo vão para `canal/re
 5. Ajustes = editar `cenaN/folha-mestre.json` e rodar `node orquestrador/cli.js gerar projetos/<video>/cenaN`
    (depois `revisao projetos/<video>` de novo; `--shorts` só depois das 4 cenas aprovadas).
    O rascunho também cria `parte-N` em cada cena: a cena inteira em 9:16 para o TikTok ("Parte N/T" + chamada da próxima + "Estudo completo no canal @DialogoDiarioOficial" nos últimos 6 s, na altura do peito). Vai junto com os shorts (resposta S).
-   Todo short tem "Assista ao estudo completo / Toque no link do vídeo" no começo (3,5 s, no primeiro trecho livre do centro) e nos últimos 5 s (perfil `short.chamada`; o link é o Vídeo relacionado, escolhido no Studio). No fim, com `capa.jpg` na pasta do vídeo, entram a miniatura do vídeo completo e uma seta para o link (`short.chamada.capa: false` tira); sem capa, aviso. As partes do TikTok não mudam.
+   Todo short tem "Assista ao estudo completo / Toque no link do vídeo" no começo (3,5 s, no primeiro trecho livre do centro) e nos últimos 5 s (perfil `short.chamada`; o link é o Vídeo relacionado, escolhido no Studio). No fim, com `capa.jpg` na pasta do vídeo, entram a miniatura do vídeo completo e uma seta para o link (`short.chamada.capa: false` tira); sem capa, aviso.
+   Texto que cairia em cima da chamada final (short ou parte) sai antes dela ou não entra naquela saída, com aviso (`liberarFinal` no plano.js); a cena completa não muda. As partes do TikTok não mudam.
 6. **Aprovar é do usuário**, em duas etapas (padrão do canal): primeiro as 4 cenas (`aprovar-tudo`, opção 15 com N).
    Só com as 4 aprovadas: revisão dos shorts e partes (opção 14 com S), aprovar (15 com S), `finalizar` (16, N e S) e `arquivar` (11).
    O `produzir` renderiza só as 4 cenas; o programa recusa shorts/partes antes das cenas aprovadas.
