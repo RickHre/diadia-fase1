@@ -13,6 +13,16 @@ para a próxima conversa saber sem precisar perguntar. Aprovar vídeo e decidir 
 
 Para começar uma conversa de cada frente, use o prompt de `documentos/PROMPTS-INICIAIS.md`.
 
+## Conversa gestora de cada seção (desde 24/12/2026)
+Cada seção tem uma conversa gestora, que fica aberta: confere os arquivos, abre uma conversa nova por vídeo (ou por tarefa) e passa o pedido completo.
+- **Confere antes de abrir:** usa os arquivos direto da pasta do projeto (`prompts/`, `canal/`, `documentos/`), que são sempre os mais novos.
+  Anexo só para a conversa que não consegue abrir a pasta; nesse caso, pede ao usuário o anexo atualizado.
+- **O pedido diz:** o papel da conversa, o nome do vídeo e a pasta, o que já está pronto, o que falta e quais documentos ler
+  (o texto da frente em `documentos/PROMPTS-INICIAIS.md` é o ponto de partida).
+- **Não decide pelo usuário:** não aprova cenas nem imagens, não autoriza gastos, não publica. O ok vem do usuário, não da gestora.
+- **Não faz o trabalho do vídeo:** confere, abre e acompanha; quem mexe nos arquivos é a conversa do vídeo.
+- **Produção: um vídeo por vez.** A gestora só abre o próximo quando o usuário mandar.
+
 ## O ciclo
 Analista → Roteiristas (Criadora → Revisor → Técnica) → Produção → **usuário aprova** → Publicação.
 Em paralelo: o registro de correções → Engenheiro, que transforma erro repetido em correção automática.
